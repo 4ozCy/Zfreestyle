@@ -30,6 +30,7 @@ func _ready() -> void:
 		c.offset_top = safe.top
 		c.offset_bottom = -safe.bottom
 	Events.challenge_finished.connect(_on_challenge_finished)
+	$Touch.edit_finished.connect(finish_touch_edit)
 	open("menu")
 	_fade.color.a = 1.0
 	create_tween().tween_property(_fade, "color:a", 0.0, 0.7)

@@ -15,6 +15,9 @@ const DEFAULTS := {
 	"stats": {"tricks": 0, "touches": 0, "stall_time": 0.0, "best_combo": 0, "best_tricks": 0, "best_juggle": 0, "best_multiplier": 1.0, "combos": 0, "play_time": 0.0, "distance": 0.0},
 }
 
+const NEW_TRICK := {"landed": 0, "points": 0}
+const NEW_CHALLENGE := {"passed": false, "best": 0, "tries": 0}
+
 var data := {}
 var path := PATH
 var juggle := 0  ## touches since the ball last came to rest
@@ -36,11 +39,22 @@ func reload() -> void:
 	data = SaveFile.read(path, DEFAULTS)
 	data.xp = maxi(data.xp, 0)
 	data.coins = maxi(data.coins, 0)
-	for id: String in data.tricks.keys():  # entries of tricks that no longer exist, or damaged ones
-		if not Tricks.by_id.has(StringName(id)) or not data.tricks[id] is Dictionary:
+	for id: String in data.tricks.keys():
+		if not Tricks.by_id.has(StringName(id)):  # no longer exists
 			data.tricks.erase(id)
+	_repair(data.tricks, NEW_TRICK)
+	_repair(data.challenges, NEW_CHALLENGE)
 	if data.position.size() != 4 or not data.position.all(func(v: Variant) -> bool: return v is float and is_finite(v)):
 		data.position = []
+
+
+## Drops damaged entries and fills in missing fields of the others.
+static func _repair(entries: Dictionary, fresh: Dictionary) -> void:
+	for id: String in entries.keys():
+		if entries[id] is Dictionary:
+			entries[id] = SaveFile.conform(fresh, entries[id])
+		else:
+			entries.erase(id)
 
 
 func save() -> void:
@@ -105,10 +119,10 @@ func _on_touched(_part: StringName, _side: int, _quality: int) -> void:
 
 
 func _on_trick_landed(trick: Trick, quality: int) -> void:
-	var t: Dictionary = data.tricks.get_or_add(String(trick.id), {"landed": 0, "points": 0})
-	t.landed = int(t.get("landed", 0)) + 1
+	var t: Dictionary = data.tricks.get_or_add(String(trick.id), NEW_TRICK.duplicate())
+	t.landed += 1
 	var before := mastered(trick.id)
-	t.points = mini(int(t.get("points", 0)) + quality, MASTERY)
+	t.points = mini(t.points + quality, MASTERY)
 	data.stats.tricks += 1
 	if t.landed == 1:
 		add_xp(30 * trick.difficulty)
@@ -165,11 +179,11 @@ func daily_done() -> bool:
 
 ## Books a finished run and pays the reward the first time (the daily challenge once per day).
 func record(c: Challenge, success: bool, score: int) -> Dictionary:
-	var e: Dictionary = data.challenges.get_or_add(String(c.id), {"passed": false, "best": 0, "tries": 0})
-	e.tries = int(e.tries) + 1
-	var out := {"xp": 0, "coins": 0, "items": [], "record": success and score > int(e.best)}
+	var e: Dictionary = data.challenges.get_or_add(String(c.id), NEW_CHALLENGE.duplicate())
+	e.tries += 1
+	var out := {"xp": 0, "coins": 0, "items": [], "record": success and score > e.best}
 	if success:
-		e.best = maxi(int(e.best), score)
+		e.best = maxi(e.best, score)
 		var first: bool = not daily_done() if c.kind == Challenge.Kind.DAILY else not e.passed
 		e.passed = true
 		if c.kind == Challenge.Kind.DAILY and first:

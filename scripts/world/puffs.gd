@@ -3,7 +3,7 @@ extends Node3D
 ## A few reusable particle bursts: dust, sand, drops, sparkles. Nothing is created while they are used.
 
 const COUNT := 4
-const AMOUNT := 12
+const AMOUNT := 16
 
 static var _quad: QuadMesh
 
@@ -58,7 +58,7 @@ static func _mesh() -> QuadMesh:
 		look.albedo_texture = spot
 		look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		_quad = QuadMesh.new()
-		_quad.size = Vector2(0.16, 0.16)
+		_quad.size = Vector2(0.2, 0.2)
 		_quad.material = look
 	return _quad
 

@@ -12,7 +12,9 @@ var _shine := 0.0
 
 
 func _ready() -> void:
-	top_level = true
+	top_level = true  # the points are world positions
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	global_transform = Transform3D.IDENTITY
 	mesh = ImmediateMesh.new()
 	Events.trick_done.connect(func(t: Trick, quality: int) -> void:
 		if quality >= 2 and t.difficulty >= 3:

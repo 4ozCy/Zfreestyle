@@ -25,7 +25,7 @@ func _on_stepped(surface: Surface, speed: float) -> void:
 	if effort > 0.85:
 		Sound.emit(self, &"cloth", 0.4, 0.85, 0.3)
 	if surface.step == Surface.Step.SAND and effort > 0.3:
-		_puffs.burst(_body.global_position, surface.dust, effort * 0.5, 5.0)
+		_puffs.burst(_body.global_position, surface.dust, effort * 0.8, 5.0)
 
 
 func _on_landed(strength: float) -> void:

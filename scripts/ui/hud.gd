@@ -30,6 +30,7 @@ var _place := ""
 @onready var _pop: VBoxContainer = $Pop
 @onready var _hints: HBoxContainer = $Bottom/HintChip/Hints
 @onready var _status: Label = $Bottom/Status
+@onready var _fps: Label = $Fps
 @onready var _prompt: PanelContainer = $Bottom/Prompt
 
 
@@ -115,9 +116,9 @@ func _show_pop(title: String, line: String, color: Color, seconds := 0.9) -> voi
 
 # --- state of the ball, hints, prompt -------------------------------------------------------------------
 func _process(_delta: float) -> void:
-	$Fps.visible = Settings.values.show_fps
-	if $Fps.visible:
-		$Fps.text = "%d fps" % Engine.get_frames_per_second()
+	_fps.visible = Settings.values.show_fps
+	if _fps.visible:
+		_fps.text = "%d fps" % Engine.get_frames_per_second()
 	if not is_visible_in_tree():
 		return
 	var play := world.player.play

@@ -72,6 +72,12 @@ func test_damaged_files() -> void:
 		Progress.reload()
 		check(Progress.data.xp == 0 and Progress.data.coins >= 0 and Progress.data.stats is Dictionary and Progress.data.tricks.is_empty() and Progress.data.position == [], "survives: %s" % text.left(30).c_escape())
 		check(Progress.data.keys().size() == Progress.DEFAULTS.size(), "and has every field")
+	_write(Progress.path, "{\"xp\": 90, \"challenges\": {\"first_touches\": 4, \"keep_up_30\": {\"passed\": true}, \"basics\": {\"best\": \"x\", \"tries\": 3}}}")
+	Progress.reload()
+	check(Progress.data.xp == 90 and Progress.passed(&"keep_up_30") and not Progress.passed(&"first_touches"), "one damaged entry does not cost the others")
+	for id: StringName in [&"first_touches", &"keep_up_30", &"basics"]:
+		Progress.record(ChallengeLibrary.find(id), true, 5)
+		check(Progress.best(id) == 5, "%s can be played on" % id)
 	Progress.reset()
 
 
@@ -94,9 +100,10 @@ func test_settings_and_bindings() -> void:
 	check(InputMap.action_get_events("jump").any(func(e: InputEvent) -> bool: return e is InputEventJoypadButton), "rebinding a key keeps the gamepad button")
 	Settings.reset_bindings()
 	check(InputMap.event_is_action(taken, "interact"), "reset restores the defaults")
-	_write(Settings.path, "{\"assist\": 99, \"master\": 5, \"render_scale\": 0, \"bindings\": {\"jump\": [\"bad\", {\"key\": 74}], \"touch\": 3}}")
+	_write(Settings.path, "{\"assist\": 99, \"master\": 5, \"render_scale\": 0, \"shortcuts\": [\"crossover\"], \"bindings\": {\"jump\": [\"bad\", {\"key\": 74}], \"touch\": 3}}")
 	Settings.reload()
 	check(Settings.values.assist == 2 and Settings.values.master == 1.0 and Settings.values.render_scale == 0.5, "out-of-range values are clamped")
 	check(not InputMap.action_get_events("touch").is_empty(), "nonsense bindings leave the defaults")
+	check(Settings.values.shortcuts.size() == 4, "there are always four shortcuts")
 	DirAccess.remove_absolute(Settings.path)
 	Settings.reload()

@@ -28,7 +28,7 @@ const PAGES := {
 		["vsync", "VSync", "toggle"],
 		["render_scale", "3D resolution", "range", 0.5, 1.0, 0.05],
 		["shadows", "Shadows", "choice", ["Low", "Medium", "High"]],
-		["effects_quality", "Smoothing and particles", "choice", ["Low", "Medium", "High"]],
+		["effects_quality", "Effects", "choice", ["Low", "Medium", "High"], "Edge smoothing, particles and how many people are about."],
 	],
 	"Touch": [
 		["touch_controls", "On-screen controls", "choice", ["Automatic", "Always", "Never"]],

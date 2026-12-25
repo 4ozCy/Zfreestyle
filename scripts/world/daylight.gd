@@ -3,6 +3,7 @@ extends Node3D
 ## Sun, sky, fog and street lamps through the day. `clock` runs 0..1 around CYCLE; a fixed look can be held instead.
 
 const CYCLE: Array[StringName] = [&"golden", &"sunset", &"evening", &"morning", &"day"]
+const NAMES := {&"golden": "golden hour", &"sunset": "sunset", &"evening": "evening", &"morning": "morning", &"day": "midday"}
 const LOOKS := {
 	&"golden": {
 		"height": 27.0, "bearing": 14.0, "sun": Color(1.0, 0.80, 0.56), "power": 2.7, "ambient": 0.72, "night": 0.0,
@@ -30,6 +31,8 @@ const LOOKS := {
 		"cloud_light": Color(1.0, 1.0, 0.98), "cloud_shade": Color(0.76, 0.81, 0.89), "cover": 0.58, "fog": Color(0.70, 0.82, 0.92), "haze": 0.0007,
 	},
 }
+## Shadow cascades and reach by quality setting.
+const SHADOWS := [[DirectionalLight3D.SHADOW_ORTHOGONAL, 38.0], [DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, 62.0], [DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, 95.0]]
 const SKY_COLORS: Array[String] = ["top", "horizon", "ground", "sun_tint", "cloud_light", "cloud_shade"]
 
 @export var minutes_per_day := 24.0
@@ -47,7 +50,16 @@ var _lamps: Array[Node]
 
 func _ready() -> void:
 	_lamps = get_tree().get_nodes_in_group("night_light")
+	_set_shadows("shadows")
+	Settings.changed.connect(_set_shadows)
 	refresh()
+
+
+func _set_shadows(key: String) -> void:
+	if key == "shadows":
+		var s: Array = SHADOWS[Settings.values.shadows]
+		sun.directional_shadow_mode = s[0]
+		sun.directional_shadow_max_distance = s[1]
 
 
 func _process(delta: float) -> void:
@@ -66,7 +78,7 @@ func hold(look: StringName) -> void:
 
 ## The current light in words.
 func now() -> String:
-	return String(CYCLE[int(roundf(clock * CYCLE.size())) % CYCLE.size()])
+	return NAMES[held if held else CYCLE[int(roundf(clock * CYCLE.size())) % CYCLE.size()]]
 
 
 ## Jumps to the next light of the day.

@@ -5,11 +5,11 @@ extends Node3D
 
 const REACH := 62.0
 const PACE := 1.25
+const BODIES: Array[int] = [7, 10, 14]  ## by effects quality
 const BYSTANDER := preload("res://scenes/world/bystander.tscn")
 
 @export var spots: Array = []  ## [x, y, z, yaw in degrees, act]
 @export var walks: Array = []  ## closed loops of [x, z]
-@export var pool_size := 14
 @export var walkers_per_loop := 3
 
 var _people: Array[Dictionary] = []
@@ -33,7 +33,7 @@ func _ready() -> void:
 	Events.challenge_finished.connect(func(_c: Challenge, passed: bool, _r: Dictionary) -> void:
 		if passed:
 			_applaud(1.0))
-	for i in pool_size:
+	for i in BODIES[-1]:
 		var b := BYSTANDER.instantiate() as Bystander
 		add_child(b)
 		b.leave()
@@ -68,15 +68,18 @@ func _physics_process(delta: float) -> void:
 		if p.far < REACH + (6.0 if p.body else 0.0):
 			near.append(p)
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.far < b.far)
-	near.resize(mini(near.size(), pool_size))
+	near.resize(mini(near.size(), BODIES[Settings.values.effects_quality]))
 	for p in _people:
 		if p.body and not p in near:
 			p.body.leave()
 			p.body = null
 	for p in near:
+		if p.body:
+			p.body.set_distance(p.far)
 		if p.body == null and p.far > 9.0 or p.body == null and _clock < 1.0:  # nobody pops up right beside the player
 			for b in _bodies:
 				if not b.visible:
 					p.body = b
 					b.enter(p)
+					b.set_distance(p.far)
 					break

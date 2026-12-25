@@ -10,13 +10,15 @@ var _next_look := 0.0
 var _next_gull := 6.0
 var _want := {}
 
+@onready var _loops: Array[Node] = $Loops.get_children()
+
 
 func _process(delta: float) -> void:
 	_next_look -= delta
 	if _next_look < 0.0:
 		_next_look = 0.3
 		_listen()
-	for loop: AudioStreamPlayer in $Loops.get_children():
+	for loop: AudioStreamPlayer in _loops:
 		var target: float = _want.get(loop.name, 0.0)
 		loop.volume_linear = move_toward(loop.volume_linear, target, FADE * delta)
 		if loop.volume_linear > 0.001 and not loop.playing:

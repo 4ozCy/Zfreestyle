@@ -49,7 +49,7 @@ func _select(c: Challenge) -> void:
 		return
 	_current = c
 	Ui.clear(_info)
-	(load("res://scripts/ui/challenge_card.gd") as GDScript).details(_info, c)
+	ChallengeCard.details(_info, c)
 	if Progress.open(c):
 		var r := Ui.row(_info)
 		r.alignment = BoxContainer.ALIGNMENT_END

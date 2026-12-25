@@ -2,6 +2,8 @@ class_name TouchControls
 extends Control
 ## On-screen stick, buttons and camera swipe. Buttons press ordinary input actions, so nothing else knows about touch.
 
+signal edit_finished
+
 ## name -> action, label, radius, corner it hangs on, offset from that corner
 const BUTTONS := {
 	"touch": [&"touch", "Touch", 64.0, Vector2(1, 1), Vector2(-124, -122)], "trick": [&"trick", "Trick", 54.0, Vector2(1, 1), Vector2(-272, -96)],
@@ -45,7 +47,7 @@ func _resize() -> void:
 func edit(on: bool) -> void:
 	editing = on
 	if on:
-		_done = Ui.button(self, "Done", func() -> void: get_parent().finish_touch_edit(), "Primary")
+		_done = Ui.button(self, "Done", edit_finished.emit, "Primary")
 		_done.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 		_done.offset_top = 40
 	elif _done:

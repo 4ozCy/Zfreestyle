@@ -3,6 +3,8 @@ extends AnimatableBody3D
 ## One person of the crowd: stands, talks, watches or walks a loop, and cheers when the player does something good nearby.
 
 const CHEER_RANGE := 16.0
+const SHADOW_RANGE := 26.0
+const SMALL: Array[String] = ["Boots", "Socks", "Hands", "Face"]  ## parts whose shadow nobody misses
 
 var _person := {}
 var _along := 0.0
@@ -12,6 +14,7 @@ var _home_yaw := 0.0
 var _gesture_in := 0.0
 var _watching := 0.0
 var _rng := RandomNumberGenerator.new()
+var _shadow := false
 var _ray := PhysicsRayQueryParameters3D.new()
 
 @onready var avatar: Avatar = $Avatar
@@ -21,6 +24,7 @@ var _ray := PhysicsRayQueryParameters3D.new()
 func _ready() -> void:
 	avatar.rig.active = false  # no balancing or foot work needed at a distance
 	_ray.collision_mask = 1
+	_cast_shadow(false)
 	Events.combo_banked.connect(func(_c: Combo, points: int, clean: bool) -> void:
 		if clean and points >= 400:
 			_cheer())
@@ -48,6 +52,19 @@ func enter(person: Dictionary) -> void:
 	show()
 	process_mode = Node.PROCESS_MODE_INHERIT
 	collision_layer = 8
+
+
+## Only people close to the camera cast shadows.
+func set_distance(far: float) -> void:
+	if (far < SHADOW_RANGE) != _shadow:
+		_cast_shadow(not _shadow)
+
+
+func _cast_shadow(on: bool) -> void:
+	_shadow = on
+	for m: MeshInstance3D in avatar.find_children("*", "MeshInstance3D", true, false):
+		var small := SMALL.any(func(part: String) -> bool: return m.name.begins_with(part))
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on and not small else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func leave() -> void:

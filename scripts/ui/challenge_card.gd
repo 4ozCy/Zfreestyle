@@ -1,3 +1,4 @@
+class_name ChallengeCard
 extends Screen
 ## Shown at a challenge marker: what it asks, what it pays, start or walk on.
 

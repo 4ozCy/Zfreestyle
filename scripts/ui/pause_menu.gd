@@ -7,7 +7,7 @@ func setup(_args: Dictionary) -> void:
 	var runner := world.runner
 	var busy := runner.active()
 	$Side/Column.get_parent().offset_left -= Interface.safe_margins(self).left
-	$Side/Column/Where.text = "%s, %s" % [Places.DISTRICTS[Places.district(world.player.global_position)].title, world.daylight.held if world.daylight.held else world.daylight.now()]
+	$Side/Column/Where.text = "%s, %s" % [Places.DISTRICTS[Places.district(world.player.global_position)].title, world.daylight.now()]
 	_entry("Resume", interface.close_all)
 	if busy:
 		$Side/Column/Where.text = "%s  ·  %s" % [runner.challenge.title, runner.objective.text]

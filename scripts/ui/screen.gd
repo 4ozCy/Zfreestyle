@@ -7,6 +7,8 @@ extends Control
 
 var interface: Interface
 var _coins: Label
+var _focus_at := Vector2.INF  ## centre of the last focused control
+var _unfocused := 0  ## frames without any focus
 
 
 ## Fills the screen. Overridden by every screen.
@@ -33,12 +35,36 @@ func enter() -> void:
 
 
 func focus() -> void:
-	var f := first_focus()
+	var f := _nearest(_focus_at) if _focus_at != Vector2.INF else first_focus()
 	if f and Settings.device != Settings.Device.TOUCH:
 		f.grab_focus(Settings.device == Settings.Device.KEYBOARD)  # no outline for mouse users until they use the keys
 
 
+## Rebuilding a list frees the focused button. Gamepads need a new one in the same place, or they are stuck.
+func _process(_delta: float) -> void:
+	if not visible:
+		return
+	var now := get_viewport().gui_get_focus_owner()
+	if now:
+		_unfocused = 0
+		if is_ancestor_of(now):
+			_focus_at = now.get_global_rect().get_center()
+		return
+	_unfocused += 1
+	if _unfocused == 3:  # containers need a moment to place the new buttons
+		focus()
+
+
+func _nearest(at: Vector2) -> Control:
+	var best: Control
+	for c: Control in find_children("*", "Control", true, false):
+		if c.focus_mode == Control.FOCUS_ALL and c.is_visible_in_tree() and (best == null or c.get_global_rect().get_center().distance_squared_to(at) < best.get_global_rect().get_center().distance_squared_to(at)):
+			best = c
+	return best
+
+
 func leave() -> void:
+	set_process(false)
 	set_process_input(false)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS

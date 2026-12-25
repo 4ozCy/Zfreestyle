@@ -94,3 +94,19 @@ func test_lost_ball_is_reported() -> void:
 	check(seen[0] > 0, "falling out of the world emits lost")
 	ball.place(Vector3(0, 1, 0))
 	check(ball.linear_velocity == Vector3.ZERO and ball.global_position == Vector3(0, 1, 0), "place() resets the ball")
+
+
+func test_trail_follows_the_ball() -> void:
+	floor_box()
+	var camera := Camera3D.new()
+	camera.position = Vector3(40, 3, 12)
+	add_child(camera)
+	camera.make_current()
+	var ball := new_ball(Vector3(40, 1.0, 5))
+	await seconds(0.1)
+	ball.kick(Vector3(0, 5, -16))
+	await seconds(0.25)
+	var trail: BallTrail = ball.get_node("Trail")
+	# drawn between physics steps, so up to two of them (0.28 m each) behind the body
+	var ribbon := trail.global_transform * trail.mesh.get_aabb()
+	check(ribbon.size.length() > 0.5 and ribbon.grow(0.7).has_point(ball.global_position), "the trail ends at the ball: %s, ball %s" % [ribbon, ball.global_position])

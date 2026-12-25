@@ -171,3 +171,53 @@ func test_touch_controls() -> void:
 	tap.call(drag.position, false, 1)
 	check(absf(world.camera.yaw - yaw) > 0.2, "a swipe turns the camera")
 	Settings.set_value("touch_controls", 0)
+
+
+## Presses a button the way a gamepad does and expects the focus to stay where it was.
+func _press_focused(b: Button, what: String) -> void:
+	b.grab_focus()
+	await seconds(0.2)
+	var at := b.get_global_rect().get_center()
+	b.pressed.emit()
+	await seconds(0.4)
+	var now := get_viewport().gui_get_focus_owner()
+	check(now != null and ui.stack[-1].is_ancestor_of(now) and now.get_global_rect().get_center().distance_to(at) < 60.0, "%s keeps the focus" % what)
+
+
+func test_focus_survives() -> void:
+	Progress.reset()
+	await _open()
+	var entry: Button = _buttons(ui.stack[-1]).filter(func(b: Button) -> bool: return b.text == "Statistics")[0]
+	entry.grab_focus()
+	await seconds(0.2)
+	entry.pressed.emit()
+	await seconds(0.4)
+	ui.back()
+	await seconds(0.4)
+	check(get_viewport().gui_get_focus_owner() == entry, "back in the menu the focus is on the entry that was used")
+	var s := ui.open("wardrobe")
+	await seconds(0.3)
+	await _press_focused(_buttons(s).filter(func(b: Button) -> bool: return b.tooltip_text.begins_with("#"))[4], "choosing a colour")
+	ui.back()
+	await seconds(0.3)
+	s = ui.open("trickbook")
+	await seconds(0.3)
+	await _press_focused(_buttons(s).filter(func(b: Button) -> bool: return b.text == "Favourite")[0], "starring a trick")
+	ui.back()
+	await seconds(0.3)
+	s = ui.open("settings")
+	await seconds(0.3)
+	check(await _press("Controls"), "controls page")
+	var cap: Button = _buttons(s).filter(func(b: Button) -> bool: return b.text == Settings.key_name("sprint", false))[0]
+	cap.grab_focus()
+	await seconds(0.2)
+	var at := cap.get_global_rect().get_center()
+	cap.pressed.emit()
+	var k := InputEventKey.new()
+	k.physical_keycode = KEY_K
+	k.pressed = true
+	get_viewport().push_input(k, true)
+	await seconds(0.4)
+	var now := get_viewport().gui_get_focus_owner() as Button
+	check(now != null and now.text == Settings.key_name("sprint", false) and now.get_global_rect().get_center().distance_to(at) < 60.0, "rebinding keeps the focus on the key")
+	Settings.reset_bindings()
