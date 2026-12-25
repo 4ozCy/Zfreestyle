@@ -43,7 +43,7 @@ func _ready() -> void:
 	heading = global_basis.get_euler().y
 	safe_spot = global_transform
 	surface = Surface.of(null)
-	_ray.collision_mask = 1
+	_ray.collision_mask = 1 | 32
 	avatar.footstep.connect(func(_foot: int) -> void: stepped.emit(surface, velocity.length()))
 
 
@@ -62,6 +62,7 @@ func target_speed() -> float:
 func _physics_process(delta: float) -> void:
 	if ball:
 		play.step(delta)
+		_block_ball()
 	var on_floor := is_on_floor()
 	var flat := velocity.slide(Vector3.UP)
 	var playing := play.root_motion != Vector3.INF
@@ -109,6 +110,14 @@ func _physics_process(delta: float) -> void:
 	avatar.set_motion(local, close_control or playing, on_floor or playing or play.mode == Freestyle.Mode.AIR, delta)
 	avatar.rig.velocity = velocity
 	_probe_feet()
+
+
+## A loose ball bounces off the body; one that is being played passes freely between the limbs.
+func _block_ball() -> void:
+	var loose := play.mode == Freestyle.Mode.FREE
+	if loose and not ball.get_collision_mask_value(2) and play.ball_distance() < 0.55 and ball.global_position.y < global_position.y + 1.9:
+		return  # still leaving the body
+	ball.set_collision_mask_value(2, loose)
 
 
 func _read_floor() -> void:

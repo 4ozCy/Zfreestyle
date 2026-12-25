@@ -35,7 +35,7 @@ var _ray := PhysicsRayQueryParameters3D.new()
 
 func _ready() -> void:
 	_g = ProjectSettings.get_setting("physics/3d/default_gravity")
-	_ray.collision_mask = 1
+	_ray.collision_mask = 1 | 32
 	surface = Surface.of(null)
 
 

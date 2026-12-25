@@ -60,7 +60,7 @@ func _initialize() -> void:
 	body.name = "Freestyler"
 	body.set_script(load("res://scripts/player/freestyler.gd"))
 	body.collision_layer = 2
-	body.collision_mask = 1 | 8
+	body.collision_mask = 1 | 8 | 64
 	body.floor_max_angle = deg_to_rad(50)
 	body.floor_snap_length = 0.3
 	var capsule := CapsuleShape3D.new()
@@ -89,7 +89,7 @@ func _initialize() -> void:
 	camera.set_script(load("res://scripts/player/follow_camera.gd"))
 	camera.current = true
 	camera.near = 0.08
-	camera.far = 420.0
+	camera.far = 700.0
 	own(player, camera)
 	camera.body = player
 	var input := Node.new()

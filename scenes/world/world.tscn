@@ -1,0 +1,52 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/world.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/world/city.scn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/world/daylight.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/football/football.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="5"]
+[ext_resource type="Material" path="res://assets/materials/water.tres" id="6"]
+[ext_resource type="Script" path="res://scripts/challenges/challenge_runner.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/challenges/course.gd" id="8"]
+
+[sub_resource type="PlaneMesh" id="sea"]
+size = Vector2(1400, 700)
+subdivide_width = 120
+subdivide_depth = 60
+
+[node name="World" type="Node3D"]
+script = ExtResource("1")
+
+[node name="City" parent="." instance=ExtResource("2")]
+
+[node name="Daylight" parent="." instance=ExtResource("3")]
+
+[node name="Sea" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.95, 430)
+material_override = ExtResource("6")
+cast_shadow = 0
+mesh = SubResource("sea")
+
+[node name="Football" parent="." instance=ExtResource("4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 8.6)
+
+[node name="Player" parent="." node_paths=PackedStringArray("ball") instance=ExtResource("5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 8)
+ball = NodePath("../Football")
+
+[node name="Course" type="Node3D" parent="."]
+script = ExtResource("8")
+
+[node name="Runner" type="Node3D" parent="." node_paths=PackedStringArray("player", "course")]
+script = ExtResource("7")
+player = NodePath("../Player")
+course = NodePath("../Course")
+
+[node name="Spots" type="Node3D" parent="."]
+
+[node name="Pickups" type="Node3D" parent="."]
+
+[node name="MenuCamera" type="Camera3D" parent="."]
+fov = 38.0
+near = 0.1
+far = 700.0

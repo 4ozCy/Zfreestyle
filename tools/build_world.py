@@ -876,9 +876,9 @@ def cage():
     g.place("container_teal", -59.4, .1, -2.2, 0)
     g.box(-59.4, 2.72, -2.2, 6.2, .10, 2.6, WOOD, skip="", pat=PLANK_X, solid="wood")
     art("shop9", -59.4, 1.55, -.98, 4.2, .79, "s", .07, 1.0)
-    for i, (x, h_) in enumerate(((-55.4, .8), (-54.55, .8))):
-        g.place("crate", x, .08, -2.9, 0)
-    g.place("crate", -55.4, .88, -2.9, 6)
+    for i, x in enumerate((-55.4, -54.5, -53.6)):  # steps up to the deck
+        for k in range(3 - i):
+            g.place("crate", x, .08 + .8 * k, -2.9, 0)
     for x, z in ((-62.6, 24.4), (-99, 20)):
         g.place("pallet", x, .1, z, rng.uniform(0, 90))
     g.place("vending", -63.6, .1, -3.0, 0)

@@ -64,6 +64,13 @@ func hold(look: StringName) -> void:
 	refresh()
 
 
+## Jumps to the next light of the day.
+func skip() -> void:
+	clock = ceilf(clock * CYCLE.size() + 0.01) / CYCLE.size()
+	clock = fposmod(clock, 1.0)
+	refresh()
+
+
 func refresh() -> void:
 	if held != &"":
 		_show(LOOKS[held], LOOKS[held], 0.0)
@@ -96,4 +103,4 @@ func _show(a: Dictionary, b: Dictionary, t: float) -> void:
 	RenderingServer.global_shader_parameter_set("night", night)
 	for lamp: OmniLight3D in _lamps:
 		lamp.visible = night > 0.03
-		lamp.light_energy = float(lamp.get_meta("energy")) * night
+		lamp.light_energy = float(lamp.get_meta("energy")) * night * 5.0

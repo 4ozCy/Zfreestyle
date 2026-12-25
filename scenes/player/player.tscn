@@ -11,33 +11,33 @@
 radius = 0.27
 height = 1.78
 
-[node name="Player" type="CharacterBody3D" unique_id=1423219858 groups=["player"]]
+[node name="Player" type="CharacterBody3D" unique_id=508385791 groups=["player"]]
 collision_layer = 2
-collision_mask = 9
+collision_mask = 73
 floor_max_angle = 0.87266463
 floor_snap_length = 0.3
 script = ExtResource("1_75vfm")
 
-[node name="Shape" type="CollisionShape3D" parent="." unique_id=222127408]
+[node name="Shape" type="CollisionShape3D" parent="." unique_id=146044773]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.89, 0)
 shape = SubResource("CapsuleShape3D_c3ama")
 
 [node name="Avatar" parent="." unique_id=1682013833 instance=ExtResource("2_0owmy")]
 
-[node name="Freestyle" type="Node" parent="." unique_id=1021467379]
+[node name="Freestyle" type="Node" parent="." unique_id=1534262832]
 script = ExtResource("3_qek5x")
 
-[node name="TrickPose" type="Node" parent="." unique_id=1536939222]
+[node name="TrickPose" type="Node" parent="." unique_id=1119867823]
 script = ExtResource("4_5gtgg")
 
-[node name="Camera" type="Camera3D" parent="." unique_id=1724977405 node_paths=PackedStringArray("body")]
+[node name="Camera" type="Camera3D" parent="." unique_id=1897215344 node_paths=PackedStringArray("body")]
 current = true
 near = 0.08
-far = 420.0
+far = 700.0
 script = ExtResource("5_h17s1")
 body = NodePath("..")
 
-[node name="Input" type="Node" parent="." unique_id=1120791862 node_paths=PackedStringArray("body", "camera")]
+[node name="Input" type="Node" parent="." unique_id=1954757527 node_paths=PackedStringArray("body", "camera")]
 script = ExtResource("6_je7p5")
 body = NodePath("..")
 camera = NodePath("../Camera")

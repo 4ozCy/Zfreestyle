@@ -23,6 +23,7 @@ boot_splash/show_image=false
 Events="*res://scripts/autoload/events.gd"
 Settings="*res://scripts/autoload/settings.gd"
 Tricks="*res://scripts/freestyle/trick_library.gd"
+Progress="*res://scripts/progression/progress.gd"
 
 [display]
 

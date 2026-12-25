@@ -9,9 +9,11 @@ const PITCH_MAX := 1.15
 const NEAR := 2.2
 const FAR := 7.5
 const RADIUS := 0.22
+const REST_PITCH := 0.30  ## high enough to see the ball past the legs
+const SHOULDER := 0.34  ## metres the body stands left of the centre while walking
 
 var yaw := 0.0
-var pitch := 0.22
+var pitch := REST_PITCH
 var distance := 4.2
 var trauma := 0.0
 
@@ -105,7 +107,7 @@ func _process(delta: float) -> void:
 	if _recenter > 0.0:
 		_recenter -= delta
 		yaw = lerp_angle(yaw, body.heading + PI, 1.0 - exp(-9.0 * delta))
-		pitch = lerpf(pitch, 0.22, 1.0 - exp(-9.0 * delta))
+		pitch = lerpf(pitch, REST_PITCH, 1.0 - exp(-9.0 * delta))
 	elif Settings.values.recenter and _idle > 1.6 and speed > 2.0 and not juggling:
 		var behind := angle_difference(yaw, body.heading + PI)
 		if absf(behind) < 2.4:  # running toward the camera should not spin it around
@@ -129,11 +131,7 @@ func _process(delta: float) -> void:
 	d = d if d < current else lerpf(current, d, 1.0 - exp(-6.0 * delta))
 	global_position = _focus + basis.z * clampf(d, 0.6, FAR)
 	fov = lerpf(fov, 62.0 + clampf(speed - 4.0, 0.0, 2.0) * 2.5 * float(Settings.values.camera_motion) - 4.0 * k, 1.0 - exp(-4.0 * delta))
-	if trauma > 0.0:
-		trauma = maxf(trauma - delta * 1.8, 0.0)
-		var shake := trauma * trauma
-		h_offset = _noise.get_noise_2d(_clock * 40.0, 0.0) * shake * 0.25
-		v_offset = _noise.get_noise_2d(0.0, _clock * 40.0) * shake * 0.25
-	else:
-		h_offset = 0.0
-		v_offset = 0.0
+	trauma = maxf(trauma - delta * 1.8, 0.0)
+	var shake := trauma * trauma * 0.25
+	h_offset = SHOULDER * (1.0 - k) * clampf(d / 3.0, 0.0, 1.0) + _noise.get_noise_2d(_clock * 40.0, 0.0) * shake
+	v_offset = _noise.get_noise_2d(0.0, _clock * 40.0) * shake

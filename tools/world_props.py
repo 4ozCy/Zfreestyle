@@ -602,3 +602,63 @@ def vending(g):
             g.box(-.33 + i * .155, y, .385, .09, .20, .02, ["f0c14f", TEAL, WHITE, CORAL][(i + int(y * 10)) % 4], skip="")
     g.box(.34, .95, .38, .14, .40, .02, WHITE, skip="", mat="glow")
     g.box(0, .16, .38, .62, .20, .02, "2c3038", skip="")
+
+
+# --- parts of moving scenes, never placed by the layout -----------------------------------------------------
+@prop
+def wheel_rim(g):
+    """Ferris wheel turning around z; centre at the origin."""
+    n, r = 24, 11.2
+    a = np.linspace(0, 2 * np.pi, n + 1)
+    for z in (-1.0, 1.0):
+        for q, w in ((r, .11), (r * .72, .07)):
+            g.tube([(q * np.cos(t), q * np.sin(t), z) for t in a], w, WHITE, 6, cap=False)
+        for t in a[:-1:2]:
+            g.tube([(.5 * np.cos(t), .5 * np.sin(t), z * .8), (r * np.cos(t), r * np.sin(t), z)], .06, CORAL if int(round(t / (np.pi / 6))) % 2 else WHITE, 5)
+    for t in a[:-1]:
+        g.tube([(r * np.cos(t), r * np.sin(t), -1.0), (r * np.cos(t), r * np.sin(t), 1.0)], .05, WHITE, 5)
+    for t in a[:-1]:
+        for z in (-1.06, 1.06):
+            g.blob((r + .02) * np.cos(t + .13), (r + .02) * np.sin(t + .13), z, .10, .10, .08, "ffe9c4", rings=4, segs=6, mat="glow")
+    for z in (-1.1, 1.1):
+        c = [(.95 * np.cos(t), .95 * np.sin(t), z) for t in a[:-1:2]]
+        g.poly(c if z > 0 else c[::-1], CORAL)
+
+
+def cabin(col):
+    def build(g):
+        """Hangs from its axle at the origin."""
+        g.tube([(0, 0, -1.0), (0, 0, 1.0)], .07, DARK, 6)
+        for x in (-.62, .62):
+            g.tube([(x, -.55, -.62), (0, 0, -.62)], .04, DARK, 5)
+            g.tube([(x, -.55, .62), (0, 0, .62)], .04, DARK, 5)
+        g.box(0, -.62, 0, 1.75, .12, 1.55, WHITE, skip="")
+        g.box(0, -1.95, 0, 1.6, .75, 1.4, col, taper=1.06, skip="")
+        for x in (-.72, .72):
+            for z in (-.62, .62):
+                g.box(x, -1.22, z, .08, .62, .08, WHITE)
+        g.box(0, -1.35, 0, 1.4, .06, 1.2, DARKWOOD, skip="")
+    return build
+
+
+for _n, _c in (("cabin_coral", CORAL), ("cabin_teal", TEAL), ("cabin_sun", "f0c14f")):
+    _g = Geo()
+    cabin(_c)(_g)
+    PROPS[_n] = _g
+
+
+@prop
+def gate(g):
+    """Barred gate for the rooftop stairs, 2.5 m wide."""
+    for x in (-1.25, 1.25):
+        g.box(x, 0, 0, .10, 2.7, .10, DARK)
+    for y in (.12, 1.3, 2.6):
+        g.box(0, y, 0, 2.5, .07, .06, DARK, skip="")
+    for i in range(14):
+        g.box(-1.12 + i * 2.24 / 13, .1, 0, .035, 2.5, .035, DARK)
+    g.box(0, 1.35, .06, 1.7, .62, .05, NAVY, skip="")
+
+
+@prop
+def golden_ball(g):
+    g.blob(0, 0, 0, .19, .19, .19, "ffc94a", rings=10, segs=14, mat="glow")

@@ -1,0 +1,26 @@
+class_name Pickup
+extends Node3D
+## A hidden golden ball. Walk into it, or hit it with the football.
+
+const TAKE := 1.0
+
+var id := ""
+
+@onready var _player: Freestyler = get_tree().get_first_node_in_group("player")
+
+
+func _process(delta: float) -> void:
+	$Mesh.rotation.y += delta * 1.4
+	$Mesh.position.y = sin(Time.get_ticks_msec() * 0.002 + position.x) * 0.06
+
+
+func _physics_process(_delta: float) -> void:
+	if _player.global_position.distance_to(global_position + Vector3.DOWN * 0.5) < TAKE or _player.ball.global_position.distance_to(global_position) < 0.34:
+		if _player.play.mode != Freestyle.Mode.FREE or _player.get_node("Input").enabled:
+			set_physics_process(false)
+			Progress.collect(id)
+			Events.item_collected.emit(id)
+			var tween := create_tween().set_parallel()
+			tween.tween_property(self, "scale", Vector3.ONE * 0.05, 0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+			tween.tween_property(self, "position:y", position.y + 0.8, 0.35)
+			tween.chain().tween_callback(queue_free)

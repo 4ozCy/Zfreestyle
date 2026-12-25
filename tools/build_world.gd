@@ -8,6 +8,7 @@ const CHUNK := 48.0
 const NEAR_ONLY := {"flowers": 70, "grass_tuft": 60, "towel1": 80, "towel2": 80, "towel3": 80, "cone": 80, "bin": 90, "crate": 110}
 
 var city: Node3D
+var library: Node
 var data: Dictionary
 
 
@@ -24,10 +25,13 @@ func _initialize() -> void:
 	city.name = "City"
 	var blocks: Node3D = load("res://assets/environment/city.glb").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
 	own(blocks, "Blocks")
+	library = load("res://assets/environment/props.glb").instantiate()
 	place_props()
 	add_colliders()
 	add_occluders()
 	add_lights()
+	add_moving_parts()
+	add_crowd()
 	var ps := PackedScene.new()
 	ps.pack(city)
 	print("city.scn ", error_string(ResourceSaver.save(ps, "res://scenes/world/city.scn", ResourceSaver.FLAG_COMPRESS)))
@@ -35,7 +39,6 @@ func _initialize() -> void:
 
 
 func place_props() -> void:
-	var library: Node = load("res://assets/environment/props.glb").instantiate()
 	var groups := {}
 	for d: Dictionary in data.props:
 		var at := Vector3(d.p[0], d.p[1], d.p[2])
@@ -146,3 +149,41 @@ func add_lights() -> void:
 		o.set_meta("energy", l[3])
 		o.add_to_group("night_light", true)
 		own(o, "Light", holder)
+
+
+func part(prop: String, title: String, parent: Node, at := Vector3.ZERO) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = library.get_node(prop).mesh
+	m.position = at
+	return own(m, title, parent)
+
+
+func add_moving_parts() -> void:
+	var w: Array = data.wheel
+	var wheel := Node3D.new()
+	wheel.set_script(load("res://scripts/world/ferris_wheel.gd"))
+	wheel.position = Vector3(w[0], w[1], w[2])
+	own(wheel, "FerrisWheel")
+	part("wheel_rim", "Rim", wheel)
+	for i in 12:
+		var a := TAU * i / 12.0
+		part(["cabin_coral", "cabin_teal", "cabin_sun"][i % 3], "Cabin", wheel, Vector3(cos(a), sin(a), 0) * float(w[3]))
+	var gate := StaticBody3D.new()
+	gate.set_script(load("res://scripts/world/rooftop_gate.gd"))
+	gate.position = Vector3(56.45, 0.08, -55.2)
+	gate.physics_material_override = load("res://assets/materials/surfaces/metal.tres")
+	own(gate, "RooftopGate")
+	part("gate", "Mesh", gate)
+	var c := CollisionShape3D.new()
+	c.shape = BoxShape3D.new()
+	c.shape.size = Vector3(2.6, 2.7, 0.16)
+	c.position.y = 1.35
+	own(c, "Shape", gate)
+
+
+func add_crowd() -> void:
+	var crowd := Node3D.new()
+	crowd.set_script(load("res://scripts/world/crowd.gd"))
+	crowd.spots = data.crowd
+	crowd.walks = data.walks
+	own(crowd, "Crowd")

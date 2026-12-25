@@ -1,0 +1,248 @@
+extends Node
+## What the player has done, owns and wears (autoload "Progress"). It listens to Events for statistics and experience;
+## screens and challenges call the few functions below. Stored as versioned JSON, see SaveFile.
+
+const PATH := "user://progress.json"
+const VERSION := 1
+const TIERS: Array[String] = ["Rookie", "Street Player", "Freestyle Specialist", "Trick Master", "Legend"]
+const TIER_XP: Array[int] = [0, 1200, 4500, 11000, 24000]
+const TIER_COINS := 150
+const MASTERY := 30  ## quality points (0-3 per landing) that master a trick
+const DEFAULTS := {
+	"version": VERSION, "started": false, "xp": 0, "coins": 60, "position": [], "clock": 0.0,
+	"challenges": {}, "tricks": {}, "favourites": [], "items": [], "places": ["plaza"], "pickups": [],
+	"look": {}, "ball": "classic", "daily": {"date": "", "days": 0}, "tutorial": 0,
+	"stats": {"tricks": 0, "touches": 0, "stall_time": 0.0, "best_combo": 0, "best_tricks": 0, "best_juggle": 0, "best_multiplier": 1.0, "combos": 0, "play_time": 0.0, "distance": 0.0},
+}
+
+var data := {}
+var path := PATH
+var juggle := 0  ## touches since the ball last came to rest
+var _dirty := false
+var _since_save := 0.0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	reload()
+	Events.touched.connect(_on_touched)
+	Events.trick_landed.connect(_on_trick_landed)
+	Events.combo_banked.connect(_on_combo_banked)
+	Events.ball_grounded.connect(func() -> void: juggle = 0)
+	Events.stall_held.connect(func(_part: StringName, _seconds: float) -> void: data.stats.stall_time += get_physics_process_delta_time())
+
+
+func reload() -> void:
+	data = SaveFile.read(path, DEFAULTS)
+	data.xp = maxi(data.xp, 0)
+	data.coins = maxi(data.coins, 0)
+	for id: String in data.tricks.keys():  # entries of tricks that no longer exist, or damaged ones
+		if not Tricks.by_id.has(StringName(id)) or not data.tricks[id] is Dictionary:
+			data.tricks.erase(id)
+	if data.position.size() != 4 or not data.position.all(func(v: Variant) -> bool: return v is float and is_finite(v)):
+		data.position = []
+
+
+func save() -> void:
+	_dirty = false
+	_since_save = 0.0
+	SaveFile.write(path, data)
+
+
+func changed() -> void:
+	_dirty = true
+	Events.progress_changed.emit()
+
+
+func _process(delta: float) -> void:
+	_since_save += delta
+	if _dirty and _since_save > 20.0:
+		save()
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_GO_BACK_REQUEST] and data.get("started", false):
+		save()
+
+
+func reset() -> void:
+	data = DEFAULTS.duplicate(true)
+	juggle = 0
+	save()
+	Events.progress_changed.emit()
+
+
+# --- experience ------------------------------------------------------------------------------
+func tier() -> int:
+	var t := 0
+	for i in TIER_XP.size():
+		if data.xp >= TIER_XP[i]:
+			t = i
+	return t
+
+
+## 0..1 towards the next tier.
+func tier_ratio() -> float:
+	var t := tier()
+	return 1.0 if t == TIERS.size() - 1 else inverse_lerp(TIER_XP[t], TIER_XP[t + 1], data.xp)
+
+
+func add_xp(amount: int) -> void:
+	var before := tier()
+	data.xp += maxi(amount, 0)
+	for t in range(before + 1, tier() + 1):
+		data.coins += TIER_COINS * t
+		Events.tier_reached.emit(t)
+	changed()
+
+
+# --- statistics ----------------------------------------------------------------------------------
+func _on_touched(_part: StringName, _side: int, _quality: int) -> void:
+	juggle += 1
+	data.stats.touches += 1
+	data.stats.best_juggle = maxi(data.stats.best_juggle, juggle)
+	_dirty = true
+
+
+func _on_trick_landed(trick: Trick, quality: int) -> void:
+	var t: Dictionary = data.tricks.get_or_add(String(trick.id), {"landed": 0, "points": 0})
+	t.landed = int(t.get("landed", 0)) + 1
+	var before := mastered(trick.id)
+	t.points = mini(int(t.get("points", 0)) + quality, MASTERY)
+	data.stats.tricks += 1
+	if t.landed == 1:
+		add_xp(30 * trick.difficulty)
+		Events.unlocked.emit("First %s" % trick.title)
+	if mastered(trick.id) and not before:
+		add_xp(60 * trick.difficulty)
+		Events.unlocked.emit("%s mastered" % trick.title)
+	_dirty = true
+
+
+func _on_combo_banked(combo: Combo, points: int, clean: bool) -> void:
+	juggle = 0
+	var s: Dictionary = data.stats
+	s.combos += 1
+	s.best_combo = maxi(s.best_combo, points)
+	s.best_tricks = maxi(s.best_tricks, combo.sequence.size())
+	s.best_multiplier = maxf(s.best_multiplier, combo.multiplier)
+	if points >= 100:
+		add_xp(int(points / (25.0 if clean else 50.0)))
+
+
+func mastery(id: StringName) -> float:
+	return float(data.tricks.get(String(id), {}).get("points", 0)) / MASTERY
+
+
+func mastered(id: StringName) -> bool:
+	return mastery(id) >= 1.0
+
+
+func mastered_count() -> int:
+	return data.tricks.keys().filter(func(id: String) -> bool: return mastered(id)).size()
+
+
+# --- challenges ------------------------------------------------------------------------------------
+func passed(id: StringName) -> bool:
+	return data.challenges.get(String(id), {}).get("passed", false)
+
+
+func best(id: StringName) -> int:
+	return int(data.challenges.get(String(id), {}).get("best", 0))
+
+
+func passed_count() -> int:
+	return data.challenges.keys().filter(func(id: String) -> bool: return passed(id)).size()
+
+
+func open(c: Challenge) -> bool:
+	return tier() >= c.tier and c.after.all(passed)
+
+
+func daily_done() -> bool:
+	return data.daily.date == Time.get_date_string_from_system()
+
+
+## Books a finished run and pays the reward the first time (the daily challenge once per day).
+func record(c: Challenge, success: bool, score: int) -> Dictionary:
+	var e: Dictionary = data.challenges.get_or_add(String(c.id), {"passed": false, "best": 0, "tries": 0})
+	e.tries = int(e.tries) + 1
+	var out := {"xp": 0, "coins": 0, "items": [], "record": success and score > int(e.best)}
+	if success:
+		e.best = maxi(int(e.best), score)
+		var first: bool = not daily_done() if c.kind == Challenge.Kind.DAILY else not e.passed
+		e.passed = true
+		if c.kind == Challenge.Kind.DAILY and first:
+			data.daily = {"date": Time.get_date_string_from_system(), "days": int(data.daily.days) + 1}
+		if first:
+			out.xp = c.xp
+			out.coins = c.coins
+			data.coins += c.coins
+			for i in Closet.ITEMS:
+				if i.get("challenge", "") == String(c.id):
+					out.items.append(i.title)
+			add_xp(c.xp)
+	changed()
+	save()
+	return out
+
+
+# --- wardrobe ----------------------------------------------------------------------------------------
+func owns(item: Dictionary) -> bool:
+	if item.has("price"):
+		return Closet.key(item) in data.items
+	if item.has("challenge"):
+		return passed(item.challenge)
+	if item.has("pickups"):
+		return data.pickups.size() >= item.pickups
+	return true
+
+
+func buy(item: Dictionary) -> bool:
+	if owns(item) or not item.has("price") or data.coins < item.price:
+		return false
+	data.coins -= item.price
+	data.items.append(Closet.key(item))
+	changed()
+	save()
+	return true
+
+
+func wear(slot: String, value: Variant) -> void:
+	if slot == "ball":
+		data.ball = value
+	else:
+		data.look[slot] = value.to_html(false) if value is Color else String(value)
+	changed()
+
+
+## The saved look with colours as Color, ready for Wardrobe.apply.
+func look() -> Dictionary:
+	var out := {}
+	for k: String in Wardrobe.DEFAULT_LOOK:
+		var v: Variant = data.look.get(k)
+		if not v is String:
+			out[k] = Wardrobe.DEFAULT_LOOK[k]
+		elif Wardrobe.DEFAULT_LOOK[k] is Color:
+			out[k] = Color.from_string(v, Wardrobe.DEFAULT_LOOK[k])
+		else:
+			out[k] = StringName(v) if not Closet.find(k, v).is_empty() else Wardrobe.DEFAULT_LOOK[k]
+	return out
+
+
+# --- exploring -----------------------------------------------------------------------------------------
+func find_place(id: String) -> bool:
+	if id in data.places:
+		return false
+	data.places.append(id)
+	add_xp(50)
+	return true
+
+
+func collect(id: String) -> bool:
+	if id in data.pickups:
+		return false
+	data.pickups.append(id)
+	data.coins += 25
+	add_xp(40)
+	return true
