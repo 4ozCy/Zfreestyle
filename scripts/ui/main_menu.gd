@@ -1,9 +1,10 @@
 extends Screen
 ## Title screen over the living plaza.
 
+@onready var _entries: VBoxContainer = $Column/Scroll/Entries
+
 
 func setup(_args: Dictionary) -> void:
-	var entries: VBoxContainer = $Column/Entries
 	var started: bool = Progress.data.started
 	if started:
 		_entry("Continue", interface.play)
@@ -15,11 +16,11 @@ func setup(_args: Dictionary) -> void:
 	_entry("World Map", interface.open.bind("map"))
 	_entry("Statistics", interface.open.bind("stats"))
 	_entry("Settings", interface.open.bind("settings"))
-	if not OS.has_feature("web") and not OS.has_feature("ios"):
+	if not OS.has_feature("web") and not OS.has_feature("mobile"):  # phones have their own way out
 		_entry("Quit", func() -> void:
 			Progress.save()
 			get_tree().quit())
-	entries.get_child(0).add_theme_font_size_override("font_size", 46)
+	_entries.get_child(0).add_theme_font_size_override("font_size", 46)
 	Events.progress_changed.connect(_profile)
 	_profile()
 	$Corner.text = "Zfreestyle %s" % ProjectSettings.get_setting("application/config/version")
@@ -27,7 +28,7 @@ func setup(_args: Dictionary) -> void:
 
 
 func _entry(text: String, pressed: Callable) -> void:
-	var b := Ui.button($Column/Entries, text, pressed, "MenuEntry")
+	var b := Ui.button(_entries, text, pressed, "MenuEntry")
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.custom_minimum_size.x = 360
@@ -45,4 +46,4 @@ func _profile() -> void:
 
 
 func first_focus() -> Control:
-	return $Column/Entries.get_child(0)
+	return _entries.get_child(0)

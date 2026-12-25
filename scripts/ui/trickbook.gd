@@ -103,7 +103,7 @@ func _describe() -> void:
 	star.expand_icon = true
 	star.add_theme_color_override("icon_normal_color", Ui.GOLD if fav else Ui.TEXT)
 	star.custom_minimum_size.x = 150
-	if open and not t.is_basic():
+	if open and not t.is_basic() and not Settings.use_touch():
 		Ui.label(r, "Shortcut", "Muted").size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		for i in 4:
 			var b := Ui.button(r, Settings.key_name("shortcut_%d" % (i + 1)), _assign.bind(i))

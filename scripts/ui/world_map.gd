@@ -10,7 +10,7 @@ func setup(_args: Dictionary) -> void:
 	var body := page("World Map", "%d of %d places found" % [Progress.data.places.size(), Places.SPOTS.size()])
 	var frame := Control.new()
 	frame.clip_contents = true
-	frame.resized.connect(func() -> void: frame.custom_minimum_size.x = frame.size.y * 1.14)
+	frame.resized.connect(func() -> void: frame.custom_minimum_size.x = minf(frame.size.y * 1.14, size.x - 540.0))  # leaves room for the details
 	body.add_child(frame)
 	_view = MapView.new()
 	_view.set_anchors_preset(Control.PRESET_FULL_RECT)

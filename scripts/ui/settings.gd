@@ -23,6 +23,7 @@ const PAGES := {
 		["environment", "City, sea and crowd", "range", 0.0, 1.0, 0.05],
 	],
 	"Graphics": [
+		["ui_size", "Interface size", "choice", ["Small", "Normal", "Large"]],
 		["window_mode", "Window", "choice", ["Windowed", "Borderless", "Fullscreen"]],
 		["resolution", "Window size", "choice", []],
 		["vsync", "VSync", "toggle"],

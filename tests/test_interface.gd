@@ -221,3 +221,61 @@ func test_focus_survives() -> void:
 	var now := get_viewport().gui_get_focus_owner() as Button
 	check(now != null and now.text == Settings.key_name("sprint", false) and now.get_global_rect().get_center().distance_to(at) < 60.0, "rebinding keeps the focus on the key")
 	Settings.reset_bindings()
+
+
+## Phones are wider than 16:9, old monitors and tablets are not as wide.
+func test_touch_names_the_touch_buttons() -> void:
+	await _open()
+	Settings.set_value("touch_controls", 1)
+	check(Tricks.get_trick(&"foot_stall").input_text() == "Mod + Touch", "a stall is Mod + Touch, got %s" % Tricks.get_trick(&"foot_stall").input_text())
+	var combo: Control = ui.hud.get_node("Combo")
+	var touch: TouchControls = ui.get_node("Touch")
+	for size_index in [1, 2]:
+		Settings.set_value("ui_size", size_index)
+		await seconds(0.1)
+		var here := combo.get_global_rect()
+		for name: String in TouchControls.BUTTONS:
+			var r := touch.radius(name)
+			check(not here.has_point(touch.center(name)) and not Rect2(here.end.x - 200, here.position.y, 200, 220).intersects(Rect2(touch.center(name) - Vector2(r, r), Vector2(r, r) * 2)), "the combo stays clear of %s" % name)
+	Settings.set_value("ui_size", 1)
+	Settings.set_value("touch_controls", 0)
+
+
+func test_screens_fit_every_shape() -> void:
+	Progress.reset()
+	await _open()
+	Progress.data.started = true  # the longest menu
+	ui.stack[-1].queue_free()
+	ui.stack.clear()
+	var window := get_window()
+	var before := window.size
+	for i in 8:
+		var shape: Vector2i = [Vector2i(1024, 768), Vector2i(1280, 720), Vector2i(1170, 540), Vector2i(2560, 1080)][i % 4]
+		window.size = shape
+		Settings.set_value("ui_size", 1 + i / 4)
+		for name: String in ["menu", "pause", "trickbook", "challenges", "wardrobe", "map", "stats", "settings"]:
+			if name == "pause" and not ui.playing():
+				world.enter()
+				ui.close_all()
+			var s := ui.open(name)
+			await seconds(0.5)
+			var room := s.get_viewport_rect().grow(1.0)
+			var out := s.find_children("*", "Control", true, false).filter(func(c: Control) -> bool:
+				if not c.is_visible_in_tree() or not (c is BaseButton or c is Label or c is Range):  # what people read or press
+					return false
+				var clipped := c.get_parent()
+				while clipped != s:  # scrolled or cut on purpose
+					if clipped is ScrollContainer or clipped is Control and clipped.clip_contents:
+						return false
+					clipped = clipped.get_parent()
+				return not room.encloses(c.get_global_rect()))
+			check(out.is_empty(), "%s fits %d × %d at size %d%s" % [name, shape.x, shape.y, Settings.values.ui_size, "" if out.is_empty() else ": %s at %s in %s" % [out[0].get_class(), out[0].get_global_rect(), room]])
+			if name != "menu":
+				ui.back()
+				await seconds(0.2)
+		world.runner.close()
+		ui.close_all()
+		get_tree().paused = false
+		world.to_menu()
+	window.size = before
+	Settings.set_value("ui_size", 1)

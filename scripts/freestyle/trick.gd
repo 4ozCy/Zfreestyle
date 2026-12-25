@@ -46,5 +46,5 @@ func is_basic() -> bool:
 ## Human-readable input, using the current bindings.
 func input_text() -> String:
 	var dirs := {"N": "", "*": "", "F": "Forward + ", "B": "Back + ", "S": "Side + ", "FS": "Forward-side + ", "BS": "Back-side + "}
-	var s: String = ("%s + " % Settings.key_name("control") if control else "") + String(dirs[direction]) + Settings.key_name(button)
+	var s: String = ("%s + " % Ui.key("control") if control else "") + String(dirs[direction]) + Ui.key(button)
 	return s if follows.is_empty() else "%s, right after %s" % [s, Tricks.get_trick(follows[0]).title]

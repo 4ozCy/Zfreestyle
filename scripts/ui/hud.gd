@@ -51,12 +51,14 @@ func _ready() -> void:
 	_arrange()
 
 
-## Thumbs need the bottom left corner on touch screens, so the map moves up and the challenge panel beside it.
+## Thumbs need the lower corners on touch screens: the map moves up, the challenge panel beside it, the combo next to the buttons.
 func _arrange() -> void:
 	var touch := Settings.use_touch()
 	$Where.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT if touch else Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE, 24)
 	$Where.position.x = 14
 	$Challenge.position.x = 252 if touch else 36
+	_combo.offset_right = -336.0 if touch else -44.0
+	_combo.offset_left = _combo.offset_right - 376.0
 
 
 func practise(t: Trick) -> void:

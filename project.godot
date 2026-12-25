@@ -15,6 +15,7 @@ config/description="Open-world football freestyle"
 config/version="0.1.0"
 run/main_scene="res://scenes/ui/boot.tscn"
 config/features=PackedStringArray("4.7")
+config/icon="res://icon.svg"
 boot_splash/bg_color=Color(0.07058824, 0.08627451, 0.10980392, 1)
 boot_splash/show_image=false
 

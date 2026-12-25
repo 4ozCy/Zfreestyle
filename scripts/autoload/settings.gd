@@ -11,13 +11,14 @@ const DEFAULTS := {
 	"assist": 1, "hints": true,
 	"mouse_sensitivity": 1.0, "stick_sensitivity": 1.0, "invert_y": false, "camera_distance": 4.2, "camera_motion": 1.0, "ball_camera": true, "recenter": true,
 	"master": 0.9, "music": 0.55, "effects": 0.9, "environment": 0.7,
-	"window_mode": 0, "resolution": 2, "vsync": true, "shadows": 2, "effects_quality": 2, "render_scale": 1.0, "show_fps": false,
+	"ui_size": 1, "window_mode": 0, "resolution": 2, "vsync": true, "shadows": 2, "effects_quality": 2, "render_scale": 1.0, "show_fps": false,
 	"touch_controls": 0, "touch_scale": 1.0, "touch_layout": {},
 	"shortcuts": ["around_the_world", "crossover", "elastico", "foot_stall"],
 	"bindings": {},
 }
-const MOBILE := {"shadows": 0, "effects_quality": 1, "render_scale": 0.8}
+const MOBILE := {"ui_size": 2, "shadows": 0, "effects_quality": 1, "render_scale": 0.8}
 const RESOLUTIONS: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]
+const UI_SIZES: Array[float] = [0.85, 1.0, 1.2]
 const BUSES := {"master": "Master", "music": "Music", "effects": "Effects", "environment": "Environment"}
 ## Actions the player may rebind, with their names on screen.
 const ACTIONS := {
@@ -51,7 +52,7 @@ func reload() -> void:
 	if OS.has_feature("mobile"):  # phones start light and may be turned up
 		defaults.merge(MOBILE, true)
 	values = SaveFile.read(path, defaults)
-	for key: String in ["assist", "window_mode", "shadows", "effects_quality", "touch_controls"]:
+	for key: String in ["assist", "ui_size", "window_mode", "shadows", "effects_quality", "touch_controls"]:
 		values[key] = clampi(values[key], 0, 2)
 	values.resolution = clampi(values.resolution, 0, RESOLUTIONS.size() - 1)
 	for key: String in ["master", "music", "effects", "environment", "camera_motion"]:
@@ -109,6 +110,8 @@ func _apply(key: String) -> void:
 		"vsync":
 			if not headless:
 				DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if values.vsync else DisplayServer.VSYNC_DISABLED)
+		"ui_size":
+			get_window().content_scale_factor = UI_SIZES[values.ui_size]
 		"render_scale":
 			get_viewport().scaling_3d_scale = values.render_scale
 		"shadows":
