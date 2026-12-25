@@ -1,0 +1,139 @@
+class_name FollowCamera
+extends Camera3D
+## Third-person camera: orbit, collision, gentle recentring, ball framing while juggling and short cinematic shots.
+
+@export var body: Freestyler
+
+const PITCH_MIN := -0.35
+const PITCH_MAX := 1.15
+const NEAR := 2.2
+const FAR := 7.5
+const RADIUS := 0.22
+
+var yaw := 0.0
+var pitch := 0.22
+var distance := 4.2
+var trauma := 0.0
+
+var _focus := Vector3.ZERO
+var _clear := 4.2  ## distance after collision
+var _framing := 0.0  ## 0 = walking, 1 = juggling
+var _idle := 0.0
+var _recenter := 0.0
+var _shot := {}
+var _shot_time := 0.0
+var _noise := FastNoiseLite.new()
+var _clock := 0.0
+var _sphere := SphereShape3D.new()
+var _query := PhysicsShapeQueryParameters3D.new()
+
+
+func _ready() -> void:
+	top_level = true
+	_noise.frequency = 0.9
+	_sphere.radius = RADIUS
+	_query.shape = _sphere
+	_query.collision_mask = 1
+	distance = Settings.values.camera_distance
+	Settings.changed.connect(func(key: String) -> void:
+		if key == "camera_distance":
+			distance = Settings.values.camera_distance)
+	body.recovered.connect(snap)
+	snap.call_deferred()
+
+
+func turn(delta: Vector2) -> void:
+	yaw = wrapf(yaw - delta.x, -PI, PI)
+	pitch = clampf(pitch + delta.y * (-1.0 if Settings.values.invert_y else 1.0), PITCH_MIN, PITCH_MAX)
+	_idle = 0.0
+	_recenter = 0.0
+
+
+func zoom(amount: float) -> void:
+	distance = clampf(distance + amount, NEAR, FAR)
+
+
+func recenter() -> void:
+	_recenter = 0.6
+
+
+func add_trauma(amount: float) -> void:
+	trauma = minf(trauma + amount * float(Settings.values.camera_motion), 0.6)
+
+
+func snap() -> void:
+	yaw = body.heading + PI
+	_focus = body.global_position + Vector3.UP * 1.35
+	_clear = distance
+
+
+## Slow orbit around the player for a few seconds, e.g. after a completed challenge.
+func cinematic(seconds: float) -> void:
+	_shot = {"yaw": yaw, "for": seconds}
+	_shot_time = 0.0
+
+
+func _physics_process(_delta: float) -> void:
+	var out := basis.z
+	_query.transform = Transform3D(Basis.IDENTITY, _focus)
+	_query.motion = out * FAR
+	var hit := get_world_3d().direct_space_state.cast_motion(_query)
+	_clear = maxf(hit[0] * FAR - 0.05, 0.6)
+
+
+func _process(delta: float) -> void:
+	_clock += delta
+	_idle += delta
+	var play := body.play
+	var here := body.get_global_transform_interpolated().origin
+	var juggling: bool = body.ball != null and play.mode in [Freestyle.Mode.AIR, Freestyle.Mode.STALL] and Settings.values.ball_camera
+	_framing = move_toward(_framing, 1.0 if juggling else 0.0, delta * 1.6)
+	var k := smoothstep(0.0, 1.0, _framing)
+
+	var target := here + Vector3.UP * 1.35
+	if body.ball:
+		var ball := body.ball.get_global_transform_interpolated().origin
+		var up := clampf(ball.y - here.y, 0.4, 2.6)
+		target = target.lerp(here.lerp(Vector3(ball.x, here.y, ball.z), 0.35) + Vector3.UP * (0.85 + up * 0.18), k)
+	# vertical motion is filtered harder so steps and hops do not bob the view
+	var ease := 1.0 - exp(-14.0 * delta)
+	_focus.x = lerpf(_focus.x, target.x, ease)
+	_focus.z = lerpf(_focus.z, target.z, ease)
+	_focus.y = lerpf(_focus.y, target.y, 1.0 - exp((-5.0 if body.is_on_floor() else -9.0) * delta))
+
+	var speed := body.velocity.slide(Vector3.UP).length()
+	if _recenter > 0.0:
+		_recenter -= delta
+		yaw = lerp_angle(yaw, body.heading + PI, 1.0 - exp(-9.0 * delta))
+		pitch = lerpf(pitch, 0.22, 1.0 - exp(-9.0 * delta))
+	elif Settings.values.recenter and _idle > 1.6 and speed > 2.0 and not juggling:
+		var behind := angle_difference(yaw, body.heading + PI)
+		if absf(behind) < 2.4:  # running toward the camera should not spin it around
+			yaw += behind * delta * 0.7
+	var p := pitch
+	var want := lerpf(distance, clampf(distance, 2.8, 3.6), k)
+	var view_yaw := yaw
+	if not _shot.is_empty():
+		_shot_time += delta
+		var s: float = _shot_time / _shot["for"]
+		var arc := smoothstep(0.0, 0.25, s) * smoothstep(1.0, 0.8, s)
+		view_yaw += arc * lerpf(0.5, 1.5, s)
+		p = lerpf(p, 0.06, arc)
+		want = lerpf(want, 2.9, arc)
+		if s >= 1.0 or Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() > 0.3 and s > 0.35:
+			_shot = {}
+	basis = Basis(Vector3.UP, view_yaw) * Basis(Vector3.RIGHT, -p)
+	var d := minf(want, _clear)
+	var current := (global_position - _focus).dot(basis.z)
+	# pull in at once when something is in the way, ease back out
+	d = d if d < current else lerpf(current, d, 1.0 - exp(-6.0 * delta))
+	global_position = _focus + basis.z * clampf(d, 0.6, FAR)
+	fov = lerpf(fov, 62.0 + clampf(speed - 4.0, 0.0, 2.0) * 2.5 * float(Settings.values.camera_motion) - 4.0 * k, 1.0 - exp(-4.0 * delta))
+	if trauma > 0.0:
+		trauma = maxf(trauma - delta * 1.8, 0.0)
+		var shake := trauma * trauma
+		h_offset = _noise.get_noise_2d(_clock * 40.0, 0.0) * shake * 0.25
+		v_offset = _noise.get_noise_2d(0.0, _clock * 40.0) * shake * 0.25
+	else:
+		h_offset = 0.0
+		v_offset = 0.0

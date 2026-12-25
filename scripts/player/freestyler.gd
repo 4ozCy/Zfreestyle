@@ -1,0 +1,155 @@
+class_name Freestyler
+extends CharacterBody3D
+## A freestyler's body: walking, jogging, sprinting, turning, jumping and recovery.
+## Players, demonstration figures and bots share it; whoever controls it sets `wish` and talks to `play`.
+
+signal landed(strength: float)
+signal stepped(surface: Surface, speed: float)
+signal recovered
+
+@export var ball: Football
+@export_group("Speed")
+@export var walk_speed := 1.5
+@export var jog_speed := 3.3
+@export var sprint_speed := 5.4
+@export_group("Handling")
+@export var acceleration := 15.0
+@export var braking := 19.0
+@export var air_control := 4.0
+@export var turn_rate := 11.0
+@export var jump_velocity := 4.2
+
+var wish := Vector3.ZERO  ## desired direction in the world, length 0..1
+var sprinting := false
+var close_control := false  ## walk and strafe without turning away
+var aim := Vector3.ZERO  ## where strikes go, usually the camera direction
+var heading := 0.0
+var floor_y := 0.0
+var surface: Surface
+var safe_spot := Transform3D.IDENTITY
+
+var _jump_buffer := 0.0
+var _coyote := 0.0
+var _was_on_floor := true
+var _safe_timer := 0.0
+var _g: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+var _ray := PhysicsRayQueryParameters3D.new()
+
+@onready var avatar: Avatar = $Avatar
+@onready var play: Freestyle = $Freestyle
+
+
+func _ready() -> void:
+	heading = global_basis.get_euler().y
+	safe_spot = global_transform
+	surface = Surface.of(null)
+	_ray.collision_mask = 1
+	avatar.footstep.connect(func(_foot: int) -> void: stepped.emit(surface, velocity.length()))
+
+
+func jump() -> void:
+	_jump_buffer = 0.12
+
+
+func target_speed() -> float:
+	if close_control:
+		return walk_speed
+	if sprinting:
+		return sprint_speed * (0.9 if play.mode == Freestyle.Mode.GROUND else 1.0)
+	return jog_speed
+
+
+func _physics_process(delta: float) -> void:
+	if ball:
+		play.step(delta)
+	var on_floor := is_on_floor()
+	var flat := velocity.slide(Vector3.UP)
+	var playing := play.root_motion != Vector3.INF
+	if playing:
+		flat = flat.move_toward(play.root_motion, play.root_accel * delta)
+	else:
+		var goal := wish * target_speed()
+		var rate := air_control if not on_floor else acceleration if goal.length() > 0.1 else braking
+		if on_floor and flat.length() > 2.5 and flat.dot(goal) < 0.0:  # planting a foot to pivot
+			rate *= 1.5
+		flat = flat.move_toward(goal, rate * delta)
+		var face := goal
+		if close_control:
+			face = aim if ball == null or play.ball_distance() > 2.0 else ball.global_position - global_position
+		if face.length() > 0.1:
+			var speed_factor := lerpf(1.0, 0.65, clampf(flat.length() / sprint_speed, 0.0, 1.0))
+			heading = lerp_angle(heading, atan2(face.x, face.z), 1.0 - exp(-turn_rate * speed_factor * delta))
+	velocity = Vector3(flat.x, velocity.y, flat.z)
+
+	_coyote = 0.1 if on_floor else _coyote - delta
+	_jump_buffer -= delta
+	if _jump_buffer > 0.0 and _coyote > 0.0 and not playing:
+		velocity.y = jump_velocity
+		_coyote = 0.0
+		_jump_buffer = 0.0
+	elif not on_floor:
+		velocity.y -= _g * delta
+	var fall := -velocity.y
+	global_basis = Basis(Vector3.UP, heading)
+	move_and_slide()
+
+	on_floor = is_on_floor()
+	if on_floor:
+		floor_y = global_position.y
+		_read_floor()
+		if not _was_on_floor:
+			landed.emit(clampf(fall / 8.0, 0.0, 1.0))
+			if fall > 3.0:
+				avatar.land(fall / 8.0)
+		_keep_safe_spot(delta)
+	_was_on_floor = on_floor
+	if global_position.y < -8.0:
+		recover()
+	var local := global_basis.inverse() * velocity
+	avatar.set_motion(local, close_control or playing, on_floor or playing or play.mode == Freestyle.Mode.AIR, delta)
+	avatar.rig.velocity = velocity
+	_probe_feet()
+
+
+func _read_floor() -> void:
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		if c.get_normal().y > 0.7:
+			surface = Surface.of(c.get_collider())
+
+
+func _keep_safe_spot(delta: float) -> void:
+	_safe_timer += delta
+	if _safe_timer > 1.0 and get_floor_normal().y > 0.95 and surface.step != Surface.Step.WATER and global_position.y > -0.5:
+		_safe_timer = 0.0
+		safe_spot = global_transform
+
+
+## Floor height under each foot, so the legs reach steps and slopes.
+func _probe_feet() -> void:
+	var space := get_world_3d().direct_space_state
+	for i in 2:
+		var f := avatar.rig.foot_world[i]
+		_ray.from = Vector3(f.x, global_position.y + 0.45, f.z)
+		_ray.to = _ray.from + Vector3.DOWN * 0.8
+		var hit := space.intersect_ray(_ray) if is_on_floor() and f != Vector3.ZERO else {}
+		var h: float = hit.position.y - global_position.y if hit and hit.normal.y > 0.6 else 0.0
+		avatar.rig.ground[i] = lerpf(avatar.rig.ground[i], clampf(h, -0.3, 0.3), 0.35)
+
+
+## Puts the body (and the ball) somewhere safe: respawn, fast travel, unstuck.
+func recover(to := safe_spot) -> void:
+	play.cancel()
+	global_transform = to.orthonormalized()
+	heading = to.basis.get_euler().y
+	velocity = Vector3.ZERO
+	reset_physics_interpolation()
+	if ball:
+		recall_ball()
+	recovered.emit()
+
+
+## Drops the ball in front of the feet.
+func recall_ball() -> void:
+	play.cancel()
+	ball.place(global_position + global_basis.z * 0.55 + Vector3.UP * 0.7)

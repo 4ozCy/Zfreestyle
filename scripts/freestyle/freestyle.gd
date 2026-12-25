@@ -1,0 +1,632 @@
+class_name Freestyle
+extends Node
+## Ball play for one body: turns requests into tricks, times contacts, keeps possession, balance and combo.
+## Input, bots and tests all drive it through press(), release() and perform().
+
+signal trick_started(trick: Trick)
+signal trick_done(trick: Trick, quality: int)
+signal trick_landed(trick: Trick, quality: int)
+signal trick_failed(trick: Trick, reason: String)
+signal touched(part: StringName, side: int, quality: int)
+signal stall_held(part: StringName, seconds: float)
+signal ball_grounded
+signal combo_changed(combo: Combo)
+signal combo_banked(combo: Combo, points: int, clean: bool)
+signal locked_trick(trick: Trick)
+
+enum Mode { FREE, GROUND, AIR, STALL }
+
+const BUFFER := 0.45
+const LEAD := 0.10  ## ideal time between the press and the contact
+const EARLIEST := 0.55
+const WINDOWS: Array[float] = [0.045, 0.09, 0.16]  ## perfect, great, good
+const SPREAD: Array[float] = [0.26, 0.13, 0.06, 0.02]  ## landing scatter by quality, metres
+const WINDOW_SCALE: Array[float] = [1.6, 1.2, 1.0]  ## by assist level: relaxed, standard, pro
+const STEP_SPEED: Array[float] = [3.0, 2.5, 1.9]
+const BALANCE_SCALE: Array[float] = [0.6, 1.0, 1.4]
+const SIDE: Array[float] = [1.0, -1.0]
+const FOOT := Vector3(0.04, 0.33, 0.40)
+const HELD_BONUS := 0.74  ## extra apex while the touch button is held
+const DRIFT := 0.75  ## metres a held direction moves the next landing point
+## part -> [instability, reach of the offset in metres, pop-up apex above the ball]
+const STALLS := {
+	&"foot": [4.5, 0.07, 0.66], &"thigh": [5.0, 0.08, 0.45], &"chest": [3.4, 0.12, 0.20],
+	&"head": [10.0, 0.06, 0.34], &"neck": [6.0, 0.10, 0.75], &"sole": [0.0, 0.0, 0.0],
+}
+
+
+class Request:
+	var button := ""
+	var control := false
+	var direction := "N"
+	var trick: Trick
+	var side := -1
+	var age := 0.0
+
+
+var mode := Mode.FREE
+var combo := Combo.new()
+var cur: Trick
+var t := 0.0  ## trick clock; 0 is the first contact of aerial tricks
+var side := 1
+var quality := 0
+var contact := Vector3.ZERO  ## predicted, then actual, first contact
+var stall_part := &""
+var stall_time := 0.0
+var balance := Vector2.ZERO  ## stall drift inside the unit disc, x = left, y = forward
+var charge := -1.0  ## seconds the strike button has been held, -1 when not charging
+var previous := &""
+var since_previous := 99.0
+var root_motion := Vector3.INF  ## INF = the body walks by itself
+var root_accel := 24.0
+var assist := 1
+var tier := 4  ## highest unlocked progression tier
+var dribble := Dribble.new()
+var rng := RandomNumberGenerator.new()
+
+var _request: Request
+var _held := {}
+var _fired: Array[bool] = []
+var _done := false
+var _facing := Basis.IDENTITY
+var _heading0 := 0.0
+var _roll_from := {}
+var _pushed := false
+var _pending: Trick
+var _pending_quality := 0
+var _bounces := 0
+var _grace := 0.0
+var _lowering := false
+var _balance_v := Vector2.ZERO
+var _power := 0.0
+var _follow := 0.0
+
+@onready var body: Freestyler = owner
+
+
+# --- requests --------------------------------------------------------------------------
+func press(button: String, control := false, direction := "N") -> void:
+	_held[button] = true
+	if button == "touch" and not control and mode in [Mode.FREE, Mode.GROUND] and not ball_in_air() and ball_distance() < 1.7:
+		charge = 0.0
+		return
+	var r := Request.new()
+	r.button = button
+	r.control = control
+	r.direction = direction
+	_request = r
+
+
+func release(button: String) -> void:
+	_held[button] = false
+	if button == "touch" and charge >= 0.0:
+		_power = clampf(charge / 0.8, 0.0, 1.0)
+		charge = -1.0
+		perform(&"strike")
+
+
+## Asks for one specific trick: shortcuts, demonstrations, tests.
+func perform(id: StringName, foot := -1) -> void:
+	var r := Request.new()
+	r.trick = Tricks.get_trick(id)
+	r.button = r.trick.button
+	r.control = r.trick.control
+	r.side = foot
+	_request = r
+
+
+func cancel() -> void:
+	_request = null
+	charge = -1.0
+	if mode == Mode.STALL:
+		_leave_stall(Vector3(0, 0, 0.6))
+	cur = null
+	mode = Mode.FREE
+
+
+func allowed(trick: Trick) -> bool:
+	return trick.tier <= tier
+
+
+func waiting() -> bool:
+	return _request != null
+
+
+func busy() -> bool:
+	return cur != null and t < cur.recover
+
+
+func ball_in_air() -> bool:
+	var b := body.ball
+	return not b.on_ground and (b.height() > 0.42 or absf(b.linear_velocity.y) > 1.3)
+
+
+func ball_distance() -> float:
+	return (body.ball.global_position - body.global_position).slide(Vector3.UP).length()
+
+
+# --- main step, called by the body every physics frame ----------------------------------------
+func step(delta: float) -> void:
+	root_motion = Vector3.INF
+	since_previous += delta
+	if not combo.is_empty():
+		combo.duration += delta
+	if charge >= 0.0:
+		charge += delta
+	_track(delta)
+	if _request:
+		_request.age += delta
+		if _request.age > BUFFER:
+			_request = null
+		elif not busy():
+			_resolve(_request)
+		elif t < -0.03 and cur.is_basic() and _request.button == "trick":  # upgrade a pending touch
+			cur = null
+			_resolve(_request)
+		elif t < 0.0:
+			_request = null
+	if cur:
+		_run(delta)
+	match mode:
+		Mode.GROUND:
+			if cur == null:
+				_control(delta)
+		Mode.AIR:
+			if root_motion == Vector3.INF:
+				_chase()
+		Mode.STALL:
+			_hold(delta)
+	_combo_clock()
+
+
+func _track(delta: float) -> void:
+	var ball := body.ball
+	var distance := ball_distance()
+	match mode:
+		Mode.FREE:
+			var closing := (ball.linear_velocity - body.velocity).length()
+			if distance < 1.1 and ball.height() < 0.35 and closing < 6.5 and body.is_on_floor():
+				mode = Mode.GROUND
+		Mode.GROUND:
+			if cur == null and (distance > 2.6 or ball.height() > 1.0):
+				mode = Mode.FREE
+		Mode.AIR:
+			if ball.on_ground and (cur == null or t > cur.recover or cur.ball == Trick.Ball.AIR and t > 0.05):
+				if _lowering:
+					_lowering = false
+					mode = Mode.GROUND
+					_bank(true)
+					return
+				if _bounces == 0 or _grace < 0.85:
+					_bounces += 1
+					_grace = 1.0
+					if _bounces == 1:
+						combo.stumble()
+						ball_grounded.emit()
+						combo_changed.emit(combo)
+			if _bounces > 0:
+				_grace -= delta
+			if _bounces >= 2 or _bounces > 0 and _grace <= 0.0 or distance > 4.0:
+				_drop()
+
+
+func _drop() -> void:
+	mode = Mode.GROUND if ball_distance() < 1.6 else Mode.FREE
+	if _pending:
+		trick_failed.emit(_pending, "Dropped")
+		_pending = null
+	cur = null
+	_bank(false)
+
+
+func _bank(clean: bool) -> void:
+	if not combo.is_empty():
+		combo_banked.emit(combo, combo.total(clean), clean)
+	combo = Combo.new()
+	combo_changed.emit(combo)
+
+
+func _combo_clock() -> void:
+	if combo.is_empty() or cur != null:
+		return
+	if mode == Mode.FREE:
+		_bank(false)
+	elif mode == Mode.GROUND and since_previous > 1.5:
+		_bank(ball_distance() < 1.6)
+
+
+# --- choosing a trick ----------------------------------------------------------------------------
+func _resolve(r: Request) -> void:
+	if mode == Mode.STALL:
+		_request = null
+		_from_stall(r)
+	elif not body.is_on_floor():
+		return
+	elif ball_in_air():
+		_request = null
+		_choose_air(r)
+	elif ball_distance() < 2.0:
+		_choose_ground(r)
+	else:
+		_request = null
+
+
+func _options(r: Request, ball: Trick.Ball) -> Array[Trick]:
+	var out: Array[Trick] = []
+	if r.trick:
+		if r.trick.ball == ball:
+			out.append(r.trick)
+		return out
+	for d: String in Tricks.FALLBACK[r.direction]:
+		out = Tricks.matching(r.button, r.control, d, ball, previous if since_previous < 0.6 else &"")
+		var open := out.filter(allowed)
+		if out.any(func(x: Trick) -> bool: return x.direction == d and not allowed(x)):
+			locked_trick.emit(out.filter(func(x: Trick) -> bool: return x.direction == d and not allowed(x))[0])
+		if not open.is_empty():
+			return open
+	return out.filter(allowed)
+
+
+## The body part whose height the falling ball reaches closest to the ideal press.
+func _choose_air(r: Request) -> void:
+	var ball := body.ball
+	var best: Trick
+	var when := Vector4(0, 0, 0, INF)
+	for o in _options(r, Trick.Ball.AIR):
+		var f := ball.fall(o.meet.y)
+		if f.w == INF and o.meet.y < 0.5 and ball.height() > 0.12:  # dig out a ball that is already low
+			f = Vector4(ball.global_position.x, ball.global_position.y, ball.global_position.z, 0.0)
+		if f.w < INF and (best == null or absf(f.w - LEAD) < absf(when.w - LEAD)):
+			best = o
+			when = f
+	if best == null or when.w > EARLIEST:
+		return
+	var error := when.w + r.age - LEAD
+	if when.w == 0.0:
+		error -= maxf(best.meet.y - ball.height(), 0.0) / maxf(absf(ball.linear_velocity.y), 1.0)
+	quality = rate(error)
+	if quality < best.min_quality:
+		trick_failed.emit(best, "Too early" if error > 0.0 else "Too late")
+		best = Tricks.get_trick(&"instep_juggle")
+		when = ball.fall(best.meet.y)
+		quality = 0
+		if when.w > EARLIEST:
+			return
+	contact = Vector3(when.x, when.y, when.z)
+	_begin(best, -when.w, _pick_side(best, r))
+
+
+func rate(error: float) -> int:
+	for i in WINDOWS.size():
+		if absf(error) <= WINDOWS[i] * WINDOW_SCALE[assist]:
+			return 3 - i
+	return 0
+
+
+func _choose_ground(r: Request) -> void:
+	var options := _options(r, Trick.Ball.GROUND)
+	if options.is_empty():
+		_request = null
+		return
+	var trick := options[0]
+	var foot := _pick_side(trick, r)
+	var miss := (body.ball.global_position - _meet_point(trick, foot)).slide(Vector3.UP).length()
+	if miss > trick.reach:  # step up to the ball while the request is buffered
+		_approach(trick, foot, 4.0)
+		return
+	_request = null
+	quality = 3 if miss < 0.2 else 2 if miss < 0.36 else 1
+	if not trick.follows.is_empty() or since_previous < 0.25:  # chained in rhythm
+		quality = mini(quality + 1, 3)
+	_begin(trick, 0.0, foot)
+
+
+## 0 = left, 1 = right. A held direction decides; otherwise the nearer or the fresher foot.
+func _pick_side(trick: Trick, r: Request) -> int:
+	if r.side >= 0:
+		return r.side
+	var local := body.global_basis.inverse() * body.wish
+	if trick.direction in ["S", "FS", "BS"] and absf(local.x) > 0.2:
+		var foot := 0 if local.x > 0.0 else 1
+		return 1 - foot if trick.ball == Trick.Ball.GROUND and _exit(trick) < 0.0 else foot
+	var x := (body.global_basis.inverse() * ((contact if trick.ball == Trick.Ball.AIR else body.ball.global_position) - body.global_position)).x
+	if trick.part == &"foot" and absf(x) > 0.16:
+		return 0 if x > 0.0 else 1
+	if not trick.follows.is_empty() or trick.ball == Trick.Ball.AIR:
+		return 1 - side
+	return 0 if x > 0.02 else 1
+
+
+## Which way a ground trick takes the ball: negative = across the body, positive = outside.
+func _exit(trick: Trick) -> float:
+	var sum := 0.0
+	for e in trick.events:
+		if e.do in ["push", "roll"]:
+			sum += (e.v as Vector3).x
+	return sum
+
+
+func _meet_point(trick: Trick, foot: int) -> Vector3:
+	return body.global_position + body.global_basis * (trick.meet * Vector3(SIDE[foot], 1, 1))
+
+
+func _approach(trick: Trick, foot: int, limit: float) -> void:
+	var gap := (body.ball.global_position - _meet_point(trick, foot)).slide(Vector3.UP)
+	root_motion = (gap / 0.12 + body.ball.linear_velocity.slide(Vector3.UP)).limit_length(limit)
+	root_accel = 40.0
+
+
+# --- running a trick --------------------------------------------------------------------------------
+func _begin(trick: Trick, start: float, foot: int) -> void:
+	cur = trick
+	t = start
+	side = foot
+	body.avatar.rig.carry_side = foot
+	_done = false
+	_pushed = false
+	_roll_from.clear()
+	_fired.clear()
+	_fired.resize(trick.events.size())
+	_facing = body.global_basis
+	_heading0 = body.heading
+	trick_started.emit(trick)
+
+
+func _run(delta: float) -> void:
+	var trick := cur
+	t += delta
+	if trick.ball == Trick.Ball.GROUND and mode != Mode.AIR and not trick.stall:
+		if not _pushed:
+			_approach(trick, side, 4.5)
+		else:
+			root_motion = body.wish * body.target_speed()
+			root_accel = 14.0
+	for i in trick.events.size():
+		var e := trick.events[i]
+		if e.has("until"):
+			if t >= e.t - 0.004 and t < e.until:
+				_sustain(i, e)
+		elif not _fired[i] and t >= e.t - 0.004:
+			_fired[i] = true
+			_fire(e, i)
+			if cur != trick:
+				return
+	if not _done and t >= trick.recover:
+		_done = true
+		_complete()
+	if t >= trick.duration and not trick.stall:
+		cur = null
+		if trick.ball == Trick.Ball.GROUND:
+			_follow = 1.2
+
+
+func _mirror(v: Vector3) -> Vector3:
+	return _facing * (v * Vector3(SIDE[side], 1, 1))
+
+
+func _sustain(i: int, e: Dictionary) -> void:
+	match e.do:
+		"roll":
+			if not _roll_from.has(i):
+				_roll_from[i] = body.ball.global_position
+			var v := _mirror(e.v)
+			var at: Vector3 = _roll_from[i] + v * (t - e.t)
+			if e.v.y == 0.0:
+				at.y = body.ball.global_position.y
+			body.ball.guide(at, v, 0.5)
+			_pushed = true
+			root_motion = body.wish * 0.0
+			root_accel = 16.0
+		"slide":
+			root_motion = _mirror(e.v)
+			root_accel = 30.0
+		"turn":
+			var k := smoothstep(e.t, e.until - 0.02, t)
+			body.heading = _heading0 + deg_to_rad(e.yaw) * SIDE[side] * k
+
+
+func _fire(e: Dictionary, i: int) -> void:
+	var ball := body.ball
+	match e.do:
+		"launch":
+			if cur.ball == Trick.Ball.AIR and not _reachable():
+				trick_failed.emit(cur, "Out of reach")
+				cur = null
+				return
+			_launch(e.apex, e.to)
+			if cur.ball == Trick.Ball.AIR and i <= 1 and t < 0.05:
+				_register_touch()
+		"push":
+			var v := _mirror(e.v) * ball.touch_strength + body.velocity.slide(Vector3.UP) * 0.35
+			ball.kick(v, &"foot", Vector3.UP.cross(v) / Football.RADIUS)
+			_pushed = true
+			mode = Mode.GROUND
+		"catch":
+			if not _reachable():
+				trick_failed.emit(cur, "Out of reach")
+				cur = null
+				return
+			_catch()
+		"hop":
+			body.velocity.y = e.v
+		"strike":
+			_strike()
+
+
+func _reachable() -> bool:
+	var gap := body.ball.global_position - _meet_point(cur, side)
+	gap.y = 0.0 if cur.ball == Trick.Ball.GROUND else gap.y * 0.8
+	return gap.length() < cur.reach
+
+
+func _launch(apex: float, to: Vector3) -> void:
+	var ball := body.ball
+	var goal := body.global_position + body.global_basis * (to * Vector3(SIDE[side], 1, 1))
+	goal.y = body.floor_y + to.y
+	if cur == null or cur.button != "trick":
+		goal += body.wish * DRIFT
+		if cur and cur.is_basic() and cur.button == "touch" and _held.get("touch", false):
+			apex += HELD_BONUS
+	goal += Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * SPREAD[quality] * sqrt(rng.randf())
+	var v := ball.launch_velocity(ball.global_position, goal, apex)
+	ball.kick(Vector3(v.x, v.y, v.z), cur.part if cur else stall_part, body.global_basis.x * -7.0 * (1.0 + quality * 0.3))
+	mode = Mode.AIR
+	_bounces = 0
+	_lowering = false
+
+
+func _register_touch() -> void:
+	touched.emit(cur.part, side, quality)
+	contact = body.ball.global_position
+	_land_pending()
+	if cur.is_basic():
+		combo.add(cur, quality)
+		since_previous = 0.0
+		combo_changed.emit(combo)
+
+
+func _land_pending() -> void:
+	if _pending:
+		trick_landed.emit(_pending, _pending_quality)
+		_pending = null
+
+
+func _complete() -> void:
+	previous = cur.id
+	since_previous = 0.0
+	if cur.is_basic() or cur.id == &"strike":
+		return
+	var airborne := mode == Mode.AIR
+	var good := mode == Mode.STALL if cur.stall else body.ball.height() > 0.14 if airborne else ball_distance() < 2.1
+	if not good:
+		trick_failed.emit(cur, "Lost the ball")
+		return
+	combo.add(cur, quality)
+	trick_done.emit(cur, quality)
+	combo_changed.emit(combo)
+	if airborne:
+		_pending = cur
+		_pending_quality = quality
+	else:
+		trick_landed.emit(cur, quality)
+
+
+func _strike() -> void:
+	var aim := body.aim if body.aim != Vector3.ZERO else body.global_basis.z
+	body.ball.kick(strike_velocity(aim, _power), &"strike", Vector3.UP.cross(aim) * 12.0)
+	_pushed = true
+	mode = Mode.FREE
+
+
+## Tap = firm pass along the floor, full charge = lofted shot.
+func strike_velocity(aim: Vector3, power: float) -> Vector3:
+	return (aim * lerpf(6.0, 19.0, power) + Vector3.UP * lerpf(0.0, 6.2, smoothstep(0.1, 1.0, power))) * body.ball.touch_strength
+
+
+# --- keeping the ball ---------------------------------------------------------------------------------
+## Steps under the falling ball.
+func _chase() -> void:
+	var ball := body.ball
+	var before := cur != null and t < 0.0
+	var meet := cur.meet if before else FOOT
+	var foot := side if before else 1 - side
+	if not before:  # a high ball is met closer to the body: chest, head
+		meet.z = lerpf(meet.z, 0.22, smoothstep(0.95, 1.5, ball.height()))
+	var at := Vector4(contact.x, contact.y, contact.z, -t) if before else ball.fall(meet.y)
+	if at.w == INF:
+		at = Vector4(ball.global_position.x, 0, ball.global_position.z, 0.12)
+	var goal := Vector3(at.x, 0, at.z) - body.global_basis * (meet * Vector3(SIDE[foot], 0, 1))
+	var gap := (goal - body.global_position).slide(Vector3.UP)
+	root_motion = Vector3.ZERO if gap.length() < 0.03 else (gap / maxf(at.w * 0.7, 0.09)).limit_length(STEP_SPEED[assist])
+	root_accel = 22.0
+
+
+func _control(delta: float) -> void:
+	dribble.step(body, body.ball, delta)
+	_follow -= delta
+	if body.wish.length() > 0.1:
+		_follow = 0.0
+	elif _follow > 0.0 and ball_distance() > 0.55:  # collect the ball after a trick
+		var gap := (body.ball.global_position + body.ball.linear_velocity * 0.25 - body.global_position).slide(Vector3.UP)
+		root_motion = (gap * 3.0).limit_length(3.4)
+		root_accel = 14.0
+		body.heading = rotate_toward(body.heading, atan2(gap.x, gap.z), 9.0 * delta)
+
+
+func _catch() -> void:
+	stall_part = &"sole" if cur.ball == Trick.Ball.GROUND else cur.part
+	mode = Mode.STALL
+	stall_time = 0.0
+	_bounces = 0
+	balance = Vector2.RIGHT.rotated(rng.randf() * TAU) * [0.5, 0.35, 0.2, 0.06][quality]
+	_balance_v = Vector2.ZERO
+	body.ball.kicked.emit(1.2, stall_part)
+	if stall_part != &"sole":
+		touched.emit(stall_part, side, quality)
+	_land_pending()
+
+
+func _hold(delta: float) -> void:
+	stall_time += delta
+	since_previous = 0.0
+	root_motion = Vector3.ZERO
+	root_accel = 14.0
+	var s: Array = STALLS[stall_part]
+	var local := body.global_basis.inverse() * body.wish
+	if stall_part == &"sole":
+		if stall_time > 0.3 and not combo.is_empty():
+			_bank(true)
+		if local.length() > 0.2 and stall_time > 0.2:
+			_release_sole()
+			return
+	else:
+		var k: float = s[0] * BALANCE_SCALE[assist]
+		var wobble := Vector2(sin(stall_time * 2.3 + side), cos(stall_time * 1.7)) * 0.5
+		_balance_v += (balance * k + wobble - _balance_v * 2.5 + Vector2(local.x, local.z) * 9.0) * delta
+		balance += _balance_v * delta
+		combo.hold(delta)
+		stall_held.emit(stall_part, stall_time)
+		if balance.length() > 1.0:
+			trick_failed.emit(cur, "Lost balance")
+			_leave_stall(body.global_basis * Vector3(balance.x, 0.4, balance.y) * 0.9)
+			return
+	var offset: Vector3 = Vector3(balance.x, -0.25 * balance.length_squared(), balance.y) * s[1]
+	var rest: Vector3 = body.avatar.rig.carry.get(stall_part, cur.meet * Vector3(SIDE[side], 1, 1))
+	var anchor: Vector3 = body.global_position + body.global_basis * (rest + offset)
+	body.ball.guide(anchor, body.velocity, 0.3)
+
+
+func _leave_stall(v: Vector3) -> void:
+	body.ball.kick(v, stall_part, Vector3.ZERO)
+	cur = null
+	mode = Mode.AIR
+	_bounces = 0
+
+
+func _release_sole() -> void:
+	cur = null
+	mode = Mode.GROUND
+
+
+func _from_stall(r: Request) -> void:
+	if stall_part == &"sole":
+		_release_sole()
+		if r.button != "touch":
+			_request = r
+			_choose_ground(r)
+		return
+	quality = 3 if balance.length() < 0.35 else 2 if balance.length() < 0.7 else 1
+	if stall_part == &"foot":
+		if r.button == "trick":
+			var options := _options(r, Trick.Ball.AIR).filter(func(x: Trick) -> bool: return x.part == &"foot" and not x.stall)
+			if not options.is_empty():
+				contact = body.ball.global_position
+				mode = Mode.AIR
+				_begin(options[0], 0.0, side)
+				return
+		elif r.control:  # set it down gently: a controlled finish
+			_leave_stall(body.global_basis.z * 0.35)
+			_lowering = true
+			return
+	_launch(STALLS[stall_part][2] + (0.9 if r.button == "jump" else 0.0), FOOT + Vector3(0, 0, 0.45 if stall_part == &"chest" else 0.0))  # clear of the chin
+	cur = null

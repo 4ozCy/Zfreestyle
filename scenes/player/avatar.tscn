@@ -1,0 +1,174 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/player/avatar.gd" id="1_n2twt"]
+[ext_resource type="PackedScene" path="res://assets/characters/freestyler.glb" id="2_nbrfo"]
+[ext_resource type="Script" path="res://scripts/player/body_rig.gd" id="3_ttxyn"]
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_iu0n7"]
+animation = &"jump"
+
+[sub_resource type="AnimationNodeTimeScale" id="AnimationNodeTimeScale_7an7r"]
+
+[sub_resource type="AnimationNodeOneShot" id="AnimationNodeOneShot_vrj3j"]
+fadein_time = 0.3
+fadeout_time = 0.35
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_ll4u2"]
+animation = &"stretch"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_71opb"]
+animation = &"idle"
+
+[sub_resource type="AnimationNodeOneShot" id="AnimationNodeOneShot_r20a0"]
+fadein_time = 0.06
+fadeout_time = 0.25
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_kgy11"]
+animation = &"land"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_dy04y"]
+animation = &"walk"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_ipow3"]
+animation = &"jog"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_8g8pi"]
+animation = &"run"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_n3n5a"]
+animation = &"sprint"
+
+[sub_resource type="AnimationNodeBlendSpace1D" id="AnimationNodeBlendSpace1D_pxirw"]
+min_space = 0.0
+max_space = 5.0
+snap = 0.01
+sync_mode = 3
+cyclic_length = 1.0
+blend_point_0/node = SubResource("AnimationNodeAnimation_dy04y")
+blend_point_0/pos = 1.23
+blend_point_0/name = &"walk"
+blend_point_1/node = SubResource("AnimationNodeAnimation_ipow3")
+blend_point_1/pos = 3.06
+blend_point_1/name = &"jog"
+blend_point_2/node = SubResource("AnimationNodeAnimation_8g8pi")
+blend_point_2/pos = 4.02
+blend_point_2/name = &"run"
+blend_point_3/node = SubResource("AnimationNodeAnimation_n3n5a")
+blend_point_3/pos = 4.9
+blend_point_3/name = &"sprint"
+
+[sub_resource type="AnimationNodeBlend2" id="AnimationNodeBlend2_yblvs"]
+
+[sub_resource type="AnimationNodeTransition" id="AnimationNodeTransition_tlk26"]
+xfade_time = 0.12
+input_0/name = "ground"
+input_0/auto_advance = false
+input_0/break_loop_at_end = false
+input_0/reset = true
+input_1/name = "air"
+input_1/auto_advance = false
+input_1/break_loop_at_end = false
+input_1/reset = true
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_htggg"]
+animation = &"walk"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_imtw7"]
+animation = &"back"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_stcth"]
+animation = &"side_left"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_wn0ds"]
+animation = &"side_right"
+
+[sub_resource type="AnimationNodeBlendSpace2D" id="AnimationNodeBlendSpace2D_1xil6"]
+sync_mode = 3
+cyclic_length = 1.0
+blend_point_0/node = SubResource("AnimationNodeAnimation_htggg")
+blend_point_0/pos = Vector2(0, 1)
+blend_point_0/name = &"walk"
+blend_point_1/node = SubResource("AnimationNodeAnimation_imtw7")
+blend_point_1/pos = Vector2(0, -1)
+blend_point_1/name = &"back"
+blend_point_2/node = SubResource("AnimationNodeAnimation_stcth")
+blend_point_2/pos = Vector2(1, 0)
+blend_point_2/name = &"side_left"
+blend_point_3/node = SubResource("AnimationNodeAnimation_wn0ds")
+blend_point_3/pos = Vector2(-1, 0)
+blend_point_3/name = &"side_right"
+
+[sub_resource type="AnimationNodeBlend2" id="AnimationNodeBlend2_0xdh1"]
+
+[sub_resource type="AnimationNodeBlendTree" id="AnimationNodeBlendTree_vgqnx"]
+resource_local_to_scene = true
+nodes/idle/node = SubResource("AnimationNodeAnimation_71opb")
+nodes/idle/position = Vector2(-700, 0)
+nodes/move/node = SubResource("AnimationNodeBlendSpace1D_pxirw")
+nodes/move/position = Vector2(-900, 150)
+nodes/strafe/node = SubResource("AnimationNodeBlendSpace2D_1xil6")
+nodes/strafe/position = Vector2(-900, 300)
+nodes/style/node = SubResource("AnimationNodeBlend2_0xdh1")
+nodes/style/position = Vector2(-700, 200)
+nodes/cadence/node = SubResource("AnimationNodeTimeScale_7an7r")
+nodes/cadence/position = Vector2(-520, 200)
+nodes/moving/node = SubResource("AnimationNodeBlend2_yblvs")
+nodes/moving/position = Vector2(-340, 60)
+nodes/air/node = SubResource("AnimationNodeAnimation_iu0n7")
+nodes/air/position = Vector2(-340, 260)
+nodes/state/node = SubResource("AnimationNodeTransition_tlk26")
+nodes/state/position = Vector2(-140, 80)
+nodes/land_clip/node = SubResource("AnimationNodeAnimation_kgy11")
+nodes/land_clip/position = Vector2(-140, 300)
+nodes/land/node = SubResource("AnimationNodeOneShot_r20a0")
+nodes/land/position = Vector2(60, 100)
+nodes/gesture_clip/node = SubResource("AnimationNodeAnimation_ll4u2")
+nodes/gesture_clip/position = Vector2(60, 300)
+nodes/gesture/node = SubResource("AnimationNodeOneShot_vrj3j")
+nodes/gesture/position = Vector2(260, 120)
+node_connections = [&"output", 0, &"gesture", &"style", 0, &"move", &"style", 1, &"strafe", &"cadence", 0, &"style", &"moving", 0, &"idle", &"moving", 1, &"cadence", &"state", 0, &"moving", &"state", 1, &"air", &"land", 0, &"state", &"land", 1, &"land_clip", &"gesture", 0, &"land", &"gesture", 1, &"gesture_clip"]
+
+[node name="Avatar" type="Node3D" unique_id=1682013833]
+script = ExtResource("1_n2twt")
+
+[node name="Freestyler" parent="." unique_id=828802261 instance=ExtResource("2_nbrfo")]
+
+[node name="BodyRig" type="SkeletonModifier3D" parent="Freestyler/Freestyler/Skeleton3D" parent_id_path=PackedInt32Array(828802261, 757244702) index="24" unique_id=366271035]
+unique_name_in_owner = false
+process_mode = 0
+process_priority = 0
+process_physics_priority = 0
+process_thread_group = 0
+physics_interpolation_mode = 0
+auto_translate_mode = 0
+editor_description = ""
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+rotation_edit_mode = 0
+rotation_order = 2
+top_level = false
+visible = true
+visibility_parent = NodePath("")
+active = true
+influence = 1.0
+script = ExtResource("3_ttxyn")
+
+[node name="AnimationTree" type="AnimationTree" parent="." unique_id=524415419]
+root_node = NodePath("../Freestyler")
+tree_root = SubResource("AnimationNodeBlendTree_vgqnx")
+anim_player = NodePath("../Freestyler/AnimationPlayer")
+parameters/move/blend_position = 0.0
+parameters/strafe/blend_position = Vector2(0, 0)
+parameters/style/blend_amount = 0.0
+parameters/cadence/scale = 1.0
+parameters/moving/blend_amount = 0.0
+parameters/state/current_state = ""
+parameters/state/transition_request = ""
+parameters/state/current_index = -1
+parameters/land/active = false
+parameters/land/internal_active = false
+parameters/land/request = 0
+parameters/gesture/active = false
+parameters/gesture/internal_active = false
+parameters/gesture/request = 0
+
+[editable path="Freestyler"]

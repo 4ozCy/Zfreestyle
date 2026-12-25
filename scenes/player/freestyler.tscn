@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/player/freestyler.gd" id="1_a1ax8"]
+[ext_resource type="PackedScene" path="res://scenes/player/avatar.tscn" id="2_0swhy"]
+[ext_resource type="Script" path="res://scripts/freestyle/freestyle.gd" id="3_5blju"]
+[ext_resource type="Script" path="res://scripts/freestyle/trick_pose.gd" id="4_oiwck"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_c3ama"]
+radius = 0.27
+height = 1.78
+
+[node name="Freestyler" type="CharacterBody3D" unique_id=1423219858]
+collision_layer = 2
+collision_mask = 9
+floor_max_angle = 0.87266463
+floor_snap_length = 0.3
+script = ExtResource("1_a1ax8")
+
+[node name="Shape" type="CollisionShape3D" parent="." unique_id=222127408]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.89, 0)
+shape = SubResource("CapsuleShape3D_c3ama")
+
+[node name="Avatar" parent="." unique_id=1682013833 instance=ExtResource("2_0swhy")]
+
+[node name="Freestyle" type="Node" parent="." unique_id=1021467379]
+script = ExtResource("3_5blju")
+
+[node name="TrickPose" type="Node" parent="." unique_id=1536939222]
+script = ExtResource("4_oiwck")
