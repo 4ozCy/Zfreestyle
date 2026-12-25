@@ -143,8 +143,8 @@ func add_lights() -> void:
 		o.light_color = Color(l[5])
 		o.light_specular = 0.3
 		o.distance_fade_enabled = true
-		o.distance_fade_begin = 55.0
-		o.distance_fade_length = 20.0
+		o.distance_fade_begin = 32.0
+		o.distance_fade_length = 12.0
 		o.visible = false
 		o.set_meta("energy", l[3])
 		o.add_to_group("night_light", true)

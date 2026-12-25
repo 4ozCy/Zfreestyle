@@ -6,37 +6,39 @@
 
 [sub_resource type="ShaderMaterial" id="sky_material"]
 shader = ExtResource("2")
+render_priority = 100
 shader_parameter/noise = ExtResource("3")
 
-[sub_resource type="Sky" id="sky"]
-sky_material = SubResource("sky_material")
-process_mode = 2
-radiance_size = 2
+[sub_resource type="SphereMesh" id="dome"]
+radius = 10.0
+height = 20.0
+radial_segments = 24
+rings = 12
 
 [sub_resource type="Environment" id="environment"]
-background_mode = 2
-sky = SubResource("sky")
-ambient_light_source = 3
-ambient_light_color = Color(0.78, 0.8, 0.84, 1)
-ambient_light_sky_contribution = 0.6
-reflected_light_source = 2
+background_mode = 1
+ambient_light_source = 2
+reflected_light_source = 1
 tonemap_mode = 2
 tonemap_white = 5.0
-glow_enabled = true
 glow_intensity = 0.35
 glow_bloom = 0.02
 glow_hdr_threshold = 1.2
 fog_enabled = true
-fog_sun_scatter = 0.25
 fog_density = 0.0016
-fog_sky_affect = 0.0
-fog_aerial_perspective = 0.35
 
 [node name="Daylight" type="Node3D"]
 script = ExtResource("1")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("environment")
+
+[node name="Sky" type="MeshInstance3D" parent="."]
+material_override = SubResource("sky_material")
+cast_shadow = 0
+extra_cull_margin = 16384.0
+ignore_occlusion_culling = true
+mesh = SubResource("dome")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 shadow_enabled = true

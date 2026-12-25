@@ -1,8 +1,9 @@
 [gd_resource type="ShaderMaterial" format=3]
 
-[ext_resource type="Shader" path="res://assets/materials/facade.gdshader" id="1_jgds8"]
+[ext_resource type="Shader" path="res://assets/materials/facade.gdshader" id="1_nxnjk"]
+[ext_resource type="CompressedTexture2DArray" path="res://assets/materials/windows.png" id="2_5lluv"]
 
 [resource]
 render_priority = 0
-shader = ExtResource("1_jgds8")
-shader_parameter/floor_height = null
+shader = ExtResource("1_nxnjk")
+shader_parameter/windows = ExtResource("2_5lluv")

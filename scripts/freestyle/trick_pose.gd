@@ -60,6 +60,7 @@ func _process(delta: float) -> void:
 	var inv := root.affine_inverse()
 	var ball_world := body.ball.get_global_transform_interpolated().origin
 	var ball := inv * ball_world
+	rig.ball = ball
 	var cur := play.cur
 	var t := play.t - (1.0 - Engine.get_physics_interpolation_fraction()) / Engine.physics_ticks_per_second
 	var speed := body.velocity.slide(Vector3.UP).length()
@@ -76,7 +77,7 @@ func _process(delta: float) -> void:
 	_flying = move_toward(_flying, 1.0 if flying else 0.0, delta / (0.10 if flying else 0.22))
 	var resting: bool = standing and not active and play.mode == Freestyle.Mode.GROUND and body.ball.linear_velocity.length() < 0.2
 	_still = _still + delta if resting else 0.0
-	_drop = body.ball.fall(Freestyle.FOOT.y, 0.6) if active and play.mode == Freestyle.Mode.AIR and (cur == null or t > 0.0) else Vector4(0, 0, 0, INF)
+	_drop = body.ball.fall(Tricks.FOOT.y) if active and play.mode == Freestyle.Mode.AIR and (cur == null or t > 0.0) else Vector4(0, 0, 0, INF)
 
 	var p := rig.pose
 	p.stance = smoothstep(0.0, 1.0, _planted)

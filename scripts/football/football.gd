@@ -32,6 +32,8 @@ var _guide_grip := 0.0
 var _since_bounce := 1.0
 var _last_bounce := 0.0
 var _g := 9.81
+var _fall := {}  ## answers of fall() for the current position and velocity
+var _fall_key: Array[Vector3] = [Vector3.INF, Vector3.INF]
 var _ray := PhysicsRayQueryParameters3D.new()
 
 
@@ -154,11 +156,20 @@ func predict(steps: int, from := Vector3.INF, vel := Vector3.INF) -> PackedVecto
 
 
 ## Where the ball falls through `h` above the floor (xyz) and in how many seconds (w = INF if it will not).
-func fall(h: float, limit := 1.8) -> Vector4:
+func fall(h: float) -> Vector4:
+	if _fall_key[0] != global_position or _fall_key[1] != linear_velocity:
+		_fall_key = [global_position, linear_velocity]
+		_fall.clear()
+	if not _fall.has(h):  # several systems ask the same question every step
+		_fall[h] = _fall_through(h)
+	return _fall[h]
+
+
+func _fall_through(h: float) -> Vector4:
 	var dt := 1.0 / Engine.physics_ticks_per_second
 	var p := global_position
 	var v := linear_velocity
-	for i in int(limit / dt):
+	for i in int(1.8 / dt):
 		v += (_aero(v, angular_velocity) + Vector3.DOWN * _g) * dt
 		p += v * dt
 		if v.y < 0.0 and p.y - floor_y <= h:

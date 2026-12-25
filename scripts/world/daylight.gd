@@ -32,7 +32,7 @@ const LOOKS := {
 	},
 }
 ## Shadow cascades and reach by quality setting.
-const SHADOWS := [[DirectionalLight3D.SHADOW_ORTHOGONAL, 38.0], [DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, 62.0], [DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, 95.0]]
+const SHADOWS := [[DirectionalLight3D.SHADOW_ORTHOGONAL, 26.0], [DirectionalLight3D.SHADOW_ORTHOGONAL, 46.0], [DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, 80.0]]
 const SKY_COLORS: Array[String] = ["top", "horizon", "ground", "sun_tint", "cloud_light", "cloud_shade"]
 
 @export var minutes_per_day := 24.0
@@ -45,21 +45,24 @@ var _lamps: Array[Node]
 
 @onready var sun: DirectionalLight3D = $Sun
 @onready var environment: Environment = $WorldEnvironment.environment
-@onready var _sky: ShaderMaterial = environment.sky.sky_material
+@onready var _sky: ShaderMaterial = $Sky.material_override
 
 
 func _ready() -> void:
 	_lamps = get_tree().get_nodes_in_group("night_light")
-	_set_shadows("shadows")
-	Settings.changed.connect(_set_shadows)
+	_adjust("shadows")
+	_adjust("effects_quality")
+	Settings.changed.connect(_adjust)
 	refresh()
 
 
-func _set_shadows(key: String) -> void:
+func _adjust(key: String) -> void:
 	if key == "shadows":
 		var s: Array = SHADOWS[Settings.values.shadows]
 		sun.directional_shadow_mode = s[0]
 		sun.directional_shadow_max_distance = s[1]
+	elif key == "effects_quality":
+		environment.glow_enabled = Settings.values.effects_quality == 2  # several passes over the whole screen
 
 
 func _process(delta: float) -> void:
@@ -113,6 +116,11 @@ func _show(a: Dictionary, b: Dictionary, t: float) -> void:
 	sun.light_color = a.sun.lerp(b.sun, t)
 	sun.light_energy = power
 	sun.visible = power > 0.01
+	_sky.set_shader_parameter("sun_direction", sun.basis.z)
+	_sky.set_shader_parameter("sun_disc", sun.light_color * power)
+	var air: Color = (a.horizon.lerp(b.horizon, t) as Color).lerp(a.top.lerp(b.top, t), 0.6)
+	RenderingServer.global_shader_parameter_set("sky_color", air)
+	environment.ambient_light_color = air.lerp(a.ground.lerp(b.ground, t), 0.15).lerp(Color(0.80, 0.79, 0.95), 0.45) * 1.15
 	environment.ambient_light_energy = lerpf(a.ambient, b.ambient, t)
 	environment.fog_light_color = a.fog.lerp(b.fog, t)
 	environment.fog_density = lerpf(a.haze, b.haze, t)

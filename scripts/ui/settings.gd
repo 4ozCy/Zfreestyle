@@ -26,9 +26,10 @@ const PAGES := {
 	],
 	"Graphics": [
 		["ui_size", "Interface size", "choice", ["Small", "Normal", "Large"]],
-		["render_scale", "3D resolution", "range", 0.5, 1.0, 0.05],
+		["auto_quality", "Automatic resolution", "toggle", "Finds the sharpest picture that still runs smoothly."],
+		["render_scale", "3D resolution", "range", 0.35, 1.0, 0.05, "Used while automatic is off."],
 		["shadows", "Shadows", "choice", ["Low", "Medium", "High"]],
-		["effects_quality", "Effects", "choice", ["Low", "Medium", "High"], "Edge smoothing, particles and how many people are about."],
+		["effects_quality", "Effects", "choice", ["Low", "Medium", "High"], "Edge smoothing, particles, glow and how many people are about."],
 	],
 	"Gamepad": [
 		["stick_sensitivity", "Stick sensitivity", "range", 0.2, 3.0, 0.05],

@@ -5,7 +5,7 @@ extends Node3D
 
 const REACH := 62.0
 const PACE := 1.25
-const BODIES: Array[int] = [7, 10, 14]  ## by effects quality
+const BODIES: Array[int] = [5, 8, 14]  ## by effects quality
 const BYSTANDER := preload("res://scenes/world/bystander.tscn")
 
 @export var spots: Array = []  ## [x, y, z, yaw in degrees, act]

@@ -5,17 +5,18 @@ signal changed(key: String)
 signal device_changed
 
 const PATH := "user://settings.json"
-const VERSION := 1
+const VERSION := 2
 const DEFAULTS := {
 	"version": VERSION,
 	"assist": 1, "hints": true,
 	"swipe_sensitivity": 1.0, "stick_sensitivity": 1.0, "invert_y": false, "camera_distance": 4.2, "camera_motion": 1.0, "ball_camera": true, "recenter": true,
 	"master": 0.9, "music": 0.55, "effects": 0.9, "environment": 0.7,
-	"ui_size": 2, "shadows": 0, "effects_quality": 1, "render_scale": 0.8, "show_fps": false, "show_physics": false,
+	"ui_size": 2, "shadows": 0, "effects_quality": 1, "auto_quality": true, "auto_level": 3, "render_scale": 0.6, "show_fps": false, "show_physics": false,
 	"unlock_all": false, "vibration": true, "touch_scale": 1.0, "touch_layout": {},
 	"shortcuts": ["around_the_world", "crossover", "elastico"],
 	"bindings": {},
 }
+const LINES: Array[int] = [1000, 880, 780, 690, 610, 540, 470, 400]  ## height of the 3D picture on each automatic level, see AutoQuality
 const UI_SIZES: Array[float] = [0.85, 1.0, 1.2]
 const BUSES := {"master": "Master", "music": "Music", "effects": "Effects", "environment": "Environment"}
 ## Gamepad actions the player may rebind, with their names on screen.
@@ -45,13 +46,18 @@ func _ready() -> void:
 
 func reload() -> void:
 	values = SaveFile.read(path, DEFAULTS)
+	if values.version < 2:  # these were too much for most phones
+		for key: String in ["shadows", "effects_quality", "render_scale"]:
+			values[key] = DEFAULTS[key]
+		values.version = VERSION
+	values.auto_level = clampi(values.auto_level, 0, LINES.size() - 1)
 	for key: String in ["assist", "ui_size", "shadows", "effects_quality"]:
 		values[key] = clampi(values[key], 0, 2)
 	for key: String in ["master", "music", "effects", "environment", "camera_motion"]:
 		values[key] = clampf(values[key], 0.0, 1.0)
 	if values.shortcuts.size() != DEFAULTS.shortcuts.size():
 		values.shortcuts = DEFAULTS.shortcuts.duplicate()
-	values.render_scale = clampf(values.render_scale, 0.5, 1.0)
+	values.render_scale = clampf(values.render_scale, 0.35, 1.0)
 	values.touch_scale = clampf(values.touch_scale, 0.7, 1.5)
 	_apply_bindings()
 	for key: String in values:
@@ -85,13 +91,13 @@ func _apply(key: String) -> void:
 				AudioServer.set_bus_mute(bus, values[key] <= 0.001)
 		"ui_size":
 			get_window().content_scale_factor = UI_SIZES[values.ui_size]
-		"render_scale":
-			get_viewport().scaling_3d_scale = values.render_scale
+		"render_scale", "auto_quality", "auto_level":
+			get_viewport().scaling_3d_scale = clampf(float(LINES[values.auto_level]) / get_window().size.y, 0.3, 1.0) if values.auto_quality else values.render_scale
 		"shadows":
 			RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][values.shadows], true)
 			RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][values.shadows])
 		"effects_quality":
-			get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][values.effects_quality]
+			get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X][values.effects_quality]
 
 
 # --- bindings -----------------------------------------------------------------------------

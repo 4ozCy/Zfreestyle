@@ -63,12 +63,12 @@ func _air(play: Freestyle) -> void:
 		trick = Tricks.get_trick(&"instep_juggle")
 	var f := body.ball.fall(trick.meet.y)
 	if f.w == INF and trick.meet.y > 0.5:  # too low for this part: set it up with a high touch
-		f = body.ball.fall(0.33)
+		f = body.ball.fall(Tricks.FOOT.y)
 		if f.w <= Freestyle.LEAD + _error:
 			play.perform(&"high_pop")
 			_error = randf_range(-sloppiness, sloppiness)
 		return
-	if f.w <= Freestyle.LEAD + _error:
+	if f.w <= trick.lead + _error:
 		play.perform(trick.id)
 		_error = randf_range(-sloppiness, sloppiness)
 		if trick == _next():

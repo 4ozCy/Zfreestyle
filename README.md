@@ -40,7 +40,7 @@ A trick is a button, a direction and what the ball is doing: Trick with the ball
 
 ## What is in it
 
-- **Ball**: rigid body with drag, spin lift and different grip, bounce and roll on stone, asphalt, turf, sand, wood, metal and netting. Tricks strike it at real contacts; nothing is glued to the foot.
+- **Ball**: rigid body with drag, spin lift and different grip, bounce and roll on stone, asphalt, turf, sand, wood, metal and netting. Tricks strike it at real contacts; nothing is glued to the foot, and feet do not pass through it.
 - **42 tricks**: juggling, aerial, flick-ups, stalls and body moves, ground moves. 25 are open from the start, the rest come with the tiers.
 - **Combos**: multiplier from variety, difficulty, timing and rhythm; repeats earn less; a drop loses the multiplier.
 - **28 challenges and one that changes daily**: keep-ups, execution, score, variety, targets, time attack, ground and air control, stalls, free expression, two master exams, and a two-minute lesson.
@@ -48,7 +48,7 @@ A trick is a button, a direction and what the ball is doing: Trick with the ball
 - **Progress**: five tiers from Rookie to Legend, trick mastery, records, coins, 27 pieces of clothing, hair and ball designs. Nothing costs real money.
 - **Sound**: three layered songs that follow your play, effects per surface and body part, city, sea, birds and crowd.
 - **Feel**: vibration on contact, a ring that shows how clean the touch was, camera kicks, a beat of slow motion on perfect hard tricks. Vibration and camera motion can be switched off.
-- **Settings**: stick and button layout, sensitivity, vibration, interface size, shadows, effects, 3D resolution, volumes, gamepad buttons, cheat.
+- **Settings**: stick and button layout, sensitivity, vibration, interface size, shadows, effects, automatic or fixed 3D resolution, volumes, gamepad buttons, cheat.
 
 ## Where things are
 
@@ -77,23 +77,23 @@ godot --headless --fixed-fps 60 -s tests/run_tests.gd               # everything
 godot --headless --fixed-fps 60 -s tests/run_tests.gd -- tricks save   # some suites
 ```
 
-Last full run: 1506 checks, 0 failed.
+Last full run: 1516 checks, 0 failed.
 
 | Suites | Checks | What they look at |
 |---|---|---|
 | ball, player, combo | 61 | bounce, roll, spin and flight; no tunnelling through walls; movement, stairs, recovery; scoring rules |
 | motion | 47 | the animated body frame by frame through all tricks and dribbling: no joint flips over, standing feet stay where they are |
-| tricks | 200 | every trick is started by its own input, hits the ball where the foot is, ends safely, and fails when mistimed |
+| tricks | 205 | every trick is started by its own input, hits the ball where the foot is, ends safely, and fails when mistimed; the rainbow really comes from behind and over the head |
 | challenges | 253 | valid data, no reward for just standing there, timers, drops, areas, restarts, rewards paid once |
 | runs | 36 | a bot plays every challenge to the end with the real ball, including all seven daily ones |
-| world, sound | 253 | all places reachable and solid, pickups, ramps, falling out of the world; sounds, loops, mix |
+| world, sound | 256 | all places reachable and solid, pickups, ramps, falling out of the world; automatic resolution; sounds, loops, mix |
 | interface | 597 | every button on every screen answers a finger, lists scroll, several fingers at once, camera cutouts, the stick, the back button, four screen shapes at two sizes, gamepad focus, the cheat |
-| save, boot | 59 | progress and settings survive a restart and damaged files; the game starts from the real first scene |
+| save, boot | 61 | progress and settings survive a restart and damaged files; the game starts from the real first scene |
 
 ## Good to know
 
-- **Not tested on a phone yet.** The package builds and is signed; touch was tested with simulated fingers, camera cutout included, and the look with the phone renderer on a computer.
-- **Frame rate is not measured on a phone.** Scripts, animation and physics take under 2 ms per frame on the machine this was made on; the plaza, the busiest place, needs about 370 draw calls on the settings a phone starts with. If it stutters, lower *3D resolution* and *Effects* first.
+- **Hardly tested on a phone.** The package builds and is signed; touch was tested with simulated fingers, camera cutout included, and the look with the phone renderer on a computer.
+- **Frame rate is not confirmed on a phone.** Version 0.3.0 ran at 13 fps on the one phone it was tried on. Since then a picture takes about half the work by day and a fifth in the evening, measured with the phone renderer on a computer, and *Automatic resolution* lowers the sharpness of the 3D picture until it runs smoothly. *Settings, Gameplay, Show frame rate* writes the numbers at the bottom left: frames per second, lines, time spent in scripts, graphics chip.
 - **Nobody has listened to the audio yet.** It is computed by code and was checked by measurement only: tuning, loops, levels.
 - Gamepad input was tested with simulated events, not with a pad in hand.
 - If the game is killed rather than closed, up to 20 seconds of progress are lost.

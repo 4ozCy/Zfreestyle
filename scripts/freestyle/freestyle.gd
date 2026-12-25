@@ -25,7 +25,6 @@ const WINDOW_SCALE: Array[float] = [1.6, 1.2, 1.0]  ## by assist level: relaxed,
 const STEP_SPEED: Array[float] = [3.0, 2.5, 1.9]
 const BALANCE_SCALE: Array[float] = [0.6, 1.0, 1.4]
 const SIDE: Array[float] = [1.0, -1.0]
-const FOOT := Vector3(0.04, 0.33, 0.40)
 const HELD_BONUS := 0.74  ## extra apex while the touch button is held
 const DRIFT := 0.75  ## metres a held direction moves the next landing point
 ## part -> [instability, reach of the offset in metres, pop-up apex above the ball]
@@ -286,12 +285,12 @@ func _choose_air(r: Request) -> void:
 		var f := ball.fall(o.meet.y)
 		if f.w == INF and o.meet.y < 0.5 and ball.height() > 0.12:  # dig out a ball that is already low
 			f = Vector4(ball.global_position.x, ball.global_position.y, ball.global_position.z, 0.0)
-		if f.w < INF and (best == null or absf(f.w - LEAD) < absf(when.w - LEAD)):
+		if f.w < INF and (best == null or absf(f.w - o.lead) < absf(when.w - best.lead)):
 			best = o
 			when = f
 	if best == null or when.w > EARLIEST:
 		return
-	var error := when.w + r.age - LEAD
+	var error := when.w + r.age - best.lead
 	if when.w == 0.0:
 		error -= maxf(best.meet.y - ball.height(), 0.0) / maxf(absf(ball.linear_velocity.y), 1.0)
 	quality = rate(error)
@@ -538,10 +537,11 @@ func strike_velocity(aim: Vector3, power: float) -> Vector3:
 func _chase() -> void:
 	var ball := body.ball
 	var before := cur != null and t < 0.0
-	if stall_part == &"chest" and since_previous < 0.3 and not before:  # let the ball fall clear of the chest first
+	var off_chest := cur.part == &"chest" if cur else since_previous < 0.3 and (stall_part == &"chest" or previous == &"chest_control")
+	if off_chest and not before:  # let the ball fall clear of the chest first
 		root_motion = Vector3.ZERO
 		return
-	var meet := cur.meet if before else FOOT
+	var meet := cur.meet if before else Tricks.FOOT
 	var foot := side if before else 1 - side
 	if not before:  # a high ball is met closer to the body: chest, head
 		meet.z = lerpf(meet.z, 0.22, smoothstep(0.95, 1.5, ball.height()))
@@ -648,5 +648,5 @@ func _from_stall(r: Request) -> void:
 			_leave_stall(body.global_basis.z * 0.35)
 			_lowering = true
 			return
-	_launch(STALLS[stall_part][2] + (0.9 if r.button == "jump" else 0.0), FOOT + Vector3(0, 0, 0.45 if stall_part == &"chest" else 0.0))  # clear of the chin
+	_launch(STALLS[stall_part][2] + (0.9 if r.button == "jump" else 0.0), Tricks.FOOT + Vector3(0, 0, 0.45 if stall_part == &"chest" else 0.0))  # clear of the chin
 	cur = null

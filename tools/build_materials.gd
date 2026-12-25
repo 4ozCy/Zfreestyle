@@ -4,7 +4,7 @@ extends SceneTree
 func _initialize() -> void:
 	var noise: Texture2D = load("res://assets/materials/noise.png")
 	var made := {
-		"world": {"noise": noise}, "facade": {}, "glow": {}, "net": {}, "water": {"noise": noise},
+		"world": {"noise": noise, "patterns": load("res://assets/materials/patterns.png")}, "facade": {"windows": load("res://assets/materials/windows.png")}, "glass": {}, "glow": {}, "net": {}, "water": {"noise": noise},
 		"art": {"atlas": load("res://assets/environment/art.jpg")}, "foliage": {"sway": 1.0}, "cloth": {"sway": 0.0, "through": 0.35},
 	}
 	for id: String in made:
@@ -13,12 +13,6 @@ func _initialize() -> void:
 		for p: String in made[id]:
 			m.set_shader_parameter(p, made[id][p])
 		save(m, "res://assets/materials/%s.tres" % id)
-	var glass := StandardMaterial3D.new()
-	glass.vertex_color_use_as_albedo = true
-	glass.roughness = 0.08
-	glass.metallic = 0.35
-	glass.metallic_specular = 0.7
-	save(glass, "res://assets/materials/glass.tres")
 	# step, rolling resistance, friction, bounce lost (negative = absorbed), dust
 	var surfaces := {
 		"concrete": [Surface.Step.CONCRETE, 0.9, 0.8, 0.0, Color(0.76, 0.73, 0.68, 0.45)],

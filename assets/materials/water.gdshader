@@ -1,8 +1,8 @@
 shader_type spatial;
 // Sea. The beach is a plane of known slope, so depth, colour and foam come from the position alone.
-render_mode depth_draw_opaque, cull_disabled;
+render_mode depth_draw_opaque, cull_disabled, diffuse_lambert;
 
-global uniform float night;
+global uniform vec4 sky_color : source_color;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform vec3 shallow : source_color = vec3(0.36, 0.76, 0.74);
 uniform vec3 deep : source_color = vec3(0.05, 0.27, 0.42);
@@ -33,6 +33,7 @@ void fragment() {
 	float roll = smoothstep(0.90, 0.97, line) * smoothstep(1.0, 0.97, line) * smoothstep(0.38, 0.62, n2) * (1.0 - smoothstep(4.0, 26.0, run));
 	float foam = clamp(edge + roll, 0.0, 1.0);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+	c = mix(c, sky_color.rgb, 0.08 + 0.30 * fres); // no real reflections, phones pay too much for them
 	ALBEDO = mix(c, foam_color, foam);
 	ROUGHNESS = mix(0.08, 0.8, foam);
 	SPECULAR = 0.6;

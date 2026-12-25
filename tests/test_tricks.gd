@@ -26,6 +26,36 @@ func test_every_trick_lands() -> void:
 		check(rows[trick].gap < 0.42, "%s: boot %.2f m from the ball at contact" % [trick.title, rows[trick].gap])
 
 
+## Where the ball is relative to the body (x towards the working foot), every physics frame of one trick.
+func _ball_path(id: StringName, at: Vector3) -> Array[Vector3]:
+	var p := new_player(at)
+	var out: Array[Vector3] = []
+	await seconds(0.5)
+	bot(p, [id], false)
+	await until(func() -> bool: return p.play.cur == Tricks.get_trick(id), 4.0)
+	for i in 100:
+		out.append(p.global_transform.affine_inverse() * p.ball.global_position * Vector3(Freestyle.SIDE[p.play.side], 1, 1))
+		await get_tree().physics_frame
+	return out
+
+
+func test_rainbow_goes_over_the_head_from_behind() -> void:
+	floor_box()
+	var path := await _ball_path(&"rainbow_flick", Vector3.ZERO)
+	var rising := path.slice(0, 50).filter(func(b: Vector3) -> bool: return b.y > 0.35 and b.y < 1.5)
+	check(rising.size() > 5 and rising.all(func(b: Vector3) -> bool: return b.z < -0.1), "the ball climbs behind the body")
+	var crossing := range(30, path.size()).filter(func(i: int) -> bool: return path[i - 1].z < 0.0 and path[i].z >= 0.0)
+	check(crossing.size() == 1 and path[crossing[0]].y > 1.95, "it passes over the head once")
+	check(path[-1].z > 0.25, "and comes down in front, at %.2f m" % path[-1].z)
+
+
+func test_behind_the_leg_uses_the_far_side() -> void:
+	floor_box()
+	var path := await _ball_path(&"behind_the_leg", Vector3.ZERO)
+	check(path.slice(20, 50).any(func(b: Vector3) -> bool: return b.x < -0.25 and b.z < 0.1), "the ball is struck beside the standing leg")
+	check(path[75].y > 0.5 and path[75].z > 0.2, "and comes back to the front")
+
+
 func test_tricks_differ() -> void:
 	var seen := {}
 	for t in Tricks.all:
@@ -54,7 +84,7 @@ func test_timing_grades() -> void:
 			if q[0] < 0:
 				q[0] = quality)
 		p.play.mode = Freestyle.Mode.AIR
-		await until(func() -> bool: return p.ball.fall(0.33).w <= Freestyle.LEAD + error, 1.0)
+		await until(func() -> bool: return p.ball.fall(Tricks.FOOT.y).w <= Freestyle.LEAD + error, 1.0)
 		p.play.perform(&"instep_juggle")  # a plain press this early would pick the thigh
 		await seconds(0.5)
 		got[error] = q[0]

@@ -3,7 +3,7 @@ extends AnimatableBody3D
 ## One person of the crowd: stands, talks, watches or walks a loop, and cheers when the player does something good nearby.
 
 const CHEER_RANGE := 16.0
-const SHADOW_RANGE := 26.0
+const SHADOW_RANGE := 15.0
 const SMALL: Array[String] = ["Boots", "Socks", "Hands", "Face"]  ## parts whose shadow nobody misses
 
 var _person := {}
@@ -15,6 +15,9 @@ var _gesture_in := 0.0
 var _watching := 0.0
 var _rng := RandomNumberGenerator.new()
 var _shadow := false
+var _pause := 1  ## physics steps between two poses, more for people far away
+var _steps := randi() % 8
+var _floor := 0.0
 var _ray := PhysicsRayQueryParameters3D.new()
 
 @onready var avatar: Avatar = $Avatar
@@ -23,6 +26,7 @@ var _ray := PhysicsRayQueryParameters3D.new()
 
 func _ready() -> void:
 	avatar.rig.active = false  # no balancing or foot work needed at a distance
+	avatar.tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_ray.collision_mask = 1
 	_cast_shadow(false)
 	Events.combo_banked.connect(func(_c: Combo, points: int, clean: bool) -> void:
@@ -54,8 +58,9 @@ func enter(person: Dictionary) -> void:
 	collision_layer = 8
 
 
-## Only people close to the camera cast shadows.
+## Only people close to the camera cast shadows and move at the full rate.
 func set_distance(far: float) -> void:
+	_pause = 1 if far < 9.0 else 2 if far < 22.0 else 4
 	if (far < SHADOW_RANGE) != _shadow:
 		_cast_shadow(not _shadow)
 
@@ -75,6 +80,7 @@ func leave() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_steps += 1
 	_watching -= delta
 	_gesture_in -= delta
 	var to_player := (_player.global_position - global_position) if _player else Vector3.INF
@@ -88,7 +94,7 @@ func _physics_process(delta: float) -> void:
 		_along = fposmod(_along + _speed * delta, _person.curve.get_baked_length())
 		var at: Vector3 = _person.curve.sample_baked(_along)
 		_heading = lerp_angle(_heading, atan2(to_player.x, to_player.z) if _watching > 0.0 else atan2(way.x, way.z), 1.0 - exp(-5.0 * delta))
-		global_transform = Transform3D(Basis(Vector3.UP, _heading), _on_ground(at))
+		global_transform = Transform3D(Basis(Vector3.UP, _heading), _on_ground(at, _steps % 8 == 0))
 	else:
 		_heading = lerp_angle(_heading, atan2(to_player.x, to_player.z) if _watching > 0.0 else _home_yaw, 1.0 - exp(-4.0 * delta))
 		global_transform = Transform3D(Basis(Vector3.UP, _heading), _person.at)
@@ -101,15 +107,19 @@ func _physics_process(delta: float) -> void:
 					avatar.gesture([&"cheer", &"hands_hips"][_rng.randi() % 2])
 				_:
 					avatar.gesture([&"hands_hips", &"listen", &"stretch"][_rng.randi() % 3])
-	avatar.set_motion(Vector3(0, 0, _speed), false, true, delta)
+	if _steps % _pause == 0:
+		avatar.set_motion(Vector3(0, 0, _speed), false, true, delta * _pause)
+		avatar.tree.advance(delta * _pause)
 
 
 ## Routes are drawn flat; the beach and the lanes are not.
-func _on_ground(at: Vector3) -> Vector3:
-	_ray.from = at + Vector3.UP * 1.2
-	_ray.to = at + Vector3.DOWN * 4.0
-	var hit := get_world_3d().direct_space_state.intersect_ray(_ray)
-	return hit.position if hit else at
+func _on_ground(at: Vector3, fresh := true) -> Vector3:
+	if fresh:
+		_ray.from = at + Vector3.UP * 1.2
+		_ray.to = at + Vector3.DOWN * 4.0
+		var hit := get_world_3d().direct_space_state.intersect_ray(_ray)
+		_floor = hit.position.y if hit else at.y
+	return Vector3(at.x, _floor, at.z)
 
 
 func _cheer() -> void:

@@ -27,6 +27,7 @@ var _on := {}  ## Run and Mod: one thumb cannot hold them and press something el
 var _mod_used := false
 var _tilt := Vector2.ZERO  ## of the stick
 var _done: Button
+var _stale := 0.0  ## seconds until the captions are looked up again
 var _give := {}  ## button name -> 0..1, how far it is pushed in
 
 
@@ -176,10 +177,16 @@ func _release_all() -> void:
 
 func _process(delta: float) -> void:
 	if world and is_visible_in_tree():
+		var moving := not _fingers.is_empty()
 		for name: String in BUTTONS:
 			var down := name in _fingers.values()
-			_give[name] = move_toward(_give.get(name, 0.0), 1.0 if down else 0.0, delta / (0.04 if down else 0.16))
-		queue_redraw()
+			var give: float = _give.get(name, 0.0)
+			_give[name] = move_toward(give, 1.0 if down else 0.0, delta / (0.04 if down else 0.16))
+			moving = moving or give > 0.0
+		_stale -= delta
+		if moving or editing or _stale < 0.0:
+			_stale = 0.1
+			queue_redraw()
 
 
 ## What a button does right now, written above it.

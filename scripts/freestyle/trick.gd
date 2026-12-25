@@ -29,6 +29,7 @@ const CATEGORY_NAMES: Array[String] = ["Ground", "Juggling", "Aerial", "Flick-up
 @export var part: StringName = &"foot"
 @export var meet := Vector3(0, 0.11, 0.42)  ## where the ball should be when the body meets it
 @export var reach := 0.55  ## how far off that point still works
+@export var lead := Freestyle.LEAD  ## ideal time between the press and the contact
 @export_range(0, 3) var min_quality := 0  ## timing below this fails the trick
 
 @export_group("Motion")

@@ -133,3 +133,17 @@ func test_day_moves_on() -> void:
 	world.rest()
 	await seconds(2.0)
 	check(world.daylight.now() != before, "a rest changes the light from %s to %s" % [before, world.daylight.now()])
+
+
+## Three pretend phones: how fast they draw a picture of the given height.
+func test_automatic_resolution_settles() -> void:
+	for phone: Array in [
+			["slow", func(lines: float) -> float: return minf(60.0, 60.0 * pow(500.0 / lines, 2)), 470, 540],
+			["fast", func(_lines: float) -> float: return 60.0, 1000, 1000],
+			["held back by its processor", func(_lines: float) -> float: return 24.0, 690, 690]]:
+		var auto := AutoQuality.new()
+		var level: int = Settings.DEFAULTS.auto_level
+		for i in 60:
+			level = auto.judge(phone[1].call(Settings.LINES[level]), level)
+		between(Settings.LINES[level], phone[2], phone[3], "a phone that is %s: lines" % phone[0])
+		auto.free()

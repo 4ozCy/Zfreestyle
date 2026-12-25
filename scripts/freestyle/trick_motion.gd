@@ -32,10 +32,23 @@ static func foot(keys: Array, t: float, f: Frame) -> Transform3D:
 	var before := _foot_key(keys[maxi(i - 1, 0)], f)
 	var after := _foot_key(keys[mini(i + 2, keys.size() - 1)], f)
 	var w := _times(keys, i)
-	var pos := a.origin.cubic_interpolate_in_time(b.origin, before.origin, after.origin, (t - ta) / w.x, w.x, w.y, w.z)
-	var q := a.basis.get_rotation_quaternion().spherical_cubic_interpolate_in_time(b.basis.get_rotation_quaternion(),
-			before.basis.get_rotation_quaternion(), after.basis.get_rotation_quaternion(), (t - ta) / w.x, w.x, w.y, w.z)
-	return Transform3D(Basis(q), pos)
+	var pos := _curve(before.origin, a.origin, b.origin, after.origin, w, t - ta)
+	var turn := _curve(BodyRig.turn_between(a.basis, before.basis), Vector3.ZERO, BodyRig.turn_between(a.basis, b.basis), BodyRig.turn_between(a.basis, after.basis), w, t - ta)
+	return Transform3D(Basis(Quaternion(turn.normalized(), turn.length())) * a.basis if turn.length() > 0.0001 else a.basis, pos)
+
+
+## Smooth curve from b to c that never overshoots a key, so a foot that rests on the ball stays there.
+static func _curve(a: Vector3, b: Vector3, c: Vector3, d: Vector3, w: Vector3, t: float) -> Vector3:
+	var before := (b - a) / -w.y
+	var here := (c - b) / w.x
+	var after := (d - c) / (w.z - w.x)
+	var u := t / w.x
+	var out := Vector3.ZERO
+	for i in 3:
+		var from := 2.0 * before[i] * here[i] / (before[i] + here[i]) if before[i] * here[i] > 0.0 else 0.0
+		var to := 2.0 * here[i] * after[i] / (here[i] + after[i]) if here[i] * after[i] > 0.0 else 0.0
+		out[i] = b[i] + w.x * u * (from + u * (3.0 * here[i] - 2.0 * from - to + u * (from + to - 2.0 * here[i])))
+	return out
 
 
 ## Length of segment i and the times of the keys before and after it, relative to its start.
@@ -55,8 +68,7 @@ static func value(keys: Array, t: float, column := 1) -> Vector3:
 	if keys[i + 1][0] - keys[i][0] > 5.0:
 		return keys[i][column]
 	var w := _times(keys, i)
-	return (keys[i][column] as Vector3).cubic_interpolate_in_time(keys[i + 1][column], keys[maxi(i - 1, 0)][column],
-			keys[mini(i + 2, keys.size() - 1)][column], (t - keys[i][0]) / w.x, w.x, w.y, w.z)
+	return _curve(keys[maxi(i - 1, 0)][column], keys[i][column], keys[i + 1][column], keys[mini(i + 2, keys.size() - 1)][column], w, t - keys[i][0])
 
 
 static func _segment(keys: Array, t: float) -> int:

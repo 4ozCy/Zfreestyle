@@ -24,6 +24,7 @@ var _combo_fade: Tween
 var _pop_fade: Tween
 var _place := ""
 var _shown_score := 0.0
+var _next := 0.0  ## seconds until the hints and the place are checked again
 var _room := COMBO_WIDTH  ## for the names in the combo
 
 @onready var _combo: Control = $Bottom/Combo
@@ -138,7 +139,8 @@ func _show_pop(title: String, line: String, color: Color, seconds := 0.9) -> voi
 func _process(delta: float) -> void:
 	_fps.visible = Settings.values.show_fps
 	if _fps.visible:
-		_fps.text = "%d fps" % Engine.get_frames_per_second()
+		_fps.text = "%d fps · %d lines · scripts %.0f ms · %s" % [Engine.get_frames_per_second(), get_viewport().scaling_3d_scale * get_window().size.y,
+				(Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0, RenderingServer.get_video_adapter_name()]
 	if not is_visible_in_tree():
 		return
 	var play := world.player.play
@@ -148,8 +150,11 @@ func _process(delta: float) -> void:
 		_score.text = Ui.number(roundi(_shown_score))
 	_status.text = _state(play)
 	_status.visible = _status.text != ""
-	_update_place()
-	_update_hints(play)
+	_next -= delta
+	if _next < 0.0:
+		_next = 0.1
+		_update_place()
+		_update_hints(play)
 
 
 func _state(play: Freestyle) -> String:

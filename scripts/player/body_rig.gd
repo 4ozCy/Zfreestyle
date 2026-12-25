@@ -12,6 +12,7 @@ const UPPER_ARM := 0.28
 const FOREARM := 0.255
 const ANKLE := 0.085
 const LEG := (THIGH + SHIN) * 0.985  ## a standing leg is never locked straight
+const TOUCH := 0.145  ## ball radius and half a shoe, minus a little squeeze
 const SOFT := 0.03  ## the last centimetres of reach are eased, a knee that snaps straight looks broken
 ## Points on the shoe relative to the ankle, for the left foot (x mirrors for the right).
 const PATCH := {
@@ -52,6 +53,7 @@ var grounded := true
 var velocity := Vector3.ZERO  ## world velocity of the root, used to lead steps
 var carry := {}  ## body part -> centre of a ball resting on it, root space, last frame
 var carry_side := 0  ## whose thigh "thigh" means
+var ball := Vector3.DOWN * 9.0  ## centre of the ball in root space; feet do not pass through it
 var foot_world: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]  ## ankle positions of the last frame
 var foot_out: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]  ## the same in root space, with rotation
 
@@ -126,20 +128,35 @@ func _carry_over(i: int, f: Transform3D, delta: float) -> Transform3D:
 		_jump[i] = false
 		_slip[i].value = foot_out[i].origin - f.origin
 		_slip[i].speed = _foot_speed[i]
-		_twist[i].value = _turn_between(f.basis, foot_out[i].basis)
+		_twist[i].value = turn_between(f.basis, foot_out[i].basis)
 		_twist[i].speed = _foot_spin[i]
 	f.origin += _slip[i].step(Vector3.ZERO, 6.0, 1.0, delta)
 	var left := _twist[i].step(Vector3.ZERO, 6.0, 1.0, delta)
 	if left.length() > 0.001:
 		f.basis = Basis(left.normalized(), left.length()) * f.basis
+	f.origin = _beside_ball(f, ground[i])
 	_foot_speed[i] = ((f.origin - foot_out[i].origin) / delta).limit_length(9.0)
-	_foot_spin[i] = (_turn_between(foot_out[i].basis, f.basis) / delta).limit_length(20.0)
+	_foot_spin[i] = (turn_between(foot_out[i].basis, f.basis) / delta).limit_length(20.0)
 	foot_out[i] = f
 	return f
 
 
+## The ankle position moved the shortest way that takes the shoe out of the ball, along the floor when it stands there.
+func _beside_ball(f: Transform3D, floor_y: float) -> Vector3:
+	var heel := f * Vector3(0, -0.045, -0.055)
+	var toe := f * Vector3(0, -0.052, 0.165)
+	var gap := Geometry3D.get_closest_point_to_segment(ball, heel, toe) - ball
+	if gap.length() >= TOUCH or gap.length() < 0.001:
+		return f.origin
+	var out := f.origin + gap.normalized() * (TOUCH - gap.length())
+	if out.y < ANKLE + floor_y and f.origin.y < out.y + 0.1:
+		var flat := gap.slide(Vector3.UP)
+		out = f.origin + flat.normalized() * maxf(sqrt(maxf(TOUCH * TOUCH - gap.y * gap.y, 0.0)) - flat.length(), 0.0)
+	return out
+
+
 ## Rotation from a to b as axis times angle.
-static func _turn_between(a: Basis, b: Basis) -> Vector3:
+static func turn_between(a: Basis, b: Basis) -> Vector3:
 	var q := b.get_rotation_quaternion() * a.get_rotation_quaternion().inverse()
 	q = -q if q.w < 0.0 else q
 	return q.get_axis() * q.get_angle() if q.get_angle() > 0.0001 else Vector3.ZERO
