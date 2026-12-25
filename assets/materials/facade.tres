@@ -1,0 +1,8 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/facade.gdshader" id="1_jgds8"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_jgds8")
+shader_parameter/floor_height = null

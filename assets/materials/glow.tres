@@ -1,0 +1,8 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/glow.gdshader" id="1_uxhi2"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_uxhi2")
+shader_parameter/strength = null

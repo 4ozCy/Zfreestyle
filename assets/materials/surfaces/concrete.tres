@@ -1,0 +1,8 @@
+[gd_resource type="PhysicsMaterial" script_class="Surface" format=3]
+
+[ext_resource type="Script" path="res://scripts/football/surface.gd" id="1_iqjo7"]
+
+[resource]
+friction = 0.8
+script = ExtResource("1_iqjo7")
+dust = Color(0.76, 0.73, 0.68, 0.45)

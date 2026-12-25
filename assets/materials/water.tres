@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/water.gdshader" id="1_n5diq"]
+[ext_resource type="Texture2D" path="res://assets/materials/noise.png" id="2_wg45u"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_n5diq")
+shader_parameter/noise = ExtResource("2_wg45u")
+shader_parameter/shallow = null
+shader_parameter/deep = null
+shader_parameter/foam_color = null
+shader_parameter/shore = null
+shader_parameter/slope = null

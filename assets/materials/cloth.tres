@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/foliage.gdshader" id="1_60obk"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_60obk")
+shader_parameter/sway = 0.0
+shader_parameter/through = 0.35

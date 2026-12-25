@@ -198,7 +198,8 @@ debug_physics={
 3d_physics/layer_3="ball"
 3d_physics/layer_4="npc"
 3d_physics/layer_5="trigger"
-3d_physics/layer_6="ball_only"
+3d_physics/layer_6="ball_and_feet"
+3d_physics/layer_7="body_only"
 
 [physics]
 
@@ -210,3 +211,10 @@ common/physics_interpolation=true
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=1
 occlusion_culling/use_occlusion_culling=true
+
+[shader_globals]
+
+night={
+"type": "float",
+"value": 0.0
+}

@@ -528,6 +528,9 @@ func strike_velocity(aim: Vector3, power: float) -> Vector3:
 func _chase() -> void:
 	var ball := body.ball
 	var before := cur != null and t < 0.0
+	if stall_part == &"chest" and since_previous < 0.3 and not before:  # let the ball fall clear of the chest first
+		root_motion = Vector3.ZERO
+		return
 	var meet := cur.meet if before else FOOT
 	var foot := side if before else 1 - side
 	if not before:  # a high ball is met closer to the body: chest, head
