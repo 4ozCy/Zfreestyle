@@ -147,3 +147,55 @@ func test_automatic_resolution_settles() -> void:
 			level = auto.judge(phone[1].call(Settings.LINES[level]), level)
 		between(Settings.LINES[level], phone[2], phone[3], "a phone that is %s: lines" % phone[0])
 		auto.free()
+
+
+## Whether someone standing there is inside something solid.
+func _solid(at: Vector3) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = CapsuleShape3D.new()
+	q.shape.radius = 0.25
+	q.shape.height = 1.2
+	q.collision_mask = 1 | 32 | 64
+	q.transform.origin = at + Vector3.UP
+	return not world.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+func test_people_do_not_walk_into_things() -> void:
+	Progress.reset()
+	await _open()
+	var crowd: Crowd = world.find_child("Crowd", true, false)
+	for i in crowd.walks.size():
+		var route := Curve3D.new()
+		for p: Array in crowd.walks[i] + [crowd.walks[i][0]]:
+			route.add_point(Vector3(p[0], 0.1, p[1]))
+		var hits := 0
+		for k in int(route.get_baked_length() * 2.0):
+			hits += int(_solid(world._ground(route.sample_baked(k * 0.5))))
+		check(hits == 0, "route %d runs clear of everything solid (%d hits)" % [i, hits])
+	# standing in the middle of a route: everybody finds a way round
+	_put(world._ground(Vector3(-40, 0, -12)))
+	var bumps := 0
+	var passed := {}
+	for i in 60 * 40:
+		await get_tree().physics_frame
+		for b in crowd._bodies:
+			if not b.visible or not b._person.has("curve"):
+				continue
+			var gap := b.global_position.distance_to(world.player.global_position)
+			if gap < 2.0:
+				passed[b] = true
+			bumps += int(gap < 0.55 or i % 10 == 0 and _solid(b.global_position))
+			for o in crowd._bodies:
+				bumps += int(o != b and o.visible and o.global_position.distance_to(b.global_position) < 0.55)
+	check(passed.size() > 0, "%d people came past" % passed.size())
+	check(bumps == 0, "nobody bumped into the player, each other or a wall (%d)" % bumps)
+
+
+func test_the_pier_leads_to_the_lighthouse() -> void:
+	Progress.reset()
+	await _open()
+	check(await _walk(Vector3(30.5, 0.15, 94), Vector3(30.5, 0.1, 110)), "nothing stands in the way on the pier")
+	_put(Vector3(10, -1.8, 92))
+	world.player.wish = Vector3.BACK
+	await seconds(6.0)
+	check(world.player.global_position.z < 99.5, "the sea still ends the beach")

@@ -3,10 +3,21 @@ extends AnimatableBody3D
 ## One person of the crowd: stands, talks, watches or walks a loop, and cheers when the player does something good nearby.
 
 const CHEER_RANGE := 16.0
+const WATCH_RANGE := 9.0
 const SHADOW_RANGE := 10.0
+const LEAD := 1.1  ## metres between a walker and the point of the route they head for
+const SPACE := 0.72  ## metres kept between two people
+const LANES: Array[float] = [0.0, 0.8, -0.8, 1.4, -1.4]  ## metres beside the route, tried in this order: pass on the right
+const FORESIGHT := 1.8  ## seconds a walker looks ahead for others in the way
+
+var velocity := Vector3.ZERO
+var others: Array[Bystander] = []  ## everyone to keep clear of, themselves included
 
 var _person := {}
-var _along := 0.0
+var _along := 0.0  ## where on the route the point they head for is
+var _lane := 0.0
+var _blocked := false
+var _pace := Crowd.PACE
 var _speed := 0.0
 var _heading := 0.0
 var _home_yaw := 0.0
@@ -18,21 +29,30 @@ var _pause := 1  ## physics steps between two poses, more for people far away
 var _steps := randi() % 8
 var _floor := 0.0
 var _ray := PhysicsRayQueryParameters3D.new()
+var _sweep := PhysicsShapeQueryParameters3D.new()
 
 @onready var avatar: Avatar = $Avatar
-@onready var _player: Node3D = get_tree().get_first_node_in_group("player")
+@onready var _seen: VisibleOnScreenNotifier3D = $Seen
+@onready var _player: Freestyler = get_tree().get_first_node_in_group("player")
 
 
 func _ready() -> void:
 	avatar.rig.active = false  # no balancing or foot work needed at a distance
 	avatar.tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_ray.collision_mask = 1
+	_sweep.shape = CapsuleShape3D.new()
+	_sweep.shape.radius = 0.3
+	_sweep.shape.height = 1.3
+	_sweep.collision_mask = 1 | 32 | 64
 	Events.combo_banked.connect(func(_c: Combo, points: int, clean: bool) -> void:
 		if clean and points >= 400:
 			_cheer())
 	Events.challenge_finished.connect(func(_c: Challenge, passed: bool, _r: Dictionary) -> void:
 		if passed:
 			_cheer())
+	Events.combo_milestone.connect(func(_points: int) -> void:
+		if visible and global_position.distance_to(_player.global_position) < WATCH_RANGE:
+			_watching = maxf(_watching, 5.0))
 
 
 func enter(person: Dictionary) -> void:
@@ -44,8 +64,11 @@ func enter(person: Dictionary) -> void:
 	_watching = 0.0
 	_gesture_in = _rng.randf_range(0.5, 4.0)
 	if person.has("curve"):
-		_along = person.curve.get_closest_offset(person.at)
-		var ahead: Vector3 = person.curve.sample_baked(fposmod(_along + 0.5, person.curve.get_baked_length()))
+		_along = person.curve.get_closest_offset(person.at) + LEAD
+		_lane = 0.0
+		_blocked = false
+		_pace = Crowd.PACE * _rng.randf_range(0.85, 1.12)
+		var ahead := _route(0.0)
 		_heading = atan2(ahead.x - person.at.x, ahead.z - person.at.z)
 	else:
 		_heading = person.yaw
@@ -69,9 +92,15 @@ func _cast_shadow(on: bool) -> void:
 	avatar.outfit().cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## How far along their route they have come.
+func progress() -> float:
+	return _along - LEAD
+
+
 func leave() -> void:
 	hide()
 	collision_layer = 0
+	velocity = Vector3.ZERO
 	process_mode = Node.PROCESS_MODE_DISABLED
 	avatar.stop_gesture()
 
@@ -83,15 +112,7 @@ func _physics_process(delta: float) -> void:
 	var to_player := (_player.global_position - global_position) if _player else Vector3.INF
 	to_player.y = 0.0
 	if _person.has("curve"):
-		var ahead: Vector3 = _person.curve.sample_baked(fposmod(_along + 0.9, _person.curve.get_baked_length()))
-		var way := ahead - global_position
-		way.y = 0.0
-		var blocked := to_player.length() < 1.3 and to_player.dot(way) > 0.0
-		_speed = move_toward(_speed, 0.0 if blocked or _watching > 0.0 else Crowd.PACE, delta * 2.5)
-		_along = fposmod(_along + _speed * delta, _person.curve.get_baked_length())
-		var at: Vector3 = _person.curve.sample_baked(_along)
-		_heading = lerp_angle(_heading, atan2(to_player.x, to_player.z) if _watching > 0.0 else atan2(way.x, way.z), 1.0 - exp(-5.0 * delta))
-		global_transform = Transform3D(Basis(Vector3.UP, _heading), _on_ground(at, _steps % 8 == 0))
+		_walk(delta, to_player)
 	else:
 		_heading = lerp_angle(_heading, atan2(to_player.x, to_player.z) if _watching > 0.0 else _home_yaw, 1.0 - exp(-4.0 * delta))
 		global_transform = Transform3D(Basis(Vector3.UP, _heading), _person.at)
@@ -104,9 +125,67 @@ func _physics_process(delta: float) -> void:
 					avatar.gesture([&"cheer", &"hands_hips"][_rng.randi() % 2])
 				_:
 					avatar.gesture([&"hands_hips", &"listen", &"stretch"][_rng.randi() % 3])
-	if _steps % _pause == 0:
+	if _steps % _pause == 0 and _seen.is_on_screen():
 		avatar.set_motion(Vector3(0, 0, _speed), false, true, delta * _pause)
 		avatar.tree.advance(delta * _pause)
+
+
+## Heads for a point that stays a little ahead on the route, or beside it while someone is in the way.
+func _walk(delta: float, to_player: Vector3) -> void:
+	if _steps % 6 == 0:
+		_choose_lane()
+	var way := (_route(_lane) - global_position).slide(Vector3.UP)
+	_along += maxf(LEAD - way.length(), 0.0)
+	var off := absf(angle_difference(_heading, atan2(way.x, way.z)))
+	_speed = move_toward(_speed, 0.0 if _blocked or _watching > 0.0 else _pace * clampf(1.3 - off, 0.0, 1.0), delta * 2.5)
+	var face := to_player if _watching > 0.0 and _speed < 0.1 else way
+	_heading = lerp_angle(_heading, atan2(face.x, face.z), 1.0 - exp(-5.0 * delta))
+	velocity = Vector3(sin(_heading), 0, cos(_heading)) * _speed
+	global_transform = Transform3D(Basis(Vector3.UP, _heading), _on_ground(global_position + velocity * delta, _steps % 8 == 0))
+
+
+func _route(lane: float) -> Vector3:
+	var curve: Curve3D = _person.curve
+	var length := curve.get_baked_length()
+	var at := curve.sample_baked(fposmod(_along, length))
+	if lane == 0.0:
+		return at
+	var ahead := curve.sample_baked(fposmod(_along + 0.4, length)) - at
+	return at + ahead.normalized().cross(Vector3.UP) * lane
+
+
+func _choose_lane() -> void:
+	for lane in LANES:
+		if _free(lane):
+			_lane = lane
+			_blocked = false
+			return
+	_blocked = true  # wait until somebody moves
+
+
+## Whether nobody comes too close on the way to that lane, and no wall is in between.
+func _free(lane: float) -> bool:
+	var way := (_route(lane) - global_position).slide(Vector3.UP)
+	var step := way.normalized() * _pace
+	for o in others:
+		if o != self and o.visible and _meets(o.global_position, o.velocity, step):
+			return false
+	if _player and (_meets(_player.global_position, _player.velocity, step) or _meets(_player.ball.global_position, _player.ball.linear_velocity, step)):
+		return false
+	if lane == 0.0:
+		return true
+	_sweep.transform.origin = Vector3(global_position.x, _floor + 1.0, global_position.z)  # above what one steps over
+	_sweep.motion = way + way.normalized() * 0.4
+	return get_world_3d().direct_space_state.cast_motion(_sweep)[0] >= 1.0
+
+
+func _meets(at: Vector3, moving: Vector3, step: Vector3) -> bool:
+	var gap := (at - global_position).slide(Vector3.UP)
+	if gap.length_squared() > 25.0 or absf(at.y - global_position.y) > 2.0:
+		return false
+	var drift := (moving - step).slide(Vector3.UP)
+	var closest := gap + drift * clampf(-gap.dot(drift) / maxf(drift.length_squared(), 0.01), 0.0, FORESIGHT)
+	return closest.length() < SPACE and closest.length() < gap.length() - 0.02
 
 
 ## Routes are drawn flat; the beach and the lanes are not.

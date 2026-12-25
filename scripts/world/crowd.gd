@@ -38,6 +38,7 @@ func _ready() -> void:
 		add_child(b)
 		b.leave()
 		_bodies.append(b)
+		b.others = _bodies
 
 
 ## Clapping, as loud as there are people close enough to watch.
@@ -71,6 +72,8 @@ func _physics_process(delta: float) -> void:
 	near.resize(mini(near.size(), BODIES[Settings.values.effects_quality]))
 	for p in _people:
 		if p.body and not p in near:
+			if p.has("curve"):
+				p.start = p.body.progress() - _clock * PACE
 			p.body.leave()
 			p.body = null
 	for p in near:

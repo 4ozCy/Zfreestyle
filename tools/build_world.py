@@ -476,8 +476,9 @@ def beach():
             g.poly(q, rgb(SANDC) * (1 - t) + rgb(WET) * t, pat=SAND, sid=900001)
             faces.append(q)
     g.solid_mesh(faces, "sand")
-    g.solid_box((0, 4, 99.5), (244, 16, 2), "sand", layer=64)  # bodies stop knee-deep, the ball may float back
-    g.solid_box((0, 4, 104), (244, 16, 2), "sand", layer=32)
+    for z, layer in ((99.5, 64), (104, 32)):  # bodies stop knee-deep, the ball may float back; the pier leads on above
+        for x, y, w, h in ((-47.1, 4, 149.8, 16), (77.7, 4, 88.6, 16), (30.6, -2.4, 5.6, 3.6)):
+            g.solid_box((x, y, z), (w, h, 2), "sand", layer=layer)
     # ways down: broad steps at the ends and on the plaza axis, ramps between
     for x in (-60, 0, 62):
         stairs(x - 4, x + 4, 63.0, 60.0, -1.02, .08, "d8c8ac", 7)

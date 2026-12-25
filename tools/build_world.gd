@@ -23,6 +23,7 @@ func own(node: Node, title: String, parent: Node = null) -> Node:
 
 
 func _initialize() -> void:
+	await process_frame  # routes are measured inside the tree
 	data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/environment/city.json"))
 	city = Node3D.new()
 	city.name = "City"
@@ -267,5 +268,58 @@ func add_crowd() -> void:
 	var crowd := Node3D.new()
 	crowd.set_script(load("res://scripts/world/crowd.gd"))
 	crowd.spots = data.crowd
-	crowd.walks = data.walks
+	crowd.walks = free_routes()
 	own(crowd, "Crowd")
+
+
+## The walking loops, led around everything solid and everyone who stands. Worked out here, so the game needs no navigation mesh.
+func free_routes() -> Array:
+	var ground := NavigationMesh.new()
+	ground.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	ground.geometry_collision_mask = 1 | 32 | 64
+	ground.cell_size = 0.15
+	ground.cell_height = 0.1
+	ground.agent_radius = 0.6
+	ground.agent_height = 1.8
+	ground.agent_max_climb = 0.3
+	ground.agent_max_slope = 35.0
+	var solid := NavigationMeshSourceGeometryData3D.new()
+	root.add_child(city)
+	NavigationServer3D.parse_source_geometry_data(ground, solid, city)
+	for s: Dictionary in data.solids.filter(func(d: Dictionary) -> bool: return d.shape == "mesh"):  # the sand, whose triangles face down
+		var faces: PackedVector3Array = []
+		for i in range(s.p.size() - 3, -1, -3):
+			faces.append(Vector3(s.p[i], s.p[i + 1], s.p[i + 2]))
+		solid.add_faces(faces, Transform3D.IDENTITY)
+	for s: Array in data.crowd:
+		var around: PackedVector3Array = []
+		for i in 6:
+			around.append(Vector3(s[0], 0, s[2]) + Vector3(0.3, 0, 0).rotated(Vector3.UP, -TAU * i / 6.0))
+		solid.add_projected_obstruction(around, s[1] - 0.3, 2.0, false)
+	NavigationServer3D.bake_from_source_geometry_data(ground, solid)
+	var map := NavigationServer3D.map_create()
+	NavigationServer3D.map_set_cell_size(map, ground.cell_size)
+	NavigationServer3D.map_set_cell_height(map, ground.cell_height)
+	NavigationServer3D.map_set_use_async_iterations(map, false)
+	NavigationServer3D.map_set_active(map, true)
+	var region := NavigationServer3D.region_create()
+	NavigationServer3D.region_set_use_async_iterations(region, false)
+	NavigationServer3D.region_set_navigation_mesh(region, ground)
+	NavigationServer3D.region_set_map(region, map)
+	NavigationServer3D.map_force_update(map)
+	var out := []
+	for walk: Array in data.walks:
+		var stops := walk.map(func(p: Array) -> Vector3: return NavigationServer3D.map_get_closest_point(map, Vector3(p[0], 0.1, p[1])))
+		var route := []
+		for i in stops.size():
+			var way := NavigationServer3D.map_get_path(map, stops[i], stops[(i + 1) % stops.size()], true)
+			if way.size() < 2 or way[-1].distance_to(stops[(i + 1) % stops.size()]) > 0.5:
+				push_error("No way from %s to %s, it ends at %s" % [stops[i], stops[(i + 1) % stops.size()], way])
+			for p in way.slice(0, -1):
+				route.append([snappedf(p.x, 0.01), snappedf(p.z, 0.01)])
+		out.append(route)
+		print("loop of %d stops, %d corners" % [walk.size(), route.size()])
+	NavigationServer3D.free_rid(region)
+	NavigationServer3D.free_rid(map)
+	root.remove_child(city)
+	return out
