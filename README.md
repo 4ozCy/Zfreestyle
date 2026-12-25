@@ -14,7 +14,7 @@ Open-world football freestyle: one ball, a small city by the sea, no opponents. 
 
 Without the editor: `godot --headless --import` once, then `godot` in this folder.
 
-**Builds** for Windows, Linux and Android come out of the presets in `export_presets.cfg` (needs the export templates; Android also needs an SDK, a JDK 17+ and a keystore in the editor settings):
+**Builds** for Windows, Linux and Android come out of the presets in `export_presets.cfg` (needs the export templates; Android also needs an SDK and a JDK 17+ in the editor settings, and your key in `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER` and `_PASSWORD`):
 
 ```
 mkdir -p build/windows build/linux build/android
@@ -97,9 +97,10 @@ Last full run: 1379 checks, 0 failed.
 
 - **Frame rate is not measured on a real graphics card.** The machine this was made on has none. Scripts, animation and physics take under 2 ms per frame there; the plaza, the busiest place, needs about 1100 draw calls on high and 570 on low settings.
 - **Android is not tested on a phone.** The package builds and is signed, the touch layout and the mobile renderer were checked on a desktop. Phones start on light settings.
-- **Windows was built, not started.** Linux was played with real mouse and keyboard input.
+- **Windows was built, not started.** Its packed data boots fine in the Linux engine. The Linux build was played with mouse and keyboard.
 - **Nobody has listened to the audio yet.** It is computed by code and was checked by measurement only: tuning, loops, levels.
-- Gamepad input was tested with simulated events, not with a pad in hand.
+- Gamepad and touch input were tested with simulated events, not with a pad or a phone in hand.
+- If the game is killed rather than closed, up to 20 seconds of progress are lost.
 
 Not made: more trick footage (upper-body motion of most tricks is authored by hand, only walking, running, idling and gestures come from motion capture), replays or a photo mode, online features, other languages, a browser version, district streaming (the whole city fits in memory).
 
