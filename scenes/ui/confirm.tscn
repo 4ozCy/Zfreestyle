@@ -1,0 +1,39 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/confirm.gd" id="1"]
+
+[node name="Confirm" type="Control"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Dim" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -40.0
+mouse_filter = 2
+color = Color(0.047, 0.059, 0.078, 0.62)
+
+[node name="Center" type="CenterContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Card" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(560, 0)
+
+[node name="Column" type="VBoxContainer" parent="Center/Card"]
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Center/Card/Column"]
+theme_type_variation = &"Heading"
+
+[node name="Text" type="Label" parent="Center/Card/Column"]
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="Center/Card/Column"]
+alignment = 2

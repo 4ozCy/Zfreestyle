@@ -2,12 +2,13 @@ class_name Course
 extends Node3D
 ## Shows what the running objective needs in the world: gates with the next one lit, the area ring, the targets left.
 
-const LIT := Color("ffb45e")
+const LIT := Color("ffa02e")
 const DIM := Color("7d8a96")
 
 var _objective: Objective
 var _parts: Array[Node3D] = []
 var _materials := {}
+var _drawn := -1.0
 
 
 func present(objective: Objective, challenge: Challenge) -> void:
@@ -37,11 +38,12 @@ func clear() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _objective:
+	if _objective and _objective.progress != _drawn:
 		_refresh()
 
 
 func _refresh() -> void:
+	_drawn = _objective.progress
 	for i in _parts.size():
 		if _objective is Objective.Gates:
 			var next := int(_objective.progress)
@@ -57,14 +59,14 @@ func _gate(t: Transform3D, width: float) -> Node3D:
 	g.global_transform = t
 	for s: float in [-0.5, 0.5]:
 		var post := CylinderMesh.new()
-		post.top_radius = 0.035
-		post.bottom_radius = 0.045
-		post.height = 1.3
+		post.top_radius = 0.045
+		post.bottom_radius = 0.06
+		post.height = 1.5
 		post.radial_segments = 8
 		var m := _mesh(post, DIM, g)
-		m.position = Vector3(s * width, 0.65, 0)
+		m.position = Vector3(s * width, 0.75, 0)
 	var line := BoxMesh.new()
-	line.size = Vector3(width, 0.012, 0.09)
+	line.size = Vector3(width, 0.012, 0.14)
 	_mesh(line, DIM, g).position.y = 0.012
 	for i in 2:  # chevrons point the way
 		var arrow := PrismMesh.new()

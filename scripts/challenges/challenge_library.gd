@@ -6,6 +6,15 @@ const K := Challenge.Kind
 const FEET: Array = [&"foot"]
 
 const TABLE: Array[Dictionary] = [
+	# --- the lesson behind "Freestyle Training" ---
+	{"id": &"basics", "title": "The Basics", "kind": K.EXECUTION, "at": Vector3(-78, 0.13, -84), "yaw": 270.0, "xp": 200, "coins": 60,
+		"brief": "Moving with the ball, keeping it up, a first trick and a clean finish. No clock, no pressure.", "stages": [
+			{"do": "gates", "width": 3.0, "text": "Take the ball through the gates", "hint": "Move with {move}. The ball stays at your feet, {sprint} pushes it further ahead.", "points": [Vector3(-84, 0.13, -84), Vector3(-90, 0.13, -80), Vector3(-95, 0.13, -77)]},
+			{"do": "land", "ids": [&"toe_flick"], "text": "Flick the ball up", "hint": "Stand still and press {jump}."},
+			{"do": "touches", "goal": 6, "text": "Six touches", "hint": "Press {touch} when the ring closes around the falling ball. Dropped it? {jump} brings it back up."},
+			{"do": "land", "ids": [&"around_the_world"], "hint": "While the ball falls, hold a sideways direction and press {trick} instead of {touch}."},
+			{"do": "hold", "part": &"foot", "goal": 1.5, "text": "Catch the ball on your foot", "hint": "Hold {control} and press {touch} as the ball comes down. Balance with {move}."},
+			{"do": "bank", "points": 60, "text": "Finish a combo under control", "hint": "Keep it up, stall on your foot, then {control} + {touch} sets the ball down gently."}]},
 	# --- A: keep-up endurance ---
 	{"id": &"first_touches", "title": "First Touches", "kind": K.KEEP_UP, "at": Vector3(0, 0.12, 9.5), "yaw": 180.0, "xp": 150, "coins": 40,
 		"brief": "Flick the ball up and keep it off the ground. Ten touches, any way you like.", "stages": [{"do": "touches", "goal": 10}]},
@@ -81,11 +90,11 @@ const TABLE: Array[Dictionary] = [
 const DAILY: Array[Dictionary] = [
 	{"brief": "Warm-up day: forty touches, no hurry.", "stages": [{"do": "touches", "goal": 40}]},
 	{"brief": "Footwork day: seven different ground tricks.", "stages": [{"do": "unique", "goal": 7, "category": Trick.Category.GROUND, "repeats": 2}]},
-	{"brief": "Balance day: six seconds on the foot, then four aerials.", "stages": [{"do": "hold", "part": &"foot", "goal": 6}, {"do": "unique", "goal": 3, "category": Trick.Category.AERIAL}]},
+	{"brief": "Balance day: six seconds on the foot, then three aerials.", "stages": [{"do": "hold", "part": &"foot", "goal": 6}, {"do": "unique", "goal": 3, "category": Trick.Category.AERIAL}]},
 	{"brief": "Shooting day: ten hits on the wall.", "at": Vector3(-97, 0.13, -80), "yaw": 270.0, "stages": [{"do": "targets", "points": Places.TARGETS, "any": true, "goal": 10, "text": "10 hits on any target"}]},
 	{"brief": "Flow day: a clean combo with five different tricks.", "stages": [{"do": "bank", "points": 1200, "unique": 5}]},
 	{"brief": "Flick day: every way to get the ball up.", "stages": [{"do": "land", "ids": [&"toe_flick", &"drag_scoop", &"side_scoop"], "each": 2}]},
-	{"brief": "Rhythm day: alternate your feet, twice as long as yesterday.", "stages": [{"do": "touches", "goal": 24, "alternate": true, "text": "24 touches, alternating feet"}]},
+	{"brief": "Rhythm day: left, right, left, twenty-four times.", "stages": [{"do": "touches", "goal": 24, "alternate": true, "text": "24 touches, alternating feet"}]},
 ]
 
 static var _all: Array[Challenge] = []

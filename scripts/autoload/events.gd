@@ -11,6 +11,7 @@ signal ball_grounded  ## an airborne ball hit the floor
 signal ball_lost
 signal combo_changed(combo: Combo)
 signal combo_banked(combo: Combo, points: int, clean: bool)
+signal combo_milestone(points: int)
 
 signal challenge_started(challenge: Challenge)
 signal challenge_finished(challenge: Challenge, passed: bool, result: Dictionary)

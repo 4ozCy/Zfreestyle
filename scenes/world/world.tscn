@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/world.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/world/city.scn" id="2"]
@@ -8,6 +8,8 @@
 [ext_resource type="Material" path="res://assets/materials/water.tres" id="6"]
 [ext_resource type="Script" path="res://scripts/challenges/challenge_runner.gd" id="7"]
 [ext_resource type="Script" path="res://scripts/challenges/course.gd" id="8"]
+[ext_resource type="PackedScene" path="res://scenes/ui/interface.tscn" id="9"]
+[ext_resource type="Script" path="res://scripts/football/ball_debug.gd" id="10"]
 
 [sub_resource type="PlaneMesh" id="sea"]
 size = Vector2(1400, 700)
@@ -47,6 +49,15 @@ course = NodePath("../Course")
 [node name="Pickups" type="Node3D" parent="."]
 
 [node name="MenuCamera" type="Camera3D" parent="."]
+physics_interpolation_mode = 2
 fov = 38.0
 near = 0.1
 far = 700.0
+
+[node name="Interface" parent="." node_paths=PackedStringArray("world") instance=ExtResource("9")]
+world = NodePath("..")
+
+[node name="BallDebug" type="MeshInstance3D" parent="." node_paths=PackedStringArray("ball", "player")]
+script = ExtResource("10")
+ball = NodePath("../Football")
+player = NodePath("../Player")

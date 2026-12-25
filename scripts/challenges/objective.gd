@@ -4,6 +4,7 @@ extends RefCounted
 ## touches, landed tricks, scored combos, held stalls, the ball crossing a gate or hitting a target.
 
 var text := ""
+var hint := ""  ## how to do it, may name keys as {action}
 var goal := 1.0
 var progress := 0.0
 var unit := ""
@@ -104,7 +105,7 @@ class Sequence extends Objective:
 	func prepare() -> void:
 		goal = ids.size()
 		if text == "":
-			text = " → ".join(ids.map(func(id: StringName) -> String: return Tricks.get_trick(id).title))
+			text = " › ".join(ids.map(func(id: StringName) -> String: return Tricks.get_trick(id).title))
 
 	func status() -> String:
 		return "Next: %s" % Tricks.get_trick(ids[mini(int(progress), ids.size() - 1)]).title

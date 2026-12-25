@@ -9,6 +9,7 @@ const PASSED := Color("6fc3b0")
 var challenge: Challenge
 var _bob := randf() * TAU
 
+@onready var _player: Node3D = get_tree().get_first_node_in_group("player")
 @onready var ring: MeshInstance3D = $Ring
 @onready var sign_: Node3D = $Sign
 @onready var title: Label3D = $Sign/Title
@@ -36,12 +37,9 @@ func _process(delta: float) -> void:
 	if not visible or camera == null:
 		return
 	var far := camera.global_position.distance_to(global_position)
-	sign_.visible = far < RANGE and far > 4.4  # out of the way once you stand on it
+	sign_.visible = far < RANGE and _player.global_position.distance_to(global_position) > 2.4  # out of the way once you stand on it
+	if not sign_.visible:
+		return
 	_bob += delta
 	gem.position.y = sin(_bob * 1.7) * 0.05
 	gem.rotation.y += delta * 1.1
-	var near := smoothstep(22.0, 9.0, far)
-	title.modulate.a = near
-	title.outline_modulate.a = near * 0.6
-	kind.modulate.a = near * 0.85
-	kind.outline_modulate.a = near * 0.5

@@ -251,7 +251,17 @@ func _resolve(r: Request) -> void:
 		_request = null
 
 
-func _options(r: Request, ball: Trick.Ball) -> Array[Trick]:
+## The trick a button would start right now, or null. For hints on screen.
+func preview(button: String, control: bool, direction: String) -> Trick:
+	var r := Request.new()
+	r.button = button
+	r.control = control
+	r.direction = direction
+	var options := _options(r, Trick.Ball.AIR if mode in [Mode.AIR, Mode.STALL] else Trick.Ball.GROUND, true)
+	return options[0] if not options.is_empty() else null
+
+
+func _options(r: Request, ball: Trick.Ball, quiet := false) -> Array[Trick]:
 	var out: Array[Trick] = []
 	if r.trick:
 		if r.trick.ball == ball:
@@ -260,7 +270,7 @@ func _options(r: Request, ball: Trick.Ball) -> Array[Trick]:
 	for d: String in Tricks.FALLBACK[r.direction]:
 		out = Tricks.matching(r.button, r.control, d, ball, previous if since_previous < 0.6 else &"")
 		var open := out.filter(allowed)
-		if out.any(func(x: Trick) -> bool: return x.direction == d and not allowed(x)):
+		if not quiet and out.any(func(x: Trick) -> bool: return x.direction == d and not allowed(x)):
 			locked_trick.emit(out.filter(func(x: Trick) -> bool: return x.direction == d and not allowed(x))[0])
 		if not open.is_empty():
 			return open

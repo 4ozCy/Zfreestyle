@@ -34,6 +34,8 @@ func wear(look: Dictionary) -> void:
 func set_motion(local_velocity: Vector3, strafing: bool, on_floor: bool, delta: float) -> void:
 	var v := Vector2(local_velocity.x, local_velocity.z)
 	var speed := v.length()
+	if speed > 0.8 and gesturing():
+		stop_gesture()
 	_moving = move_toward(_moving, clampf(speed / 0.7, 0.0, 1.0), delta * 7.0)
 	_strafe = move_toward(_strafe, 1.0 if strafing else 0.0, delta * 6.0)
 	var stride := _stride(speed)

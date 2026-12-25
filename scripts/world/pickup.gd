@@ -10,6 +10,8 @@ var id := ""
 
 
 func _process(delta: float) -> void:
+	if global_position.distance_squared_to(_player.global_position) > 2500.0:
+		return
 	$Mesh.rotation.y += delta * 1.4
 	$Mesh.position.y = sin(Time.get_ticks_msec() * 0.002 + position.x) * 0.06
 

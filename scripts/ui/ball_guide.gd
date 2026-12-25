@@ -1,0 +1,63 @@
+class_name BallGuide
+extends Control
+## Drawn next to the ball: a ring that closes when it is time to touch, the balance of a stall, the power and path of a strike.
+
+const FOOT_HEIGHT := 0.33
+
+var play: Freestyle
+var ball: Football
+var _wait := INF
+var _path: PackedVector3Array = []
+
+
+func _physics_process(_delta: float) -> void:
+	_wait = INF
+	_path.clear()
+	if play == null or not is_visible_in_tree():
+		return
+	if play.mode == Freestyle.Mode.AIR and ball.linear_velocity.y < 1.5:
+		_wait = ball.fall(FOOT_HEIGHT).w - Freestyle.LEAD
+	if play.charge > 0.12:
+		var aim := play.body.aim if play.body.aim != Vector3.ZERO else play.body.global_basis.z
+		_path = ball.predict(70, ball.global_position, play.strike_velocity(aim, clampf(play.charge / 0.8, 0.0, 1.0)))
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _draw() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if play == null or camera == null:
+		return
+	var at := ball.get_global_transform_interpolated().origin
+	if camera.is_position_behind(at):
+		return
+	var c := camera.unproject_position(at)
+	var r := camera.unproject_position(at + camera.global_basis.x * Football.RADIUS).distance_to(c)
+	if play.mode == Freestyle.Mode.STALL and play.stall_part != &"sole":
+		_balance(camera, c + Vector2(r + 58, -14))
+	elif _wait < 0.5 and _wait > -0.12 and Settings.values.hints and play.assist < 2:
+		var window := Freestyle.WINDOWS[1] * Freestyle.WINDOW_SCALE[play.assist]
+		var now := absf(_wait) < window
+		var alpha := smoothstep(0.5, 0.3, _wait)
+		draw_arc(c, r + 5.0 + maxf(_wait, 0.0) * 170.0, 0, TAU, 48, Color(Ui.GOLD if now else Ui.TEXT, alpha * (0.95 if now else 0.45)), 4.0 if now else 2.0, true)
+	for i in range(2, _path.size(), 3):
+		if camera.is_position_behind(_path[i]):
+			break
+		if _path[i].y < ball.floor_y + 0.08:
+			break
+		draw_circle(camera.unproject_position(_path[i]), 3.0 - i * 0.03, Color(Ui.TEXT, 0.75 - i * 0.008), true, -1.0, true)
+	if play.charge > 0.12:
+		draw_arc(c, r + 8.0, -PI / 2, -PI / 2 + TAU * clampf(play.charge / 0.8, 0.02, 1.0), 40, Ui.ACCENT, 5.0, true)
+
+
+## The dot shows where the ball is slipping, seen from the camera; steer against it.
+func _balance(camera: Camera3D, c: Vector2) -> void:
+	var slip := play.body.global_basis * Vector3(play.balance.x, 0, play.balance.y)
+	var ahead := Vector3.UP.cross(camera.global_basis.x)
+	var dot := Vector2(slip.dot(camera.global_basis.x), slip.dot(ahead)) * 24.0
+	var danger := smoothstep(0.45, 0.95, play.balance.length())
+	draw_circle(c, 29.0, Color(Ui.INK, 0.5), true, -1.0, true)
+	draw_arc(c, 28.0, 0, TAU, 40, Ui.TEXT.lerp(Ui.BAD, danger), 2.0 + danger * 2.0, true)
+	draw_circle(c + dot, 6.0, Ui.GOOD.lerp(Ui.BAD, danger), true, -1.0, true)

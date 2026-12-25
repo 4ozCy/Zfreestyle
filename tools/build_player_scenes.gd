@@ -90,6 +90,7 @@ func _initialize() -> void:
 	camera.current = true
 	camera.near = 0.08
 	camera.far = 700.0
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # it follows the interpolated body itself
 	own(player, camera)
 	camera.body = player
 	var input := Node.new()

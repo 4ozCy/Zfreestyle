@@ -9,21 +9,21 @@
 radius = 0.27
 height = 1.78
 
-[node name="Freestyler" type="CharacterBody3D" unique_id=508385791]
+[node name="Freestyler" type="CharacterBody3D" unique_id=1762815903]
 collision_layer = 2
 collision_mask = 73
 floor_max_angle = 0.87266463
 floor_snap_length = 0.3
 script = ExtResource("1_a1ax8")
 
-[node name="Shape" type="CollisionShape3D" parent="." unique_id=146044773]
+[node name="Shape" type="CollisionShape3D" parent="." unique_id=1024873441]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.89, 0)
 shape = SubResource("CapsuleShape3D_c3ama")
 
 [node name="Avatar" parent="." unique_id=1682013833 instance=ExtResource("2_0swhy")]
 
-[node name="Freestyle" type="Node" parent="." unique_id=1534262832]
+[node name="Freestyle" type="Node" parent="." unique_id=1456901411]
 script = ExtResource("3_5blju")
 
-[node name="TrickPose" type="Node" parent="." unique_id=1119867823]
+[node name="TrickPose" type="Node" parent="." unique_id=1595456643]
 script = ExtResource("4_oiwck")

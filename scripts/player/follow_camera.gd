@@ -10,6 +10,7 @@ const NEAR := 2.2
 const FAR := 7.5
 const RADIUS := 0.22
 const REST_PITCH := 0.30  ## high enough to see the ball past the legs
+const SIDE_VIEW := 1.15  ## radians around the body from which the ball stays visible while juggling
 const SHOULDER := 0.34  ## metres the body stands left of the centre while walking
 
 var yaw := 0.0
@@ -20,6 +21,7 @@ var trauma := 0.0
 var _focus := Vector3.ZERO
 var _clear := 4.2  ## distance after collision
 var _framing := 0.0  ## 0 = walking, 1 = juggling
+var _side := 0.0  ## +1 or -1 once a side view has been chosen for this juggle
 var _idle := 0.0
 var _recenter := 0.0
 var _shot := {}
@@ -49,6 +51,8 @@ func turn(delta: Vector2) -> void:
 	pitch = clampf(pitch + delta.y * (-1.0 if Settings.values.invert_y else 1.0), PITCH_MIN, PITCH_MAX)
 	_idle = 0.0
 	_recenter = 0.0
+	if _framing > 0.0:  # whoever turns the camera keeps it until the ball is down again
+		_side = 0.0
 
 
 func zoom(amount: float) -> void:
@@ -104,12 +108,18 @@ func _process(delta: float) -> void:
 	_focus.y = lerpf(_focus.y, target.y, 1.0 - exp((-5.0 if body.is_on_floor() else -9.0) * delta))
 
 	var speed := body.velocity.slide(Vector3.UP).length()
+	var behind := angle_difference(yaw, body.heading + PI)
+	if juggling and _framing < 0.05 and _idle > 0.4:
+		_side = 1.0 if behind < 0.0 else -1.0
+	elif not juggling:
+		_side = 0.0
+	if _side != 0.0 and absf(behind) < SIDE_VIEW:
+		yaw += _side * (SIDE_VIEW + 0.05 - absf(behind)) * (1.0 - exp(-2.6 * delta))
 	if _recenter > 0.0:
 		_recenter -= delta
 		yaw = lerp_angle(yaw, body.heading + PI, 1.0 - exp(-9.0 * delta))
 		pitch = lerpf(pitch, REST_PITCH, 1.0 - exp(-9.0 * delta))
 	elif Settings.values.recenter and _idle > 1.6 and speed > 2.0 and not juggling:
-		var behind := angle_difference(yaw, body.heading + PI)
 		if absf(behind) < 2.4:  # running toward the camera should not spin it around
 			yaw += behind * delta * 0.7
 	var p := pitch
@@ -119,7 +129,7 @@ func _process(delta: float) -> void:
 		_shot_time += delta
 		var s: float = _shot_time / _shot["for"]
 		var arc := smoothstep(0.0, 0.25, s) * smoothstep(1.0, 0.8, s)
-		view_yaw += arc * lerpf(0.5, 1.5, s)
+		view_yaw += arc * lerpf(0.9, 2.3, s)  # round to the face
 		p = lerpf(p, 0.06, arc)
 		want = lerpf(want, 2.9, arc)
 		if s >= 1.0 or Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() > 0.3 and s > 0.35:

@@ -37,9 +37,11 @@ mesh = SubResource("gem")
 
 [node name="Title" type="Label3D" parent="Sign"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.62, 0)
+visibility_range_end = 22.0
+visibility_range_end_margin = 7.0
+visibility_range_fade_mode = 1
 billboard = 1
 pixel_size = 0.0028
-no_depth_test = false
 text = "Title"
 font = ExtResource("3")
 font_size = 96
@@ -47,6 +49,9 @@ outline_size = 18
 
 [node name="Kind" type="Label3D" parent="Sign"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.38, 0)
+visibility_range_end = 22.0
+visibility_range_end_margin = 7.0
+visibility_range_fade_mode = 1
 billboard = 1
 pixel_size = 0.0028
 text = "Kind"

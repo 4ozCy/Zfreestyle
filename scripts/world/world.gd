@@ -47,7 +47,10 @@ func _ready() -> void:
 	Events.challenge_started.connect(func(_c: Challenge) -> void: _set_near({}))
 	Events.challenge_finished.connect(func(_c: Challenge, passed: bool, _r: Dictionary) -> void:
 		if passed:
-			camera.cinematic(3.2))
+			camera.cinematic(3.2)
+			if not player.play.ball_in_air():
+				player.avatar.gesture(&"cheer")
+				get_tree().create_timer(2.4, false).timeout.connect(player.avatar.stop_gesture))
 	Events.progress_changed.connect(_on_progress)
 	Settings.changed.connect(func(_key: String) -> void: player.play.assist = Settings.values.assist)
 	player.play.assist = Settings.values.assist
@@ -82,7 +85,7 @@ func to_menu() -> void:
 	_set_near({})
 	control.enabled = false
 	player.play.tier = 4
-	player.recover(Transform3D(Basis(Vector3.UP, deg_to_rad(205)), Vector3(0, 0.12, 8)))
+	player.recover(Transform3D(Basis(Vector3.UP, deg_to_rad(28)), Vector3(0, 0.12, 8)))
 	if _demo == null:
 		_demo = Bot.new()
 		_demo.body = player
@@ -94,6 +97,8 @@ func to_menu() -> void:
 
 ## Starts or continues the career. `at` overrides the saved position.
 func enter(at := Transform3D.IDENTITY) -> void:
+	if mode == Mode.MENU:
+		player.play.combo = Combo.new()  # the demo's points are not the player's
 	mode = Mode.PLAY
 	if _demo:
 		_demo.queue_free()

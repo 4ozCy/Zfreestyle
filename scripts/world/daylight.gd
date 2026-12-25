@@ -64,6 +64,11 @@ func hold(look: StringName) -> void:
 	refresh()
 
 
+## The current light in words.
+func now() -> String:
+	return String(CYCLE[int(roundf(clock * CYCLE.size())) % CYCLE.size()])
+
+
 ## Jumps to the next light of the day.
 func skip() -> void:
 	clock = ceilf(clock * CYCLE.size() + 0.01) / CYCLE.size()
