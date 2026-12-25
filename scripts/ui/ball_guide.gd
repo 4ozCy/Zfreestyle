@@ -8,6 +8,16 @@ var play: Freestyle
 var ball: Football
 var _wait := INF
 var _path: PackedVector3Array = []
+var _hit := 0.0  ## a ring that opens where the ball was met, coloured by how well
+var _hit_at := Vector3.ZERO
+var _hit_quality := 0
+
+
+func _ready() -> void:
+	Events.touched.connect(func(_part: StringName, _side: int, quality: int) -> void:
+		_hit = 1.0
+		_hit_at = ball.global_position
+		_hit_quality = quality)
 
 
 func _physics_process(_delta: float) -> void:
@@ -22,7 +32,8 @@ func _physics_process(_delta: float) -> void:
 		_path = ball.predict(70, ball.global_position, play.strike_velocity(aim, clampf(play.charge / 0.8, 0.0, 1.0)))
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_hit = maxf(_hit - delta / 0.32, 0.0)
 	queue_redraw()
 
 
@@ -35,6 +46,14 @@ func _draw() -> void:
 		return
 	var c := camera.unproject_position(at)
 	var r := camera.unproject_position(at + camera.global_basis.x * Football.RADIUS).distance_to(c)
+	if _hit > 0.0 and _hit_quality > 0 and not camera.is_position_behind(_hit_at):
+		var spread := 1.0 - _hit * _hit
+		var spot := camera.unproject_position(_hit_at)
+		var color := Color(Ui.QUALITY[_hit_quality], _hit)
+		draw_arc(spot, r + spread * (14.0 + 14.0 * _hit_quality), 0, TAU, 40, color, 1.0 + 5.0 * _hit, true)
+		for i in 8 if _hit_quality == 3 else 0:
+			var ray := Vector2.from_angle(TAU * (i + 0.5) / 8.0)
+			draw_line(spot + ray * (r + 14.0 + spread * 34.0), spot + ray * (r + 24.0 + spread * 50.0), color, 4.0 * _hit, true)
 	if play.mode == Freestyle.Mode.STALL and play.stall_part != &"sole":
 		_balance(camera, c + Vector2(r + 58, -14))
 	elif _wait < 0.5 and _wait > -0.12 and Settings.values.hints and play.assist < 2:

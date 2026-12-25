@@ -37,9 +37,13 @@ func _process(delta: float) -> void:
 	if not visible or camera == null:
 		return
 	var far := camera.global_position.distance_to(global_position)
-	sign_.visible = far < RANGE and _player.global_position.distance_to(global_position) > 2.4  # out of the way once you stand on it
+	var clear := smoothstep(3.0, 5.0, far)  # never in the face of a camera that passes by
+	sign_.visible = clear > 0.01 and far < RANGE and _player.global_position.distance_to(global_position) > 2.4  # out of the way once you stand on it
 	if not sign_.visible:
 		return
 	_bob += delta
+	gem.scale = Vector3.ONE * clear
+	title.transparency = 1.0 - clear
+	kind.transparency = 1.0 - clear
 	gem.position.y = sin(_bob * 1.7) * 0.05
 	gem.rotation.y += delta * 1.1

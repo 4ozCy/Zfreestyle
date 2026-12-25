@@ -568,6 +568,8 @@ func _control(delta: float) -> void:
 		var gap := (body.ball.global_position + body.ball.linear_velocity * 0.25 - body.global_position).slide(Vector3.UP)
 		root_motion = (gap * 3.0).limit_length(3.4)
 		root_accel = 14.0
+		if body.ball.linear_velocity.length() < 7.0:  # a dribbling touch, not a shot: it had backspin on it
+			body.ball.linear_velocity *= exp(-2.2 * delta)
 		body.heading = rotate_toward(body.heading, atan2(gap.x, gap.z), 9.0 * delta)
 
 

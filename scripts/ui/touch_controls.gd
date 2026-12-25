@@ -14,6 +14,9 @@ const BUTTONS := {
 	"map": [&"world_map", "Map", 38.0, Vector2(1, 0), Vector2(-254, 62)],
 }
 const REACH := 1.25  ## a finger this many radii from the middle still means the button
+const ICONS := {
+	"recall": preload("res://assets/ui/ball.svg"), "pause": preload("res://assets/ui/pause.svg"), "book": preload("res://assets/ui/book.svg"), "map": preload("res://assets/ui/map.svg"),
+}
 const FONT := preload("res://assets/fonts/barlow-semibold.ttf")
 const SWIPE := 0.0052
 
@@ -24,6 +27,7 @@ var _on := {}  ## Run and Mod: one thumb cannot hold them and press something el
 var _mod_used := false
 var _tilt := Vector2.ZERO  ## of the stick
 var _done: Button
+var _give := {}  ## button name -> 0..1, how far it is pushed in
 
 
 func _ready() -> void:
@@ -170,9 +174,30 @@ func _release_all() -> void:
 		_switch(name, false)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if world and is_visible_in_tree():
+		for name: String in BUTTONS:
+			var down := name in _fingers.values()
+			_give[name] = move_toward(_give.get(name, 0.0), 1.0 if down else 0.0, delta / (0.04 if down else 0.16))
 		queue_redraw()
+
+
+## What a button does right now, written above it.
+func caption(name: String) -> String:
+	var play := world.player.play
+	if not Settings.values.hints or editing or not name in ["touch", "trick", "jump"]:
+		return ""
+	if name == "jump" and (play.mode == Freestyle.Mode.FREE or play.mode == Freestyle.Mode.GROUND and world.player.velocity.length() > 3.8):
+		return "Jump"
+	if play.mode == Freestyle.Mode.FREE:
+		return ""
+	if name == "touch":
+		if play.mode == Freestyle.Mode.GROUND:
+			return "Strike"
+		if play.mode == Freestyle.Mode.STALL:
+			return "Set down" if _on.has("control") and play.stall_part == &"foot" else "Pop up"
+	var trick := play.preview(name, _on.has("control"), PlayerInput.direction())
+	return trick.title if trick else ""
 
 
 func _draw() -> void:
@@ -183,15 +208,23 @@ func _draw() -> void:
 		if not _shown(name):
 			continue
 		var c := center(name)
-		var r := radius(name)
+		var r := radius(name) * (1.0 - 0.09 * ease(_give.get(name, 0.0), 0.5))
 		var on: bool = name in held or _on.has(name)
 		if name == "stick":
 			draw_circle(c, r, Color(Ui.INK, 0.30), true, -1.0, true)
 			draw_arc(c, r, 0, TAU, 64, Color(Ui.TEXT, 0.9 if on or editing else 0.5), 2.5, true)
 			draw_circle(c + _tilt * r * 0.62, r * 0.44, Color(Ui.ACCENT, 0.72) if on else Color(Ui.TEXT, 0.38), true, -1.0, true)
 			continue
-		draw_circle(c, r, Color(Ui.ACCENT, 0.72) if on else Color(Ui.INK, 0.42), true, -1.0, true)
-		draw_arc(c, r, 0, TAU, 48, Color(Ui.GOLD if name == "interact" else Ui.TEXT, 0.9 if on or editing else 0.5), 2.5, true)
+		draw_circle(c, r, Color(Ui.ACCENT, 0.85) if on else Color(Ui.INK, 0.5), true, -1.0, true)
+		draw_arc(c, r, 0, TAU, 48, Color(Ui.GOLD if name == "interact" else Ui.ACCENT if name == "touch" else Ui.TEXT, 0.95 if on or editing else 0.6), 2.5, true)
+		if ICONS.has(name):
+			draw_texture_rect(ICONS[name], Rect2(c - Vector2(r, r) * 0.46, Vector2(r, r) * 0.92), false, Color(Ui.TEXT, 0.95))
+			continue
+		var above := caption(name)
+		if above:
+			var at := c + Vector2(-FONT.get_string_size(above, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x / 2.0, -radius(name) - 9.0)
+			draw_string_outline(FONT, at, above, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Color(Ui.INK, 0.7))
+			draw_string(FONT, at, above, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Ui.TEXT)
 		var font_size := int(clampf(r * 0.40, 13.0, 26.0))
 		var text: String = BUTTONS[name][1]
 		var width := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x

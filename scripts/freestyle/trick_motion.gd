@@ -29,13 +29,22 @@ static func foot(keys: Array, t: float, f: Frame) -> Transform3D:
 	var tb: float = keys[i + 1][0]
 	if tb - ta > 5.0:  # an endless last key holds the pose
 		return a
-	var pre := _foot_key(keys[maxi(i - 1, 0)], f).origin
-	var post := _foot_key(keys[mini(i + 2, keys.size() - 1)], f).origin
-	var tp: float = keys[maxi(i - 1, 0)][0] - ta
-	var tn: float = keys[mini(i + 2, keys.size() - 1)][0] - ta
-	var k := (t - ta) / (tb - ta)
-	var pos := a.origin.cubic_interpolate_in_time(b.origin, pre, post, k, tb - ta, tp if tp < 0.0 else ta - tb, tn if tn > tb - ta else (tb - ta) * 2.0)
-	return Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), smoothstep(0.0, 1.0, k))), pos)
+	var before := _foot_key(keys[maxi(i - 1, 0)], f)
+	var after := _foot_key(keys[mini(i + 2, keys.size() - 1)], f)
+	var w := _times(keys, i)
+	var pos := a.origin.cubic_interpolate_in_time(b.origin, before.origin, after.origin, (t - ta) / w.x, w.x, w.y, w.z)
+	var q := a.basis.get_rotation_quaternion().spherical_cubic_interpolate_in_time(b.basis.get_rotation_quaternion(),
+			before.basis.get_rotation_quaternion(), after.basis.get_rotation_quaternion(), (t - ta) / w.x, w.x, w.y, w.z)
+	return Transform3D(Basis(q), pos)
+
+
+## Length of segment i and the times of the keys before and after it, relative to its start.
+static func _times(keys: Array, i: int) -> Vector3:
+	var start: float = keys[i][0]
+	var length: float = keys[i + 1][0] - start
+	var before: float = keys[maxi(i - 1, 0)][0] - start
+	var after: float = keys[mini(i + 2, keys.size() - 1)][0] - start
+	return Vector3(length, before if before < 0.0 else -length, after if after > length and after < 5.0 else length * 2.0)
 
 
 ## column 1 or 2 of a body track; zero outside its time range.
@@ -43,8 +52,11 @@ static func value(keys: Array, t: float, column := 1) -> Vector3:
 	if not active(keys, t):
 		return Vector3.ZERO
 	var i := _segment(keys, t)
-	var k := smoothstep(0.0, 1.0, (t - keys[i][0]) / (keys[i + 1][0] - keys[i][0]))
-	return (keys[i][column] as Vector3).lerp(keys[i + 1][column], k)
+	if keys[i + 1][0] - keys[i][0] > 5.0:
+		return keys[i][column]
+	var w := _times(keys, i)
+	return (keys[i][column] as Vector3).cubic_interpolate_in_time(keys[i + 1][column], keys[maxi(i - 1, 0)][column],
+			keys[mini(i + 2, keys.size() - 1)][column], (t - keys[i][0]) / w.x, w.x, w.y, w.z)
 
 
 static func _segment(keys: Array, t: float) -> int:

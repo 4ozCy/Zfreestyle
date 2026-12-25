@@ -10,7 +10,7 @@ var _body: Freestyler
 
 
 func build() -> void:
-	distance = 4.6
+	distance = 4.1
 	yaw = 0.7
 	focus = Vector3(0, 1.0, 0.2)
 	var ball := FOOTBALL.instantiate() as Football

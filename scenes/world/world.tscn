@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/world.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/world/city.scn" id="2"]
@@ -11,6 +11,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/interface.tscn" id="9"]
 [ext_resource type="Script" path="res://scripts/football/ball_debug.gd" id="10"]
 [ext_resource type="PackedScene" path="res://scenes/world/ambience.tscn" id="11"]
+
+[ext_resource type="Script" path="res://scripts/world/feel.gd" id="12"]
 
 [sub_resource type="PlaneMesh" id="sea"]
 size = Vector2(1400, 700)
@@ -60,6 +62,9 @@ world = NodePath("..")
 
 [node name="Ambience" parent="." node_paths=PackedStringArray("world") instance=ExtResource("11")]
 world = NodePath("..")
+
+[node name="Feel" type="Node" parent="."]
+script = ExtResource("12")
 
 [node name="BallDebug" type="MeshInstance3D" parent="." node_paths=PackedStringArray("ball", "player")]
 script = ExtResource("10")

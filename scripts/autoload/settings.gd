@@ -12,7 +12,7 @@ const DEFAULTS := {
 	"swipe_sensitivity": 1.0, "stick_sensitivity": 1.0, "invert_y": false, "camera_distance": 4.2, "camera_motion": 1.0, "ball_camera": true, "recenter": true,
 	"master": 0.9, "music": 0.55, "effects": 0.9, "environment": 0.7,
 	"ui_size": 2, "shadows": 0, "effects_quality": 1, "render_scale": 0.8, "show_fps": false, "show_physics": false,
-	"unlock_all": false, "touch_scale": 1.0, "touch_layout": {},
+	"unlock_all": false, "vibration": true, "touch_scale": 1.0, "touch_layout": {},
 	"shortcuts": ["around_the_world", "crossover", "elastico"],
 	"bindings": {},
 }

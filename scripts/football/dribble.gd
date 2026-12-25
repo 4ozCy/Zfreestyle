@@ -25,7 +25,8 @@ func step(body: Freestyler, ball: Football, delta: float) -> void:
 		if speed < 2.6 and ball_v.length() > 0.3 and _cooldown <= 0.0:  # settle it in front of the feet
 			var rest := body.global_position + body.global_basis.z * 0.42
 			var pull := (rest - ball.global_position).slide(Vector3.UP)
-			_touch(ball, (pull * 2.2).limit_length(1.6), to_ball, body, 0.35)
+			foot = 0 if to_ball.dot(body.global_basis.x) > 0.0 else 1
+			_touch(ball, (pull * 2.2).limit_length(1.6), 0.35)
 		return
 	var dir := body.wish.normalized()
 	var cadence := maxf(body.avatar.cadence, 1.2)
@@ -37,7 +38,8 @@ func step(body: Freestyler, ball: Football, delta: float) -> void:
 		wait = minf(wait, 0.09)
 	elif ahead > 0.35 + speed * 0.09:  # still far enough in front, let it roll
 		return
-	foot = 0 if body.avatar.phase >= 0.5 else 1
+	# the foot that swings forward, or on a sudden turn the one already in front
+	foot = 0 if fposmod(body.avatar.phase + (0.25 if turning else 0.0), 1.0) >= 0.5 else 1
 	next_touch = maxf(wait, _cooldown)
 	if next_touch > delta:
 		return
@@ -46,16 +48,12 @@ func step(body: Freestyler, ball: Football, delta: float) -> void:
 	var target := body.global_position + dir * (pace * interval + LEAD_DISTANCE + pace * 0.05)
 	var v := (target - ball.global_position).slide(Vector3.UP) / interval
 	v += v.normalized() * ball.surface.roll_drag * interval * 0.5
-	_touch(ball, v.limit_length(pace * (1.2 if turning else 1.4)), to_ball, body, interval * 0.55)
+	_touch(ball, v.limit_length(pace * (1.2 if turning else 1.4)), interval * 0.55)
 
 
-func _touch(ball: Football, v: Vector3, to_ball: Vector3, body: Freestyler, pause: float) -> void:
+func _touch(ball: Football, v: Vector3, pause: float) -> void:
 	v *= ball.touch_strength
 	push_dir = v.normalized()
-	if to_ball.dot(body.global_basis.x) > 0.12:
-		foot = 0
-	elif to_ball.dot(body.global_basis.x) < -0.12:
-		foot = 1
 	ball.kick(v, &"dribble", Vector3.UP.cross(v) / Football.RADIUS)
 	since_touch = 0.0
 	next_touch = 0.0

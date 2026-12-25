@@ -464,15 +464,21 @@ func test_android_back_button() -> void:
 func test_touch_names_the_touch_buttons() -> void:
 	await _open()
 	check(Tricks.get_trick(&"foot_stall").input_text() == "Mod + Touch", "a stall is Mod + Touch, got %s" % Tricks.get_trick(&"foot_stall").input_text())
-	var combo: Control = ui.hud.get_node("Combo")
+	world.enter()
+	ui.close_all()  # nothing is laid out while hidden
+	var combo: Control = ui.hud.get_node("Bottom/Combo")
+	combo.show()
 	var touch: TouchControls = ui.get_node("Touch")
 	for size_index in [1, 2]:
 		Settings.set_value("ui_size", size_index)
 		await seconds(0.1)
+		combo.get_node("Column/Sequence").custom_minimum_size.x = ui.hud._room
+		await seconds(0.1)
 		var here := combo.get_global_rect()
+		check(here.size.x > 200.0, "the combo has room (%d)" % here.size.x)
 		for name: String in TouchControls.BUTTONS:
 			var r := touch.radius(name)
-			check(not here.has_point(touch.center(name)) and not Rect2(here.end.x - 200, here.position.y, 200, 220).intersects(Rect2(touch.center(name) - Vector2(r, r), Vector2(r, r) * 2)), "the combo stays clear of %s" % name)
+			check(not here.intersects(Rect2(touch.center(name) - Vector2(r, r), Vector2(r, r) * 2)), "the combo stays clear of %s" % name)
 	Settings.set_value("ui_size", 2)
 
 
@@ -515,3 +521,46 @@ func test_screens_fit_every_shape() -> void:
 		world.to_menu()
 	window.size = before
 	Settings.set_value("ui_size", 2)
+
+
+## The hints moved from the bottom of the screen onto the buttons they describe.
+func test_touch_buttons_say_what_they_do() -> void:
+	await _open()
+	world.enter()
+	ui.close_all()
+	await seconds(1.5)  # the ball has stopped bouncing
+	var touch: TouchControls = ui.get_node("Touch")
+	check(touch.caption("touch") == "Strike" and touch.caption("jump") == "Toe Flick-Up", "on the ground: %s, %s" % [touch.caption("touch"), touch.caption("jump")])
+	world.player.play.perform(&"toe_flick")
+	await until(func() -> bool: return world.player.play.mode == Freestyle.Mode.AIR, 3.0)
+	check(touch.caption("touch") == "Keep-Up", "in the air: %s" % touch.caption("touch"))
+	touch._switch("control", true)
+	check(touch.caption("touch") == "Foot Stall", "with Mod: %s" % touch.caption("touch"))
+	touch._switch("control", false)
+	Settings.set_value("hints", false)
+	check(touch.caption("touch") == "", "silent without hints")
+	Settings.set_value("hints", true)
+
+
+func test_slow_motion_ends() -> void:
+	await _open()
+	world.enter()
+	ui.close_all()
+	world.player.set_physics_process(false)  # the trick is only named, not played
+	world.player.play.cur = Tricks.get_trick(&"touzani")
+	Events.touched.emit(&"foot", 0, 3)
+	check(Engine.time_scale < 1.0, "a perfect hard trick gets a beat of slow motion")
+	world.queue_free()  # even when the player leaves right then
+	await get_tree().create_timer(0.5, true, false, true).timeout
+	check(Engine.time_scale == 1.0, "and time runs on")
+
+
+func test_waiting_pose_ends() -> void:
+	await _open()
+	world.enter()
+	ui.close_all()
+	await seconds(PlayerInput.FIDGET + 1.5)
+	check(world.player.avatar.gesturing(), "someone who waits puts the hands on the hips")
+	world.to_menu()
+	await seconds(1.0)
+	check(not world.player.avatar.gesturing(), "and drops them when the menu opens")

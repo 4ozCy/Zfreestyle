@@ -109,7 +109,7 @@ func _physics_process(delta: float) -> void:
 		State.RUNNING:
 			clock += delta
 			var at := player.ball.global_position
-			var controlled := player.play.ball_distance() < 2.6
+			var controlled := player.play.ball_distance() < 2.6 and player.ball.linear_velocity.length() < 10.0  # dribbled, not shot
 			_feed(&"moved", [_ball_was, at, controlled])
 			_ball_was = at
 			if state != State.RUNNING:

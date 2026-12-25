@@ -107,7 +107,7 @@ func _juggling() -> Array:
 
 # --- category C: advanced juggling ----------------------------------------------------------
 func _aerial() -> Array:
-	var wide := [[-0.15, Vector3(0.38, -0.34, 0.06)], [0.05, Vector3(0.46, -0.12, -0.02)], [0.28, Vector3(0.46, -0.10, 0.02)], [0.5, Vector3(0.38, -0.34, 0.06)]]
+	var wide := [[-0.15, Vector3(0.30, -0.34, 0.10)], [0.05, Vector3(0.38, -0.21, 0.02)], [0.26, Vector3(0.40, -0.12, 0.10)], [0.5, Vector3(0.30, -0.34, 0.10)]]
 	var lean_back := [[-0.1, O], [0.10, Vector3(-0.20, 0, 0.05)], [0.28, Vector3(-0.12, 0, 0)], [0.42, O]]
 	return [
 		{"id": &"crossover", "title": "Crossover", "category": Trick.Category.AERIAL, "difficulty": 2, "points": 90, "button": "trick", "direction": "N",
@@ -173,8 +173,9 @@ func _aerial() -> Array:
 
 # --- category E: body freestyle ------------------------------------------------------------------
 func _body() -> Array:
-	var arms_out := [[-0.2, Vector3(0.36, -0.34, 0.06)], [0.0, Vector3(0.44, -0.10, -0.04)], [0.4, Vector3(0.36, -0.34, 0.06)]]
-	var balance := [[-0.2, Vector3(0.36, -0.34, 0.06)], [0.05, Vector3(0.47, -0.06, 0.02)], [99.0, Vector3(0.47, -0.06, 0.02)]]
+	var arms_out := [[-0.2, Vector3(0.30, -0.34, 0.10)], [0.0, Vector3(0.39, -0.16, -0.02)], [0.4, Vector3(0.30, -0.34, 0.10)]]
+	var open_wide := [[-0.2, Vector3(0.30, -0.34, 0.10)], [0.05, Vector3(0.40, -0.20, -0.20)], [99.0, Vector3(0.40, -0.20, -0.20)]]  # well away from the ball
+	var balance := [[-0.2, Vector3(0.30, -0.34, 0.10)], [0.05, Vector3(0.42, -0.10, 0.06)], [99.0, Vector3(0.42, -0.10, 0.06)]]
 	var knee_up := Vector3(0.0, 0.46, 0.33)
 	return [
 		{"id": &"thigh_juggle", "title": "Thigh Juggle", "category": Trick.Category.BODY, "points": 20, "button": "touch", "direction": "*", "part": &"thigh",
@@ -208,7 +209,7 @@ func _body() -> Array:
 		{"id": &"chest_stall", "title": "Chest Stall", "category": Trick.Category.BODY, "difficulty": 3, "points": 110, "tier": 1, "button": "touch", "control": true, "direction": "*", "part": &"chest",
 			"ball": Trick.Ball.AIR, "meet": Vector3(0.0, 1.35, 0.16), "min_quality": 1, "stall": true, "events": [{"t": 0.0, "do": "catch"}], "duration": 0.35, "recover": 0.35,
 			"keys": {"pelvis": [[-0.2, O, O], [0.05, Vector3(0, -0.16, 0.20), Vector3(-0.58, 0, 0)], [99.0, Vector3(0, -0.16, 0.20), Vector3(-0.58, 0, 0)]],
-				"chest": [[-0.2, O], [0.05, Vector3(-0.62, 0, 0)], [99.0, Vector3(-0.62, 0, 0)]], "hand": balance, "hand2": balance},
+				"chest": [[-0.2, O], [0.05, Vector3(-0.62, 0, 0)], [99.0, Vector3(-0.62, 0, 0)]], "hand": open_wide, "hand2": open_wide},
 			"tip": "Control + tap at chest height. Lean right back and hold it there."},
 		{"id": &"head_stall", "title": "Head Stall", "category": Trick.Category.BODY, "difficulty": 4, "points": 170, "tier": 2, "button": "touch", "control": true, "direction": "*", "part": &"head",
 			"ball": Trick.Ball.AIR, "meet": Vector3(0.0, 1.857, 0.0), "min_quality": 2, "stall": true, "events": [{"t": 0.0, "do": "catch"}], "duration": 0.35, "recover": 0.35,

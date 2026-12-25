@@ -32,6 +32,7 @@ var safe_spot := Transform3D.IDENTITY
 
 var _jump_buffer := 0.0
 var _coyote := 0.0
+var _spin := 0.0  ## turning speed, radians per second
 var _was_on_floor := true
 var _safe_timer := 0.0
 var _lift := 0.0  ## how far the figure still trails behind a step up
@@ -70,6 +71,7 @@ func _physics_process(delta: float) -> void:
 	var flat := velocity.slide(Vector3.UP)
 	var playing := play.root_motion != Vector3.INF
 	if playing:
+		_spin = 0.0
 		flat = flat.move_toward(play.root_motion, play.root_accel * delta)
 	else:
 		var goal := wish * target_speed()
@@ -82,7 +84,11 @@ func _physics_process(delta: float) -> void:
 			face = aim if ball == null or play.ball_distance() > 2.0 else ball.global_position - global_position
 		if face.length() > 0.1:
 			var speed_factor := lerpf(1.0, 0.65, clampf(flat.length() / sprint_speed, 0.0, 1.0))
-			heading = lerp_angle(heading, atan2(face.x, face.z), 1.0 - exp(-turn_rate * speed_factor * delta))
+			var w := turn_rate * speed_factor * 1.6  # critically damped: the turn starts and ends softly
+			_spin += (angle_difference(heading, atan2(face.x, face.z)) * w * w - 2.0 * w * _spin) * delta
+		else:
+			_spin *= exp(-12.0 * delta)
+		heading = wrapf(heading + _spin * delta, -PI, PI)
 	velocity = Vector3(flat.x, velocity.y, flat.z)
 
 	_coyote = 0.1 if on_floor else _coyote - delta
@@ -105,8 +111,6 @@ func _physics_process(delta: float) -> void:
 		_read_floor()
 		if not _was_on_floor:
 			landed.emit(clampf(fall / 8.0, 0.0, 1.0))
-			if fall > 3.0:
-				avatar.land(fall / 8.0)
 		_keep_safe_spot(delta)
 	_was_on_floor = on_floor
 	if global_position.y < -8.0:
@@ -175,6 +179,7 @@ func recover(to := safe_spot) -> void:
 	play.cancel()
 	global_transform = to.orthonormalized()
 	heading = to.basis.get_euler().y
+	_spin = 0.0
 	velocity = Vector3.ZERO
 	reset_physics_interpolation()
 	if ball:

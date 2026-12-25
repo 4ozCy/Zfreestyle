@@ -11,6 +11,8 @@ const SHIN := 0.415
 const UPPER_ARM := 0.28
 const FOREARM := 0.255
 const ANKLE := 0.085
+const LEG := (THIGH + SHIN) * 0.985  ## a standing leg is never locked straight
+const SOFT := 0.03  ## the last centimetres of reach are eased, a knee that snaps straight looks broken
 ## Points on the shoe relative to the ankle, for the left foot (x mirrors for the right).
 const PATCH := {
 	&"ankle": Vector3(0, -ANKLE, 0), &"instep": Vector3(0, -0.010, 0.105), &"sole": Vector3(0, -ANKLE, 0.115), &"toe": Vector3(0, -0.050, 0.200),
@@ -38,6 +40,10 @@ class Pose:
 	var foot_weight: Array[float] = [0.0, 0.0]  ## 1 = foot_xf drives the leg
 	var foot_xf: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]  ## ankle in root space, identity basis = flat
 	var knee_out: Array[float] = [0.0, 0.0]
+	var heel: Array[float] = [0.0, 0.0]  ## 1 = the planted foot stands on its toes
+	var sway := Vector3.ZERO  ## added to the pelvis on top of everything, clips included
+	var sway_rot := Vector3.ZERO
+	var sway_chest := Vector3.ZERO
 
 
 var pose := Pose.new()
@@ -47,6 +53,7 @@ var velocity := Vector3.ZERO  ## world velocity of the root, used to lead steps
 var carry := {}  ## body part -> centre of a ball resting on it, root space, last frame
 var carry_side := 0  ## whose thigh "thigh" means
 var foot_world: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]  ## ankle positions of the last frame
+var foot_out: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]  ## the same in root space, with rotation
 
 var _b := {}
 var _rest := {}
@@ -58,7 +65,14 @@ var _step_yaw: Array[float] = [0.0, 0.0]
 var _lock: Array[Vector3] = [Vector3.INF, Vector3.INF]
 var _lock_w: Array[float] = [0.0, 0.0]
 var _drop := 0.0
-var _stance_was := 0.0
+var _give := 0.0  ## pelvis lowered for a wide stance
+var _gaze := Spring.new()  ## x = yaw, y = pitch of the head
+var _jump: Array[bool] = [false, false]  ## the target of this foot changes abruptly in the next frame
+var _slip: Array[Spring] = [Spring.new(), Spring.new()]  ## what is left of the previous motion after such a change
+var _twist: Array[Spring] = [Spring.new(), Spring.new()]
+var _knee: Array[float] = [0.0, 0.0]  ## eased knee_out
+var _foot_speed: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _foot_spin: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 
 
 func _ready() -> void:
@@ -93,7 +107,42 @@ func stance_foot(i: int, root: Transform3D) -> Transform3D:
 	var yaw := lerp_angle(_step_yaw[i], _plant_yaw[i], k)
 	var local := inv * p
 	local.y = ground[i] + ANKLE + sin(clampf(t, 0, 1) * PI) * clampf(_step_from[i].distance_to(_plant[i]) * 0.35, 0.02, 0.09)
-	return Transform3D(Basis(Vector3.UP, yaw - root.basis.get_euler().y) * Basis(Vector3.RIGHT, sin(clampf(t, 0, 1) * PI) * 0.35), local)
+	var pitch := sin(clampf(t, 0, 1) * PI) * 0.35
+	var facing := Basis(Vector3.UP, yaw - root.basis.get_euler().y)
+	if pose.heel[i] > 0.0:  # roll over the ball of the foot
+		var up := pose.heel[i] * 0.55
+		local += Vector3.UP * sin(up) * PATCH[&"sole"].z + facing.z * (1.0 - cos(up)) * PATCH[&"sole"].z
+		pitch += up
+	return Transform3D(facing * Basis(Vector3.RIGHT, pitch), local)
+
+
+## Tells the rig that this foot gets a new target: the old motion then fades out instead of being cut off.
+func release_foot(i: int) -> void:
+	_jump[i] = true
+
+
+func _carry_over(i: int, f: Transform3D, delta: float) -> Transform3D:
+	if _jump[i]:
+		_jump[i] = false
+		_slip[i].value = foot_out[i].origin - f.origin
+		_slip[i].speed = _foot_speed[i]
+		_twist[i].value = _turn_between(f.basis, foot_out[i].basis)
+		_twist[i].speed = _foot_spin[i]
+	f.origin += _slip[i].step(Vector3.ZERO, 6.0, 1.0, delta)
+	var left := _twist[i].step(Vector3.ZERO, 6.0, 1.0, delta)
+	if left.length() > 0.001:
+		f.basis = Basis(left.normalized(), left.length()) * f.basis
+	_foot_speed[i] = ((f.origin - foot_out[i].origin) / delta).limit_length(9.0)
+	_foot_spin[i] = (_turn_between(foot_out[i].basis, f.basis) / delta).limit_length(20.0)
+	foot_out[i] = f
+	return f
+
+
+## Rotation from a to b as axis times angle.
+static func _turn_between(a: Basis, b: Basis) -> Vector3:
+	var q := b.get_rotation_quaternion() * a.get_rotation_quaternion().inverse()
+	q = -q if q.w < 0.0 else q
+	return q.get_axis() * q.get_angle() if q.get_angle() > 0.0001 else Vector3.ZERO
 
 
 func _process_modification_with_delta(delta: float) -> void:
@@ -104,9 +153,6 @@ func _process_modification_with_delta(delta: float) -> void:
 	for n: StringName in [&"LeftFoot", &"RightFoot"]:
 		var g := sk.get_bone_global_pose(_b[n])
 		feet_anim.append(Transform3D(g.basis * (_rest[n] as Transform3D).basis.inverse(), g.origin))
-	if p.stance > 0.0 and _stance_was == 0.0:
-		_begin_stance(root, feet_anim)
-	_stance_was = p.stance
 	_update_steps(delta, root)
 
 	# feet: clip -> planted stance -> authored target
@@ -121,7 +167,7 @@ func _process_modification_with_delta(delta: float) -> void:
 			f = f.interpolate_with(p.foot_xf[i], p.foot_weight[i])
 		else:
 			need = minf(need, ground[i])
-		feet.append(f)
+		feet.append(_carry_over(i, f, delta))
 	_drop = lerpf(_drop, need if grounded else 0.0, 1.0 - exp(-14.0 * delta))
 
 	# pelvis and torso
@@ -129,10 +175,19 @@ func _process_modification_with_delta(delta: float) -> void:
 	var hips_rest := _rest[&"Hips"] as Transform3D
 	var target := Transform3D(lean(p.pelvis_rot) * hips_rest.basis, hips_rest.origin + p.pelvis)
 	hips = hips.interpolate_with(target, p.body)
-	hips.origin.y += _drop
+	hips.origin += p.sway + Vector3.UP * _drop
+	hips.basis = lean(p.sway_rot) * hips.basis
+	_give = lerpf(_give, minf(_overreach(hips, feet), 0.16) if grounded else 0.0, 1.0 - exp(-12.0 * delta))
+	hips.origin.y -= _give
 	sk.set_bone_global_pose(_b[&"Hips"], hips)
+	if p.body < 1.0 and p.sway_chest != Vector3.ZERO:
+		var part := lean(p.sway_chest * (1.0 - p.body) / 3.0)
+		for n: StringName in [&"Spine", &"Chest", &"UpperChest"]:
+			var g := sk.get_bone_global_pose(_b[n])
+			g.basis = part * g.basis
+			sk.set_bone_global_pose(_b[n], g)
 	if p.body > 0.0:
-		var third := lean(p.chest_rot / 3.0)
+		var third := lean((p.chest_rot + p.sway_chest) / 3.0)
 		var pelvis_basis := hips.basis * hips_rest.basis.inverse()
 		var b := pelvis_basis
 		for n: StringName in [&"Spine", &"Chest", &"UpperChest"]:
@@ -141,10 +196,12 @@ func _process_modification_with_delta(delta: float) -> void:
 			g.basis = Basis(g.basis.get_rotation_quaternion().slerp((b * (_rest[n] as Transform3D).basis).get_rotation_quaternion(), p.body))
 			sk.set_bone_global_pose(_b[n], g)
 	if p.arms > 0.0:
-		_arm(sk, 0, &"LeftUpperArm", &"LeftLowerArm", &"LeftHand", p)
-		_arm(sk, 1, &"RightUpperArm", &"RightLowerArm", &"RightHand", p)
+		_arm(sk, 0, &"LeftShoulder", &"LeftUpperArm", &"LeftLowerArm", &"LeftHand", p)
+		_arm(sk, 1, &"RightShoulder", &"RightUpperArm", &"RightLowerArm", &"RightHand", p)
 	if p.look > 0.0:
-		_look(sk, root, p)
+		_look(sk, root, p, delta)
+	for i in 2:
+		_knee[i] = lerpf(_knee[i], p.knee_out[i] * p.foot_weight[i], 1.0 - exp(-18.0 * delta))
 	_leg(sk, 0, &"LeftUpperLeg", &"LeftLowerLeg", &"LeftFoot", feet[0], p)
 	_leg(sk, 1, &"RightUpperLeg", &"RightLowerLeg", &"RightFoot", feet[1], p)
 	for i in 2:
@@ -158,18 +215,20 @@ func _process_modification_with_delta(delta: float) -> void:
 			carry[part] = g.origin + g.basis * (_rest[bone] as Transform3D).basis.inverse() * (REST_SPOT[part][1] as Vector3)
 
 
-# --- planted feet -------------------------------------------------------------
-func _begin_stance(root: Transform3D, feet: Array[Transform3D]) -> void:
+## How far the pelvis must come down so that both standing legs keep a bend in the knee.
+func _overreach(hips: Transform3D, feet: Array[Transform3D]) -> float:
+	var turn := hips.basis * (_rest[&"Hips"] as Transform3D).basis.inverse()
+	var out := 0.0
 	for i in 2:
-		var w := root * feet[i].origin
-		w.y = root.origin.y
-		_plant[i] = w
-		_step_from[i] = w
-		_plant_yaw[i] = root.basis.get_euler().y
-		_step_yaw[i] = _plant_yaw[i]
-		_step_t[i] = 1.0
+		if pose.foot_weight[i] > 0.5 or feet[i].origin.y > ANKLE + 0.06 + ground[i]:
+			continue
+		var hip := hips.origin + turn * Vector3(SIDE[i] * 0.092, -0.04, 0)
+		var flat := (feet[i].origin - hip).slide(Vector3.UP).length()
+		out = maxf(out, hip.y - feet[i].origin.y - sqrt(maxf(LEG * LEG - flat * flat, 0.1)))
+	return out
 
 
+# --- planted feet -------------------------------------------------------------
 func _update_steps(delta: float, root: Transform3D) -> void:
 	if pose.stance <= 0.0:
 		return
@@ -197,8 +256,10 @@ func _update_steps(delta: float, root: Transform3D) -> void:
 			break
 
 
-## Called by the avatar when an authored foot target ends: the foot resumes standing where it came down.
-func plant_foot(i: int, world: Vector3, yaw: float) -> void:
+## From now on the foot stands below where it is at this moment.
+func plant_foot(i: int, root: Transform3D) -> void:
+	var world := root * foot_out[i].origin
+	var yaw := root.basis.get_euler().y + foot_out[i].basis.get_euler().y
 	_plant[i] = world
 	_step_from[i] = world
 	_plant_yaw[i] = yaw
@@ -243,23 +304,38 @@ static func _joint(a: Vector3, c: Vector3, l1: float, l2: float, pole: Vector3) 
 func _leg(sk: Skeleton3D, i: int, up: StringName, low: StringName, foot: StringName, f: Transform3D, p: Pose) -> void:
 	var hip := sk.get_bone_global_pose(_b[up]).origin
 	var reach := f.origin - hip
-	if reach.length() > THIGH + SHIN - 0.004:
-		f.origin = hip + reach.normalized() * (THIGH + SHIN - 0.004)
-	var pelvis_fwd := sk.get_bone_global_pose(_b[&"Hips"]).basis * ((_rest[&"Hips"] as Transform3D).basis.inverse() * Vector3.BACK)
-	var fwd := (f.basis.z * 0.6 + pelvis_fwd * 0.6 + f.basis.y * 0.25).normalized()
-	var pole := fwd + pelvis_fwd.cross(Vector3.UP) * -SIDE[i] * tan(clampf(p.knee_out[i], -1.2, 1.2) * p.foot_weight[i]) + Vector3.UP * 0.25 * p.foot_weight[i]
+	var easy := THIGH + SHIN - SOFT
+	if reach.length() > easy:
+		f.origin = hip + reach.normalized() * (easy + SOFT * (1.0 - exp((easy - reach.length()) / SOFT)))
+	# the knee points where hip and foot agree; carried along with the leg, so it never flips however high the foot goes
+	var pelvis := sk.get_bone_global_pose(_b[&"Hips"]).basis * (_rest[&"Hips"] as Transform3D).basis.inverse()
+	var down := (f.origin - hip).normalized()
+	var pole := (Quaternion(-pelvis.y.normalized(), down) * pelvis.z * 0.6 + down.cross(f.basis.x) * 0.6).normalized()
+	pole = pole.rotated(down, -SIDE[i] * _knee[i])
 	var knee := _joint(hip, f.origin, THIGH, SHIN, pole)
 	var a := (knee - hip)
 	var c := (f.origin - knee)
-	var face := (a.normalized() - c.normalized())
-	face = pole if face.length() < 0.05 else (face + pole * 0.05)
+	var face := a.normalized() - c.normalized() + pole * 0.05
 	sk.set_bone_global_pose(_b[up], Transform3D(_bone_basis(a, face), hip))
 	sk.set_bone_global_pose(_b[low], Transform3D(_bone_basis(c, face), knee))
 	sk.set_bone_global_pose(_b[foot], Transform3D(f.basis.orthonormalized() * (_rest[foot] as Transform3D).basis, f.origin))
+	# toes stay flat on the floor while the heel comes up
+	var toes: StringName = &"LeftToes" if i == 0 else &"RightToes"
+	var steep := asin(clampf(-f.basis.z.y, -1.0, 1.0))
+	var tip := f.origin.y - ground[i] + (f.basis * PATCH[&"sole"]).y
+	var bend := clampf(steep, 0.0, 0.8) * smoothstep(0.05, 0.01, tip)
+	if bend > 0.0:
+		var g := sk.get_bone_global_pose(_b[toes])
+		g.basis = Basis(f.basis.x.normalized(), -bend) * g.basis
+		sk.set_bone_global_pose(_b[toes], g)
 
 
-func _arm(sk: Skeleton3D, i: int, up: StringName, low: StringName, hand: StringName, p: Pose) -> void:
+func _arm(sk: Skeleton3D, i: int, shoulder: StringName, up: StringName, low: StringName, hand: StringName, p: Pose) -> void:
 	var chest := sk.get_bone_global_pose(_b[&"UpperChest"]).basis * (_rest[&"UpperChest"] as Transform3D).basis.inverse()
+	var g_sh := sk.get_bone_global_pose(_b[shoulder])
+	var raised := Basis(chest.z, SIDE[i] * 0.38 * smoothstep(-0.30, 0.25, p.hands[i].y)) * chest * (_rest[shoulder] as Transform3D).basis
+	g_sh.basis = Basis(g_sh.basis.get_rotation_quaternion().slerp(raised.get_rotation_quaternion(), p.arms))
+	sk.set_bone_global_pose(_b[shoulder], g_sh)
 	var g_up := sk.get_bone_global_pose(_b[up])
 	var g_low := sk.get_bone_global_pose(_b[low])
 	var g_hand := sk.get_bone_global_pose(_b[hand])
@@ -284,14 +360,17 @@ func _arm(sk: Skeleton3D, i: int, up: StringName, low: StringName, hand: StringN
 	sk.set_bone_global_pose(_b[hand], g3)
 
 
-func _look(sk: Skeleton3D, root: Transform3D, p: Pose) -> void:
+func _look(sk: Skeleton3D, root: Transform3D, p: Pose, delta: float) -> void:
 	var chest := sk.get_bone_global_pose(_b[&"UpperChest"]).basis * (_rest[&"UpperChest"] as Transform3D).basis.inverse()
 	var head := sk.get_bone_global_pose(_b[&"Head"])
 	var d := chest.inverse() * (root.affine_inverse() * p.look_at - head.origin - Vector3(0, 0.1, 0))
 	if d.length() < 0.05:
 		return
 	var yaw := clampf(atan2(d.x, d.z), -1.15, 1.15) * smoothstep(0.05, 0.3, Vector2(d.x, d.z).length())  # no spinning under a ball overhead
-	var pitch := clampf(atan2(-d.y, Vector2(d.x, d.z).length()), -0.8, 0.95)
+	var pitch := clampf(atan2(-d.y, Vector2(d.x, d.z).length()) * 0.85, -0.8, 0.72)  # the eyes do the rest
+	var gaze := _gaze.step(Vector3(yaw, pitch, 0), 2.4, 1.0, delta)
+	yaw = gaze.x
+	pitch = gaze.y
 	for n: StringName in [&"Neck", &"Head"]:
 		var k := 0.4 if n == &"Neck" else 1.0
 		var g := sk.get_bone_global_pose(_b[n])

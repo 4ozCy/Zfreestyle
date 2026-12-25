@@ -38,14 +38,6 @@ func _init() -> void:
 	strafe.cyclic_length = 1.0
 	for p in [[&"walk", Vector2(0, 1)], [&"back", Vector2(0, -1)], [&"side_left", Vector2(1, 0)], [&"side_right", Vector2(-1, 0)]]:
 		strafe.add_blend_point(clip(p[0]), p[1], -1, p[0])
-	var state := AnimationNodeTransition.new()
-	state.input_count = 2
-	state.set_input_name(0, "ground")
-	state.set_input_name(1, "air")
-	state.xfade_time = 0.12
-	var land := AnimationNodeOneShot.new()
-	land.fadein_time = 0.06
-	land.fadeout_time = 0.25
 	var gesture := AnimationNodeOneShot.new()
 	gesture.fadein_time = 0.3
 	gesture.fadeout_time = 0.35
@@ -57,15 +49,10 @@ func _init() -> void:
 	bt.add_node(&"style", AnimationNodeBlend2.new(), Vector2(-700, 200))
 	bt.add_node(&"cadence", AnimationNodeTimeScale.new(), Vector2(-520, 200))
 	bt.add_node(&"moving", AnimationNodeBlend2.new(), Vector2(-340, 60))
-	bt.add_node(&"air", clip(&"jump"), Vector2(-340, 260))
-	bt.add_node(&"state", state, Vector2(-140, 80))
-	bt.add_node(&"land_clip", clip(&"land"), Vector2(-140, 300))
-	bt.add_node(&"land", land, Vector2(60, 100))
 	bt.add_node(&"gesture_clip", clip(&"stretch"), Vector2(60, 300))
 	bt.add_node(&"gesture", gesture, Vector2(260, 120))
 	for c in [[&"style", 0, &"move"], [&"style", 1, &"strafe"], [&"cadence", 0, &"style"], [&"moving", 0, &"idle"], [&"moving", 1, &"cadence"],
-			[&"state", 0, &"moving"], [&"state", 1, &"air"], [&"land", 0, &"state"], [&"land", 1, &"land_clip"],
-			[&"gesture", 0, &"land"], [&"gesture", 1, &"gesture_clip"], [&"output", 0, &"gesture"]]:
+			[&"gesture", 0, &"moving"], [&"gesture", 1, &"gesture_clip"], [&"output", 0, &"gesture"]]:
 		bt.connect_node(c[0], c[1], c[2])
 	bt.resource_local_to_scene = true
 	var tree := AnimationTree.new()

@@ -29,7 +29,7 @@ func setup(_args: Dictionary) -> void:
 	_demo.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(_demo)
 	_info = Ui.column(right, 8)
-	_info.custom_minimum_size.y = 300
+	_info.custom_minimum_size.y = 200
 	_show_filter(0)
 
 

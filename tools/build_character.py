@@ -64,13 +64,25 @@ def limb_weights(xs, joint, a, b, half):
     return [{a: np.clip((joint + half - x) / (2 * half), 0, 1), b: np.clip((x - joint + half) / (2 * half), 0, 1)} for x in xs]
 
 
+def shoulder_weights(xs, w):
+    """The first rings belong to the shoulder, so a hanging arm slopes down from the neck instead of standing up like a pad."""
+    for i, x in enumerate(xs):
+        k = np.clip((x - .100) / .090, 0, 1)
+        k = k * k * (3 - 2 * k)
+        if k < 1:
+            w[i] = {"LeftShoulder": 1 - k, "LeftUpperArm": k}
+    return w
+
+
 def build_arms():
     m = Mesh()
-    t = [(.110, .020), (.120, .036), (.140, .051), (.165, .057), (.200, .057), (.245, .052), (.300, .046), (.355, .0465), (.410, .042),
+    drop = {.110: .010, .120: .013, .140: .013, .165: .007, .200: .001}
+    t = [(.110, .018), (.120, .030), (.140, .040), (.165, .050), (.200, .055), (.245, .052), (.300, .046), (.355, .0465), (.410, .042),
          (.445, .0385), (.480, .0415), (.540, .0400), (.620, .0315), (.690, .0255), (.712, .0260)]
     w = limb_weights([x for x, _ in t], .445, "LeftUpperArm", "LeftLowerArm", .034)
     w[-2:] = [{"LeftLowerArm": .5, "LeftHand": .5}, {"LeftHand": 1}]
-    loft(m, [ring((x, 1.435, -.015), Z * r * 1.04, Y * r, 10) for x, r in t], "Skin", w)
+    w = shoulder_weights([x for x, _ in t], w)
+    loft(m, [ring((x, 1.435 - drop.get(x, 0), -.015), Z * r * 1.04, Y * r, 10) for x, r in t], "Skin", w)
     m = m.with_mirror()
     yoke = [(1.300, .150, .092, -.092), (1.380, .150, .086, -.096), (1.432, .138, .070, -.086), (1.466, .098, .052, -.076), (1.492, .062, .044, -.066)]
     loft(m, torso_rings(rows=yoke), "Skin", torso_weights, cap=(False, False))
@@ -84,9 +96,9 @@ def build_hands():
     loft(m, [ring(c(.692), Z * .0265, Y * .0255, 8), ring(c(.714, .001), Z * .029, Y * .0225, 8, 2.4), ring(c(.745, .001), Z * .040, Y * .0185, 8, 2.8),
              ring(c(.778, -.001), Z * .0425, Y * .0165, 8, 3), ring(c(.792, -.003), Z * .040, Y * .0125, 8, 3)], "Skin", w)
     for z, l in ((.0305, .92), (.0105, 1.0), (-.0095, .95), (-.0290, .78)):
-        tube(m, [c(.780, -.001, z), c(.780 + .036 * l, -.006, z), c(.780 + .060 * l, -.024 * l, z * .98), c(.780 + .066 * l, -.046 * l, z * .96)],
-             [.0098, .0096, .0088, .0070], "Skin", H, segs=5)
-    tube(m, [c(.716, -.004, .020), c(.738, -.008, .047), c(.764, -.014, .060), c(.786, -.020, .062)], [.0135, .0125, .0108, .0080], "Skin", H, segs=6)
+        tube(m, [c(.780, -.001, z), c(.780 + .030 * l, -.011 * l, z), c(.780 + .044 * l, -.032 * l, z * .97), c(.780 + .038 * l, -.052 * l, z * .94)],
+             [.0100, .0098, .0090, .0074], "Skin", H, segs=6)
+    tube(m, [c(.716, -.004, .020), c(.738, -.012, .043), c(.762, -.024, .050), c(.782, -.034, .044)], [.0135, .0125, .0108, .0082], "Skin", H, segs=6)
     return m.with_mirror()
 
 
@@ -193,8 +205,9 @@ def torso_rings(grow=0.0, rows=None, segs=18):
 
 
 def sleeve(m, rows, mats, weights=None):
-    w = weights or [{"LeftUpperArm": 1}] * len(rows)
-    loft(m, [ring((x, 1.435, -.015), Z * r * 1.05, Y * r, 10) for x, r in rows], mats[0], w, cap=(True, False), mats=mats)
+    """rows: x, radius and optionally how far the ring hangs below the arm axis."""
+    w = shoulder_weights([r[0] for r in rows], list(weights or [{"LeftUpperArm": 1}] * len(rows)))
+    loft(m, [ring((r[0], 1.435 - (r[2] if len(r) > 2 else 0), -.015), Z * r[1] * 1.05, Y * r[1], 12) for r in rows], mats[0], w, cap=(True, False), mats=mats)
 
 
 def build_shirt(sleeveless=False):
@@ -208,7 +221,7 @@ def build_shirt(sleeveless=False):
     if sleeveless:
         return m
     s = Mesh()
-    sleeve(s, [(.103, .024), (.114, .043), (.134, .058), (.160, .066), (.200, .068), (.265, .066), (.325, .069), (.340, .069), (.334, .059)],
+    sleeve(s, [(.100, .026, .012), (.114, .036, .014), (.134, .043, .014), (.160, .054, .009), (.200, .064, .002), (.265, .064), (.325, .067), (.340, .067), (.334, .057)],
            ["Top"] * 6 + ["TopTrim"] * 2)
     m.join(s.with_mirror())
     # back number 10, laid on the shirt surface
@@ -227,9 +240,9 @@ def build_hoodie():
     rows += [(1.480, .124, .078, -.098), (1.502, .082, .062, -.084), (1.490, .064, .047, -.068)]
     loft(m, torso_rings(rows=rows), "Top", torso_weights, cap=(False, False), mats=["TopTrim"] * 2 + ["Top"] * 11 + ["TopTrim"])
     s = Mesh()
-    xs = [(.096, .028), (.108, .050), (.130, .067), (.160, .075), (.205, .077), (.270, .073), (.340, .069), (.405, .066), (.445, .063), (.485, .064), (.550, .062),
+    xs = [(.096, .030, .010), (.108, .042, .013), (.130, .053, .013), (.160, .065, .007), (.205, .074, .001), (.270, .073), (.340, .069), (.405, .066), (.445, .063), (.485, .064), (.550, .062),
           (.620, .058), (.662, .054), (.672, .040), (.705, .037), (.702, .029)]
-    w = limb_weights([x for x, _ in xs], .445, "LeftUpperArm", "LeftLowerArm", .045)
+    w = limb_weights([r[0] for r in xs], .445, "LeftUpperArm", "LeftLowerArm", .045)
     sleeve(s, xs, ["Top"] * 12 + ["TopTrim"] * 3, w)
     m.join(s.with_mirror())
     # hood resting on the shoulders, pocket, drawstrings

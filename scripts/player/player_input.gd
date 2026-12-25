@@ -3,12 +3,14 @@ extends Node
 ## Human control: touch and gamepad both arrive as input actions and end up here.
 
 const TURN_PAD := 2.6  ## radians per second at full stick
+const FIDGET := 8.0  ## seconds without input before the player puts the hands on the hips
 const BUTTONS := {"touch": "touch", "trick": "trick", "jump": "jump"}
 
 @export var body: Freestyler
 @export var camera: FollowCamera
 
 var enabled := true
+var _idle := 0.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -62,6 +64,7 @@ static func direction() -> String:
 
 
 func _physics_process(delta: float) -> void:
+	_fidget(delta)  # also when disabled, or the pose would stay on into the menu
 	if not enabled:
 		body.wish = Vector3.ZERO
 		body.sprinting = false
@@ -75,3 +78,14 @@ func _physics_process(delta: float) -> void:
 	var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	if look != Vector2.ZERO:
 		camera.turn(look * look.length() * TURN_PAD * delta * float(Settings.values.stick_sensitivity))
+
+
+func _fidget(delta: float) -> void:
+	var before := _idle
+	var quiet := enabled and body.wish == Vector3.ZERO and body.play.cur == null and body.play.mode in [Freestyle.Mode.FREE, Freestyle.Mode.GROUND] and body.is_on_floor()
+	_idle = _idle + delta if quiet else 0.0
+	if _idle >= FIDGET and before < FIDGET:
+		body.avatar.gesture(&"hands_hips")
+	elif before >= FIDGET and (not quiet or _idle > FIDGET + 5.0):
+		body.avatar.stop_gesture()
+		_idle = 0.0

@@ -34,7 +34,7 @@ godot --headless --export-release Android build/android/zfreestyle.apk
 | Trickbook, map, pause | Tricks, Map, Pause; the back button also pauses | Back, D-pad up, Start |
 | Camera behind you, trick shortcuts | | R3, D-pad |
 
-A trick is a button, a direction and what the ball is doing: Trick with the ball on the ground is a stepover, the same button with the ball in the air is a crossover, with a sideways direction an Around the World. In the air, press when the ring closes around the ball. The line at the bottom always shows what each button would do right now, and the trickbook demonstrates every move. Stick and buttons can be moved and resized in the settings, gamepad buttons can be changed; *Timing help* has three levels.
+A trick is a button, a direction and what the ball is doing: Trick with the ball on the ground is a stepover, the same button with the ball in the air is a crossover, with a sideways direction an Around the World. In the air, press when the ring closes around the ball. The words above the buttons (with a gamepad: the line at the bottom) always say what each one would do right now, and the trickbook demonstrates every move. Stick and buttons can be moved and resized in the settings, gamepad buttons can be changed; *Timing help* has three levels.
 
 **Cheat:** Settings, Cheats, *Unlock everything* opens every trick, challenge, place and outfit, and the rooftop. Your own progress stays underneath; switch it off and everything is as before.
 
@@ -47,7 +47,8 @@ A trick is a button, a direction and what the ball is doing: Trick with the ball
 - **City**: downtown, cage, skatepark, beach and pier, training grounds, rooftops. 16 places, 24 hidden golden balls, people, five lights of the day, benches to skip to the next one.
 - **Progress**: five tiers from Rookie to Legend, trick mastery, records, coins, 27 pieces of clothing, hair and ball designs. Nothing costs real money.
 - **Sound**: three layered songs that follow your play, effects per surface and body part, city, sea, birds and crowd.
-- **Settings**: stick and button layout, sensitivity, interface size, shadows, effects, 3D resolution, volumes, gamepad buttons, cheat.
+- **Feel**: vibration on contact, a ring that shows how clean the touch was, camera kicks, a beat of slow motion on perfect hard tricks. Vibration and camera motion can be switched off.
+- **Settings**: stick and button layout, sensitivity, vibration, interface size, shadows, effects, 3D resolution, volumes, gamepad buttons, cheat.
 
 ## Where things are
 
@@ -76,16 +77,17 @@ godot --headless --fixed-fps 60 -s tests/run_tests.gd               # everything
 godot --headless --fixed-fps 60 -s tests/run_tests.gd -- tricks save   # some suites
 ```
 
-Last full run: 1449 checks, 0 failed.
+Last full run: 1506 checks, 0 failed.
 
 | Suites | Checks | What they look at |
 |---|---|---|
 | ball, player, combo | 61 | bounce, roll, spin and flight; no tunnelling through walls; movement, stairs, recovery; scoring rules |
+| motion | 47 | the animated body frame by frame through all tricks and dribbling: no joint flips over, standing feet stay where they are |
 | tricks | 200 | every trick is started by its own input, hits the ball where the foot is, ends safely, and fails when mistimed |
 | challenges | 253 | valid data, no reward for just standing there, timers, drops, areas, restarts, rewards paid once |
 | runs | 36 | a bot plays every challenge to the end with the real ball, including all seven daily ones |
 | world, sound | 253 | all places reachable and solid, pickups, ramps, falling out of the world; sounds, loops, mix |
-| interface | 587 | every button on every screen answers a finger, lists scroll, several fingers at once, camera cutouts, the stick, the back button, four screen shapes at two sizes, gamepad focus, the cheat |
+| interface | 597 | every button on every screen answers a finger, lists scroll, several fingers at once, camera cutouts, the stick, the back button, four screen shapes at two sizes, gamepad focus, the cheat |
 | save, boot | 59 | progress and settings survive a restart and damaged files; the game starts from the real first scene |
 
 ## Good to know

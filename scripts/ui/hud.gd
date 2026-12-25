@@ -3,6 +3,7 @@ extends Control
 ## Shown while playing: combo, tricks, what the ball is doing and which buttons matter right now.
 
 const MILESTONES: Array[int] = [1000, 2500, 5000, 10000, 20000, 40000]
+const COMBO_WIDTH := 380.0
 
 var world: World:
 	set(value):
@@ -22,11 +23,13 @@ var _next_milestone := 0
 var _combo_fade: Tween
 var _pop_fade: Tween
 var _place := ""
+var _shown_score := 0.0
+var _room := COMBO_WIDTH  ## for the names in the combo
 
-@onready var _combo: Control = $Combo
-@onready var _score: Label = $Combo/Score
-@onready var _multiplier: Label = $Combo/Multiplier
-@onready var _sequence: VBoxContainer = $Combo/Sequence
+@onready var _combo: Control = $Bottom/Combo
+@onready var _score: Label = $Bottom/Combo/Column/Row/Score
+@onready var _multiplier: Label = $Bottom/Combo/Column/Row/Multiplier
+@onready var _sequence: Label = $Bottom/Combo/Column/Sequence
 @onready var _pop: VBoxContainer = $Pop
 @onready var _hints: HBoxContainer = $Bottom/HintChip/Hints
 @onready var _status: Label = $Bottom/Status
@@ -35,11 +38,12 @@ var _place := ""
 
 
 func _ready() -> void:
-	_combo.modulate.a = 0.0
 	_pop.modulate.a = 0.0
 	Events.combo_changed.connect(_on_combo_changed)
 	Events.combo_banked.connect(_on_combo_banked)
-	Events.trick_done.connect(func(t: Trick, q: int) -> void: _show_pop(t.title, Combo.QUALITY_NAMES[q], Ui.QUALITY[q]))
+	Events.trick_done.connect(func(t: Trick, q: int) -> void:
+		_show_pop(t.title, Combo.QUALITY_NAMES[q], Ui.QUALITY[q])
+		Ui.pop(_pop, 1.05 + 0.1 * q))
 	Events.trick_failed.connect(func(t: Trick, why: String) -> void: _show_pop(t.title, why, Ui.BAD))
 	Events.challenge_started.connect(func(c: Challenge) -> void: _show_pop(c.title, "Get ready", Ui.ACCENT, 1.2))
 	Events.challenge_finished.connect(func(c: Challenge, passed: bool, r: Dictionary) -> void:
@@ -48,17 +52,27 @@ func _ready() -> void:
 			Ui.pop(_pop, 1.5))
 	Settings.changed.connect(func(_key: String) -> void: _arrange())
 	Settings.device_changed.connect(_arrange)
+	resized.connect(_arrange)
 	_arrange()
 
 
-## Thumbs need the lower corners on touch screens: the map moves up, the challenge panel beside it, the combo next to the buttons.
+## Thumbs need the lower corners on touch screens: the map moves up, the challenge panel beside it, the combo between the buttons.
 func _arrange() -> void:
 	var touch := Settings.use_touch()
 	$Where.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT if touch else Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE, 24)
 	$Where.position.x = 14
 	$Challenge.position.x = 252 if touch else 36
-	_combo.offset_right = -336.0 * float(Settings.values.touch_scale) if touch else -44.0
-	_combo.offset_left = _combo.offset_right - 376.0
+	var middle := size.x / 2.0
+	_room = COMBO_WIDTH
+	if touch:
+		var k := float(Settings.values.touch_scale)
+		var run: Array = TouchControls.BUTTONS.sprint
+		var trick: Array = TouchControls.BUTTONS.trick
+		var left: float = (run[4].x + run[2]) * k + 28.0
+		var right: float = size.x + (trick[4].x - trick[2]) * k - 28.0
+		_room = clampf(right - left, 120.0, COMBO_WIDTH)
+		middle = clampf(middle, left + _room / 2.0, maxf(right - _room / 2.0, left + _room / 2.0))
+	$Bottom.position.x = middle - $Bottom.size.x / 2.0
 
 
 func practise(t: Trick) -> void:
@@ -72,14 +86,17 @@ func _on_combo_changed(combo: Combo) -> void:
 		return
 	if _combo_fade:
 		_combo_fade.kill()
+	if not _combo.visible:
+		_shown_score = 0.0
+	_combo.show()
 	_combo.modulate.a = 1.0
 	_multiplier.text = "×%.1f" % combo.multiplier
 	_multiplier.add_theme_color_override("font_color", Ui.ACCENT.lerp(Ui.GOLD, inverse_lerp(1.0, 5.0, combo.multiplier)))
-	Ui.clear(_sequence)
-	var last := combo.sequence.slice(-5)
-	for i in last.size():
-		var l := Ui.label(_sequence, Tricks.get_trick(last[i]).title, "Overlay", Color(Ui.TEXT, 1.0 - 0.2 * (last.size() - 1 - i)))
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var names := combo.sequence.slice(-4).map(func(id: StringName) -> String: return Tricks.get_trick(id).title)
+	var font := _sequence.get_theme_font("font")
+	while names.size() > 1 and font.get_string_size("  +  ".join(names), HORIZONTAL_ALIGNMENT_LEFT, -1, _sequence.get_theme_font_size("font_size")).x > _room:
+		names.pop_front()
+	_sequence.text = "  +  ".join(names)
 	if _next_milestone < MILESTONES.size() and combo.score() >= MILESTONES[_next_milestone]:
 		while _next_milestone < MILESTONES.size() and combo.score() >= MILESTONES[_next_milestone]:
 			_next_milestone += 1
@@ -91,7 +108,7 @@ func _on_combo_changed(combo: Combo) -> void:
 
 func _on_combo_banked(combo: Combo, points: int, clean: bool) -> void:
 	if points < 40:
-		_combo.modulate.a = 0.0
+		_combo.hide()
 		return
 	_score.text = Ui.number(points)
 	_multiplier.text = "Clean finish" if clean else "Dropped: the multiplier is gone" if combo.multiplier > 1.3 else "Dropped"
@@ -101,6 +118,7 @@ func _on_combo_banked(combo: Combo, points: int, clean: bool) -> void:
 	_combo_fade = create_tween()
 	_combo_fade.tween_interval(1.9)
 	_combo_fade.tween_property(_combo, "modulate:a", 0.0, 0.5)
+	_combo_fade.tween_callback(_combo.hide)
 
 
 func _show_pop(title: String, line: String, color: Color, seconds := 0.9) -> void:
@@ -117,7 +135,7 @@ func _show_pop(title: String, line: String, color: Color, seconds := 0.9) -> voi
 
 
 # --- state of the ball, hints, prompt -------------------------------------------------------------------
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_fps.visible = Settings.values.show_fps
 	if _fps.visible:
 		_fps.text = "%d fps" % Engine.get_frames_per_second()
@@ -125,8 +143,11 @@ func _process(_delta: float) -> void:
 		return
 	var play := world.player.play
 	if not play.combo.is_empty():
-		_score.text = Ui.number(play.combo.score())
+		var score := float(play.combo.score())
+		_shown_score = move_toward(_shown_score, score, maxf(absf(score - _shown_score) * 9.0, 60.0) * delta)  # counts up
+		_score.text = Ui.number(roundi(_shown_score))
 	_status.text = _state(play)
+	_status.visible = _status.text != ""
 	_update_place()
 	_update_hints(play)
 
@@ -134,13 +155,11 @@ func _process(_delta: float) -> void:
 func _state(play: Freestyle) -> String:
 	match play.mode:
 		Freestyle.Mode.AIR:
-			return "%d in the air" % Progress.juggle if Progress.juggle > 1 else "In the air"
+			return "%d in the air" % Progress.juggle if Progress.juggle > 1 else ""
 		Freestyle.Mode.STALL:
-			return "Sole on the ball" if play.stall_part == &"sole" else "Stall %.1f s" % play.stall_time
-		Freestyle.Mode.GROUND:
-			return "At your feet"
+			return "" if play.stall_part == &"sole" else "Stall %.1f s" % play.stall_time
 	var far := play.ball_distance()
-	return "Ball %d m away" % int(far) if far > 3.0 else "Loose ball"
+	return "Ball %d m away" % int(far) if far > 3.0 else ""
 
 
 func _update_place() -> void:
@@ -156,7 +175,7 @@ func _update_place() -> void:
 func _update_hints(play: Freestyle) -> void:
 	var near := world.near
 	var lines: Array = []  # [[actions], text]
-	if Settings.values.hints:
+	if Settings.values.hints and not Settings.use_touch():  # the touch buttons say it themselves
 		var way := PlayerInput.direction()
 		var trick := play.preview("trick", false, way)
 		match play.mode:

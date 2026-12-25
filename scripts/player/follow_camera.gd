@@ -135,7 +135,7 @@ func _process(delta: float) -> void:
 	# pull in at once when something is in the way, ease back out
 	d = d if d < current else lerpf(current, d, 1.0 - exp(-6.0 * delta))
 	global_position = _focus + basis.z * clampf(d, 0.6, FAR)
-	fov = lerpf(fov, 62.0 + clampf(speed - 4.0, 0.0, 2.0) * 2.5 * float(Settings.values.camera_motion) - 4.0 * k, 1.0 - exp(-4.0 * delta))
+	fov = lerpf(fov, 62.0 + clampf(speed - 4.0, 0.0, 2.0) * 2.5 * float(Settings.values.camera_motion) - 4.0 * k - 7.0 * minf(play.charge, 0.8), 1.0 - exp(-4.0 * delta))
 	trauma = maxf(trauma - delta * 1.8, 0.0)
 	var shake := trauma * trauma * 0.25
 	h_offset = SHOULDER * (1.0 - k) * clampf(d / 3.0, 0.0, 1.0) + _noise.get_noise_2d(_clock * 40.0, 0.0) * shake

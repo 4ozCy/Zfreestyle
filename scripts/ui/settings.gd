@@ -16,6 +16,7 @@ const PAGES := {
 		["swipe_sensitivity", "Swipe sensitivity", "range", 0.2, 3.0, 0.05],
 		["invert_y", "Invert vertical look", "toggle"],
 		["touch_scale", "Button size", "range", 0.7, 1.5, 0.05],
+		["vibration", "Vibration", "toggle"],
 	],
 	"Sound": [
 		["master", "Master volume", "range", 0.0, 1.0, 0.05],

@@ -13,7 +13,7 @@ const STRIDE := {1.23: 1.38, 3.06: 2.37, 4.02: 2.78, 4.90: 2.98}
 
 var phase := 0.0  ## stride cycle, 0 = left foot leading, 0.5 = right foot leading
 var cadence := 0.0  ## strides per second
-var _airborne := false
+var _gait := 0.0
 var _moving := 0.0
 var _strafe := 0.0
 
@@ -21,7 +21,6 @@ var _strafe := 0.0
 func _ready() -> void:
 	model.get_node("AnimationPlayer").active = false
 	tree.active = true
-	tree["parameters/state/transition_request"] = "ground"  # starts without a state otherwise
 	for n in ["idle", "walk", "jog", "run", "sprint", "back", "side_left", "side_right", "hands_hips", "talk", "listen", "cheer", "sit"]:
 		tree.get_node(tree.anim_player).get_animation(n).loop_mode = Animation.LOOP_LINEAR
 
@@ -38,14 +37,15 @@ func set_motion(local_velocity: Vector3, strafing: bool, on_floor: bool, delta: 
 		stop_gesture()
 	_moving = move_toward(_moving, clampf(speed / 0.7, 0.0, 1.0), delta * 7.0)
 	_strafe = move_toward(_strafe, 1.0 if strafing else 0.0, delta * 6.0)
-	var stride := _stride(speed)
+	_gait = lerpf(_gait, speed, 1.0 - exp(-8.0 * delta))  # style follows pace with a delay, or a quick stop flicks through every gait
+	var stride := _stride(_gait)
 	if _strafe > 0.01 and speed > 0.05:
 		var d := v / speed
 		var s := absf(d.x) * 0.62 + maxf(-d.y, 0.0) * 0.86 + maxf(d.y, 0.0) * 1.38
 		stride = lerpf(stride, s, _strafe)
 		tree["parameters/strafe/blend_position"] = d.normalized()
-	cadence = speed / stride if speed > 0.05 else 0.0
-	tree["parameters/move/blend_position"] = clampf(speed, 1.23, 4.9)
+	cadence = minf(speed / stride, 2.4) if speed > 0.05 else 0.0
+	tree["parameters/move/blend_position"] = clampf(_gait, 1.23, 4.9)
 	tree["parameters/style/blend_amount"] = _strafe
 	tree["parameters/cadence/scale"] = cadence
 	tree["parameters/moving/blend_amount"] = _moving
@@ -57,9 +57,6 @@ func set_motion(local_velocity: Vector3, strafing: bool, on_floor: bool, delta: 
 		elif before < 0.62 and phase >= 0.62:
 			footstep.emit(1)
 	rig.grounded = on_floor
-	if on_floor == _airborne:
-		_airborne = not on_floor
-		tree["parameters/state/transition_request"] = "air" if _airborne else "ground"
 
 
 func _stride(speed: float) -> float:
@@ -70,11 +67,6 @@ func _stride(speed: float) -> float:
 		if speed <= keys[i]:
 			return remap(speed, keys[i - 1], keys[i], STRIDE[keys[i - 1]], STRIDE[keys[i]])
 	return STRIDE[keys[-1]] * speed / keys[-1]
-
-
-func land(strength: float) -> void:
-	if strength > 0.2:
-		tree["parameters/land/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE
 
 
 ## Plays a full-body clip once (or until stop_gesture for loops) over the current motion.
