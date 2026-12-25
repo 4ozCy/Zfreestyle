@@ -17,3 +17,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.89, 0)
 shape = SubResource("shape")
 
 [node name="Avatar" parent="." instance=ExtResource("2")]
+
+[node name="Seen" type="VisibleOnScreenNotifier3D" parent="."]
+aabb = AABB(-0.7, 0, -0.7, 1.4, 2.1, 1.4)

@@ -1,15 +1,18 @@
 extends SceneTree
 ## Assembles scenes/world/city.scn from assets/environment/{city,props}.glb and city.json.
-## Run: godot -s tools/build_world.gd (after tools/build_world.py and an import). Not --headless: the dummy
-## renderer forgets MultiMesh transforms.
+## Run: godot --headless -s tools/build_world.gd (after tools/build_world.py and an import).
 
-const CHUNK := 48.0
-## Metres at which small things stop being drawn; everything else follows its size.
-const NEAR_ONLY := {"flowers": 70, "grass_tuft": 60, "towel1": 80, "towel2": 80, "towel3": 80, "cone": 80, "bin": 90, "crate": 110}
+const SHADE := "Shade"
+## layer -> tile size, pieces thinner than this belong here (for Shade: are left out), distance at which it stops being drawn
+const LAYERS := {"Base": [48.0, INF, INF], "Middle": [32.0, 0.35, 105.0], "Fine": [32.0, 0.12, 50.0], SHADE: [24.0, 0.14, INF]}
+## Metres at which small props stop being drawn, whatever their pieces measure.
+const NEAR_ONLY := {"flowers": 50, "grass_tuft": 50, "towel1": 105, "towel2": 105, "towel3": 105, "cone": 105, "bin": 105, "crate": 105}
 
 var city: Node3D
 var library: Node
 var data: Dictionary
+var tiles := {}  ## [layer, tile] -> material -> SurfaceTool
+var dark := StandardMaterial3D.new()  ## of the shadow meshes
 
 
 func own(node: Node, title: String, parent: Node = null) -> Node:
@@ -23,10 +26,9 @@ func _initialize() -> void:
 	data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/environment/city.json"))
 	city = Node3D.new()
 	city.name = "City"
-	var blocks: Node3D = load("res://assets/environment/city.glb").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
-	own(blocks, "Blocks")
 	library = load("res://assets/environment/props.glb").instantiate()
-	place_props()
+	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
+	add_scenery()
 	add_colliders()
 	add_occluders()
 	add_lights()
@@ -38,32 +40,112 @@ func _initialize() -> void:
 	quit()
 
 
-func place_props() -> void:
-	var groups := {}
+## The city and its props as one mesh per tile: phones choke on many small draws. Connected pieces are sorted by how
+## thick they are, so rails and slats are only drawn up close, and shadows get their own meshes without them.
+func add_scenery() -> void:
+	var blocks: Node3D = load("res://assets/environment/city.glb").instantiate()
+	for m: MeshInstance3D in blocks.get_children():
+		_add(m.mesh, m.transform, INF, true)
 	for d: Dictionary in data.props:
-		var at := Vector3(d.p[0], d.p[1], d.p[2])
-		var t := Transform3D(Basis(Vector3.UP, deg_to_rad(d.yaw)).scaled(Vector3.ONE * d.scale), at)
-		var key := [d.prop, Vector2i((Vector2(at.x, at.z) / CHUNK).round())]
-		groups.get_or_add(key, []).append(t)
-	var holder := own(Node3D.new(), "Props")
-	for key: Array in groups:
-		var mesh: Mesh = library.get_node(key[0]).mesh
-		var origin := Vector3(key[1].x, 0, key[1].y) * CHUNK
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh
-		mm.instance_count = groups[key].size()
-		for i in mm.instance_count:
-			mm.set_instance_transform(i, groups[key][i].translated(-origin))
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = mm
-		node.position = origin
-		var size := mesh.get_aabb().size.length()
-		node.visibility_range_end = NEAR_ONLY.get(key[0], clampf(60.0 + size * 32.0, 90.0, 420.0)) + CHUNK * 0.5
-		node.visibility_range_end_margin = 8.0
-		if size < 0.9:
-			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		own(node, "%s_%d_%d" % [key[0], key[1].x, key[1].y], holder)
+		var mesh: Mesh = library.get_node(d.prop).mesh
+		var turn := Transform3D(Basis(Vector3.UP, deg_to_rad(d.yaw)).scaled(Vector3.ONE * d.scale), Vector3(d.p[0], d.p[1], d.p[2]))
+		_add(mesh, turn, NEAR_ONLY.get(d.prop, INF), mesh.get_aabb().size.length() >= 0.9)
+	var holder := own(Node3D.new(), "Scenery")
+	for key: Array in tiles:
+		var layer: Array = LAYERS[key[0]]
+		var mesh := ArrayMesh.new()
+		for material: Material in tiles[key]:
+			var tool: SurfaceTool = tiles[key][material]
+			tool.index()
+			tool.optimize_indices_for_cache()
+			tool.commit(mesh, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if key[0] != SHADE else 0)
+			mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+		var node := MeshInstance3D.new()
+		node.mesh = mesh
+		node.position = Vector3(key[1].x, 0, key[1].y) * float(layer[0])
+		if layer[2] < INF:
+			node.visibility_range_end = layer[2] + layer[0] * 0.5
+			node.visibility_range_end_margin = 6.0
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if key[0] == SHADE else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		own(node, key[0], holder)
+
+
+func _add(mesh: Mesh, at: Transform3D, reach: float, shades: bool) -> void:
+	for i in mesh.get_surface_count():
+		var material := mesh.surface_get_material(i)
+		var arrays := mesh.surface_get_arrays(i)
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var local: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var points := at * local
+		var boxes := _pieces(points, index)
+		var normals := at.basis.orthonormalized()
+		var plant := material.resource_path.ends_with("foliage.tres")
+		var solid := not material.resource_path.ends_with("net.tres")
+		for k in range(0, index.size(), 3):
+			var middle := (points[index[k]] + points[index[k + 1]] + points[index[k + 2]]) / 3.0
+			var box := boxes[k / 3]
+			var size := box.x + box.y + box.z - box[box.min_axis_index()] - box[box.max_axis_index()]
+			var title := "Base"
+			for l: String in ["Middle", "Fine"]:
+				if size < LAYERS[l][1] or reach <= LAYERS[l][2]:
+					title = l
+			var offset := Vector3.ZERO
+			var tool := _tool(title, middle, material)
+			offset = _origin(title, middle)
+			for n in 3:
+				var v := index[k + n]
+				tool.set_normal(normals * arrays[Mesh.ARRAY_NORMAL][v])
+				tool.set_color(arrays[Mesh.ARRAY_COLOR][v])
+				tool.set_uv(arrays[Mesh.ARRAY_TEX_UV][v])
+				tool.set_uv2(Vector2(local[v].y, 0) if plant else arrays[Mesh.ARRAY_TEX_UV2][v])  # plants sway more the higher above their foot
+				tool.add_vertex(points[v] - offset)
+			if shades and solid and size > LAYERS[SHADE][1] and box.y > 0.16:  # paving has nothing to throw a shadow on
+				tool = _tool(SHADE, middle, dark)
+				offset = _origin(SHADE, middle)
+				for n in 3:
+					tool.add_vertex((points[index[k + n]] - offset).snappedf(0.004))
+
+
+func _origin(layer: String, at: Vector3) -> Vector3:
+	return (Vector3(at.x, 0, at.z) / LAYERS[layer][0]).round() * LAYERS[layer][0]
+
+
+func _tool(layer: String, at: Vector3, material: Material) -> SurfaceTool:
+	var o: Vector3 = _origin(layer, at) / LAYERS[layer][0]
+	var surfaces: Dictionary = tiles.get_or_add([layer, Vector2i(roundi(o.x), roundi(o.z))], {})
+	if not surfaces.has(material):
+		surfaces[material] = SurfaceTool.new()
+		surfaces[material].begin(Mesh.PRIMITIVE_TRIANGLES)
+	return surfaces[material]
+
+
+## For every triangle the size of the connected piece it belongs to.
+func _pieces(points: PackedVector3Array, index: PackedInt32Array) -> PackedVector3Array:
+	var known := {}
+	var root: PackedInt32Array = []
+	var weld: PackedInt32Array = []
+	for p in points:
+		var id: int = known.get_or_add(Vector3i((p * 500.0).round()), known.size())
+		if id == root.size():
+			root.append(id)
+		weld.append(id)
+	var find := func(a: int) -> int:
+		while root[a] != a:
+			root[a] = root[root[a]]
+			a = root[a]
+		return a
+	for k in range(0, index.size(), 3):
+		var a: int = find.call(weld[index[k]])
+		root[find.call(weld[index[k + 1]])] = a
+		root[find.call(weld[index[k + 2]])] = a
+	var boxes := {}
+	for i in points.size():
+		var a: int = find.call(weld[i])
+		boxes[a] = boxes[a].expand(points[i]) if boxes.has(a) else AABB(points[i], Vector3.ZERO)
+	var out: PackedVector3Array = []
+	for k in range(0, index.size(), 3):
+		out.append(boxes[find.call(weld[index[k]])].size)
+	return out
 
 
 func add_colliders() -> void:

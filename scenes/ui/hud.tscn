@@ -183,4 +183,7 @@ offset_left = 16.0
 offset_top = -28.0
 offset_right = 124.0
 offset_bottom = -6.0
+theme_override_colors/font_color = Color(0.96, 0.95, 0.92, 1)
+theme_override_colors/font_outline_color = Color(0.08, 0.1, 0.13, 0.85)
+theme_override_constants/outline_size = 6
 theme_type_variation = &"Small"

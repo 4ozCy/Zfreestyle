@@ -10,10 +10,13 @@ var world: World
 var _near := 0.0  ## seconds until the marks are looked up again
 var _spots: Array[Challenge] = []  ## open challenges on the map
 var _goal: Challenge
+var _circle: PackedVector2Array = []
 
 
 func _ready() -> void:
 	zoom = SPAN / (REACH * 2.0)
+	for i in CORNERS:
+		_circle.append(Vector2.from_angle(TAU * i / CORNERS))
 
 
 func _process(delta: float) -> void:
@@ -51,13 +54,8 @@ func _open(c: Challenge) -> bool:
 func _draw() -> void:
 	var middle := size / 2.0
 	var rim := size.x / 2.0
-	var disc: PackedVector2Array = []
-	var uv: PackedVector2Array = []
-	for i in CORNERS:
-		var out := Vector2.from_angle(TAU * i / CORNERS) * rim
-		disc.append(middle + out)
-		uv.append((origin - CENTER + out.rotated(-turn) / scale_factor()) / SPAN + Vector2(0.5, 0.5))
-	draw_colored_polygon(disc, Color(0.80, 0.82, 0.86), uv, PICTURE)
+	var on_picture := Transform2D(-turn, Vector2.ONE * rim / scale_factor() / SPAN, 0.0, (origin - CENTER) / SPAN + Vector2(0.5, 0.5))
+	draw_colored_polygon(Transform2D(0.0, Vector2.ONE * rim, 0.0, middle) * _circle, Color(0.80, 0.82, 0.86), on_picture * _circle, PICTURE)
 	for c in _spots:
 		if place(c.at).distance_to(middle) < rim:
 			_diamond(place(c.at), 6.0, Ui.ACCENT if _open(c) else Ui.GOOD)

@@ -29,6 +29,10 @@ func wear(look: Dictionary) -> void:
 	Wardrobe.apply(model, look)
 
 
+func outfit() -> MeshInstance3D:
+	return rig.get_skeleton().get_node("Outfit")
+
+
 ## local_velocity: x = left, z = forward, metres per second. strafing keeps the body facing its heading.
 func set_motion(local_velocity: Vector3, strafing: bool, on_floor: bool, delta: float) -> void:
 	var v := Vector2(local_velocity.x, local_velocity.z)

@@ -137,10 +137,15 @@ func _show_pop(title: String, line: String, color: Color, seconds := 0.9) -> voi
 
 # --- state of the ball, hints, prompt -------------------------------------------------------------------
 func _process(delta: float) -> void:
-	_fps.visible = Settings.values.show_fps
+	if _fps.visible != Settings.values.show_fps:
+		_fps.visible = Settings.values.show_fps
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), _fps.visible)
 	if _fps.visible:
-		_fps.text = "%d fps · %d lines · scripts %.0f ms · %s" % [Engine.get_frames_per_second(), get_viewport().scaling_3d_scale * get_window().size.y,
-				(Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0, RenderingServer.get_video_adapter_name()]
+		var screen := get_viewport().get_viewport_rid()
+		_fps.text = "%d fps · %d lines · scripts %.0f+%.0f ms · drawing %.0f ms · graphics %.0f ms · %s" % [Engine.get_frames_per_second(), Settings.lines(),
+				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+				RenderingServer.viewport_get_measured_render_time_cpu(screen) + RenderingServer.get_frame_setup_time_cpu(),
+				RenderingServer.viewport_get_measured_render_time_gpu(screen), RenderingServer.get_video_adapter_name()]
 	if not is_visible_in_tree():
 		return
 	var play := world.player.play

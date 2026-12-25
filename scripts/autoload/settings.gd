@@ -17,6 +17,7 @@ const DEFAULTS := {
 	"bindings": {},
 }
 const LINES: Array[int] = [1000, 880, 780, 690, 610, 540, 470, 400]  ## height of the 3D picture on each automatic level, see AutoQuality
+const COARSE := 620.0  ## 3D pictures this small belong to slow phones: they get the interface in 900 lines too, whatever the screen has
 const UI_SIZES: Array[float] = [0.85, 1.0, 1.2]
 const BUSES := {"master": "Master", "music": "Music", "effects": "Effects", "environment": "Environment"}
 ## Gamepad actions the player may rebind, with their names on screen.
@@ -74,6 +75,18 @@ func set_value(key: String, value: Variant) -> void:
 	changed.emit(key)
 
 
+## Height of the 3D picture in pixels.
+func lines() -> float:
+	return minf(LINES[values.auto_level], get_window().size.y) if values.auto_quality else values.render_scale * get_window().size.y
+
+
+func _resolution() -> void:
+	var window := get_window()
+	var fine := lines() > COARSE or window.size.y <= window.content_scale_size.y
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if fine else Window.CONTENT_SCALE_MODE_VIEWPORT
+	window.scaling_3d_scale = clampf(lines() / maxf(window.size.y if fine else window.get_visible_rect().size.y, 1.0), 0.3, 1.0)
+
+
 func save() -> void:
 	SaveFile.write(path, values)
 
@@ -91,8 +104,9 @@ func _apply(key: String) -> void:
 				AudioServer.set_bus_mute(bus, values[key] <= 0.001)
 		"ui_size":
 			get_window().content_scale_factor = UI_SIZES[values.ui_size]
+			_resolution()
 		"render_scale", "auto_quality", "auto_level":
-			get_viewport().scaling_3d_scale = clampf(float(LINES[values.auto_level]) / get_window().size.y, 0.3, 1.0) if values.auto_quality else values.render_scale
+			_resolution()
 		"shadows":
 			RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][values.shadows], true)
 			RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][values.shadows])

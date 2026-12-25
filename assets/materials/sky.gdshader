@@ -20,7 +20,7 @@ varying vec3 dir;
 void vertex() {
 	dir = VERTEX;
 	POSITION = PROJECTION_MATRIX * vec4(mat3(VIEW_MATRIX) * VERTEX, 1.0);
-	POSITION.z = POSITION.w * 1e-6; // behind everything, exactly 0 would fail the depth test
+	POSITION.z = POSITION.w * (CLIP_SPACE_FAR + 1e-6); // behind everything, exactly the far end would fail the depth test
 }
 
 void fragment() {
