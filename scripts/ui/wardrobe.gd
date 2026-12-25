@@ -39,7 +39,7 @@ func _refresh() -> void:
 	var grid := GridContainer.new()
 	grid.columns = 3
 	_items.add_child(grid)
-	var worn := String(Progress.data.ball) if _slot == "ball" else String(Progress.look()[_slot])
+	var worn := Progress.ball() if _slot == "ball" else String(Progress.look()[_slot])
 	for item in Closet.in_slot(_slot):
 		_card(grid, item, item.id == worn)
 	for key: String in Closet.COLORS[_slot]:

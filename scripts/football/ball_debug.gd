@@ -1,6 +1,6 @@
 class_name BallDebug
 extends MeshInstance3D
-## F3: collision shapes of ball and player, the ball's velocity, spin axis, contact points and predicted flight.
+## A setting shows it: collision shapes of ball and player, the ball's velocity, spin axis, contact points and predicted flight.
 
 @export var ball: Football
 @export var player: Freestyler
@@ -26,14 +26,15 @@ func _ready() -> void:
 	_label.font_size = 28
 	_label.outline_size = 8
 	add_child(_label)
-	visible = false
-	set_process(false)
+	Settings.changed.connect(func(key: String) -> void:
+		if key == "show_physics":
+			_show())
+	_show()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("debug_physics"):
-		visible = not visible
-		set_process(visible)
+func _show() -> void:
+	visible = Settings.values.show_physics
+	set_process(visible)
 
 
 func _process(_delta: float) -> void:

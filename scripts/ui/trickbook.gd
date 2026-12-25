@@ -47,7 +47,7 @@ func _show_filter(i: int) -> void:
 
 
 func _row(t: Trick) -> void:
-	var open := t.tier <= Progress.tier()
+	var open := t.tier <= Progress.open_tier()
 	var b := Ui.button(_list, "", _select.bind(t), "Row")
 	b.custom_minimum_size.y = 46
 	b.focus_entered.connect(_select.bind(t))
@@ -83,7 +83,7 @@ func _select(t: Trick) -> void:
 
 func _describe() -> void:
 	var t := _trick
-	var open := t.tier <= Progress.tier()
+	var open := t.tier <= Progress.open_tier()
 	Ui.clear(_info)
 	var head := Ui.row(_info, 14)
 	Ui.label(head, t.title, "Heading")
@@ -105,7 +105,7 @@ func _describe() -> void:
 	star.custom_minimum_size.x = 150
 	if open and not t.is_basic() and not Settings.use_touch():
 		Ui.label(r, "Shortcut", "Muted").size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		for i in 4:
+		for i in Settings.values.shortcuts.size():
 			var b := Ui.button(r, Settings.key_name("shortcut_%d" % (i + 1)), _assign.bind(i))
 			b.toggle_mode = true
 			b.set_pressed_no_signal(Settings.values.shortcuts[i] == String(t.id))

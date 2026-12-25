@@ -1,6 +1,6 @@
 class_name Interface
 extends CanvasLayer
-## Opens and closes screens over the running world and decides what that means for pause, mouse and player control.
+## Opens and closes screens over the running world and decides what that means for pause and player control.
 
 const SCREENS := {
 	"menu": preload("res://scenes/ui/main_menu.tscn"), "pause": preload("res://scenes/ui/pause_menu.tscn"), "confirm": preload("res://scenes/ui/confirm.tscn"),
@@ -23,17 +23,24 @@ func _ready() -> void:
 		await world.ready
 	hud.world = world
 	$Touch.world = world
+	$Screens.resized.connect(_fit)
+	_fit()
+	Settings.device_changed.connect(_update)
+	Events.challenge_finished.connect(_on_challenge_finished)
+	$Touch.edit_finished.connect(finish_touch_edit)
+	open("menu")
+	_fade.color.a = 1.0
+	create_tween().tween_property(_fade, "color:a", 0.0, 0.7)
+
+
+## Keeps the HUD and the buttons clear of cutouts, also after the system has finished resizing the window.
+func _fit() -> void:
 	var safe := safe_margins(hud)
 	for c: Control in [hud, $Touch, $Corner]:
 		c.offset_left = safe.left
 		c.offset_right = -safe.right
 		c.offset_top = safe.top
 		c.offset_bottom = -safe.bottom
-	Events.challenge_finished.connect(_on_challenge_finished)
-	$Touch.edit_finished.connect(finish_touch_edit)
-	open("menu")
-	_fade.color.a = 1.0
-	create_tween().tween_property(_fade, "color:a", 0.0, 0.7)
 
 
 # --- screens -----------------------------------------------------------------------------------
@@ -91,12 +98,8 @@ func _update() -> void:
 	PhysicsServer3D.space_set_active(world.get_world_3d().space, not paused)
 	world.control.enabled = playing() and free
 	hud.visible = playing() and (free or stack[-1].shows_hud)
-	$Touch.visible = playing() and free and Settings.use_touch()
+	$Touch.visible = $Touch.editing or playing() and free and Settings.use_touch()
 	$Corner/Toasts.position.y = 112 if $Touch.visible else 34  # below the round buttons
-	if playing() and free and not Settings.use_touch():
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	else:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 ## Lets the player drag the on-screen buttons, then returns to the settings.
@@ -166,12 +169,7 @@ func _on_challenge_finished(c: Challenge, passed: bool, result: Dictionary) -> v
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel") and not stack.is_empty():
 		get_viewport().set_input_as_handled()
-		if $Touch.editing:
-			finish_touch_edit()
-		elif stack.is_empty():
-			open("pause")
-		else:
-			back()
+		_step_back()
 	elif not playing():
 		return
 	elif event.is_action_pressed("trickbook"):
@@ -180,6 +178,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		_toggle("map")
 	elif event.is_action_pressed("interact") and stack.is_empty():
 		interact()
+
+
+func _step_back() -> void:
+	if $Touch.editing:
+		finish_touch_edit()
+	elif stack.is_empty():
+		open("pause")
+	else:
+		back()
 
 
 func _toggle(name: String) -> void:
@@ -200,12 +207,10 @@ func interact() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:  # Android back button
-		if stack.is_empty():
-			open("pause")
-		elif stack.size() == 1 and stack[0].name == "menu":
+		if stack.size() == 1 and stack[0].name == "menu":
 			get_tree().quit()
 		else:
-			back()
+			_step_back()
 	elif what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED] and is_node_ready() and playing() and stack.is_empty() and OS.has_feature("mobile"):
 		open("pause")
 
@@ -218,8 +223,8 @@ static func safe_margins(c: Control) -> Dictionary:
 	var window := DisplayServer.window_get_size()
 	var safe := DisplayServer.get_display_safe_area()
 	var k := c.get_viewport_rect().size.x / maxf(window.x, 1.0)
-	out.left = int(safe.position.x * k)
-	out.top = int(safe.position.y * k)
-	out.right = int(maxi(window.x - safe.end.x, 0) * k)
+	out.left = int(maxi(maxi(safe.position.x, window.x - safe.end.x), 0) * k)  # both sides alike: the phone may be turned round
+	out.right = out.left
+	out.top = int(maxi(safe.position.y, 0) * k)
 	out.bottom = int(maxi(window.y - safe.end.y, 0) * k)
 	return out

@@ -17,6 +17,7 @@ func setup(_args: Dictionary) -> void:
 	_view.zoom = 1.14
 	_view.origin = Vector2(0, 14)
 	frame.add_child(_view)
+	_view.gui_input.connect(_tap)
 	_side = Ui.panel(body)
 	_side.get_parent().custom_minimum_size.x = 420
 	_side.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -27,7 +28,7 @@ func setup(_args: Dictionary) -> void:
 	for id: String in Places.RESTS:
 		_pin(Places.RESTS[id], "bench", Ui.TEXT, 20, _tell.bind("Bench", "Sitting down here moves the day on to the next light."), "Bench")
 	for id: String in Places.SPOTS:
-		var found: bool = id in Progress.data.places
+		var found: bool = Progress.knows(id)
 		_pin(Places.SPOTS[id][1], "pin", Ui.TEXT if found else Color(1, 1, 1, 0.35), 32 if found else 22, _show_place.bind(id), Places.SPOTS[id][0] if found else "Not found yet")
 	if interface.playing():
 		var me := Ui.picture(_view, "player", 30, Ui.GOLD)
@@ -61,6 +62,16 @@ func _pin(at: Vector3, icon: String, color: Color, size_px: float, pressed: Call
 	_view.resized.connect(func() -> void: b.position = _view.place(at) - b.size * lift)
 
 
+## Pins are smaller than a fingertip: a tap beside one means the nearest.
+func _tap(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton and event.pressed):
+		return
+	var far := func(b: Button) -> float: return (b.position + b.size / 2.0).distance_to(event.position)
+	var pin: Button = _pins.reduce(func(a: Button, b: Button) -> Button: return a if far.call(a) <= far.call(b) else b)
+	if far.call(pin) < 60.0:
+		pin.pressed.emit()
+
+
 func _legend() -> void:
 	_tell("Port Solana", "Pick a pin for details. Places you have found are open for travel; the faint pins are still waiting.")
 	for l: Array in [["pin", Ui.TEXT, "Place"], ["challenge", Ui.ACCENT, "Challenge"], ["challenge", Ui.GOOD, "Passed"], ["bench", Ui.TEXT, "Bench"], ["player", Ui.GOLD, "You"]]:
@@ -77,11 +88,11 @@ func _tell(title: String, text: String) -> void:
 
 
 func _show_place(id: String) -> void:
-	if not id in Progress.data.places:
+	if not Progress.knows(id):
 		_tell("Not found yet", "Somewhere in %s. Go and look." % Places.DISTRICTS[Places.district(Places.SPOTS[id][1])].title)
 		return
 	_tell(Places.SPOTS[id][0], Places.SPOTS[id][3])
-	if id in ["rooftop"] and Progress.tier() < Places.ROOFTOP_TIER:
+	if id in ["rooftop"] and Progress.open_tier() < Places.ROOFTOP_TIER:
 		return
 	Ui.button(_side, "Travel here", _travel.bind(id), "Primary")
 

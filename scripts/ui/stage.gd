@@ -12,7 +12,6 @@ var focus := Vector3(0, 0.95, 0)
 
 func _ready() -> void:
 	stretch = true
-	mouse_default_cursor_shape = Control.CURSOR_DRAG
 	view.own_world_3d = true
 	view.msaa_3d = get_viewport().msaa_3d
 	view.physics_object_picking = false

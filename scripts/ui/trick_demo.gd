@@ -20,7 +20,7 @@ func build() -> void:
 	view.add_child(ball)
 	view.add_child(_body)
 	_body.avatar.wear(Progress.look())
-	Closet.dress_ball(ball, Progress.data.ball)
+	Closet.dress_ball(ball, Progress.ball())
 	_bot.body = _body
 	_bot.touches_between = 2
 	view.add_child(_bot)

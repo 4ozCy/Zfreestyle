@@ -72,7 +72,7 @@ func test_from_menu_to_lesson_and_back() -> void:
 	await seconds(2.2)
 	check(world.runner.running() and world.runner.challenge.id == &"basics" and ui.stack.is_empty(), "the lesson runs")
 	await _key("pause")
-	check(ui.stack.size() == 1 and ui.stack[0].name == "pause" and get_tree().paused, "Esc pauses")
+	check(ui.stack.size() == 1 and ui.stack[0].name == "pause" and get_tree().paused, "the pause button pauses")
 	var before := world.runner.clock
 	await seconds(0.5)
 	check(world.runner.clock == before, "the clock stands still")
@@ -139,38 +139,260 @@ func test_wardrobe_changes_the_player() -> void:
 	check(changed >= 5, "choices in the wardrobe are worn (%d changes)" % changed)
 
 
-func test_touch_controls() -> void:
+## A real finger: goes through the engine like a touch from the phone, mouse emulation included.
+func _finger(index: int, at: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = index
+	e.position = get_viewport().get_final_transform() * at
+	e.pressed = down
+	Input.parse_input_event(e)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _slide(index: int, to: Vector2, by: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = index
+	e.position = get_viewport().get_final_transform() * to
+	e.relative = get_viewport().get_final_transform().basis_xform(by)
+	Input.parse_input_event(e)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _play() -> TouchControls:
 	Progress.reset()
 	await _open()
-	Settings.set_value("touch_controls", 1)
 	world.enter()
 	ui.close_all()
-	await seconds(0.3)
-	var touch: TouchControls = ui.get_node("Touch")
-	check(touch.visible, "buttons appear on touch screens")
-	var tap := func(point: Vector2, on: bool, finger: int) -> void:
-		var e := InputEventScreenTouch.new()
-		e.index = finger
-		e.position = point
-		e.pressed = on
-		get_viewport().push_input(e, true)
-	tap.call(touch.center("jump"), true, 0)
-	await seconds(0.1)
-	check(Input.is_action_pressed("jump"), "a finger on Flick holds the action")
-	tap.call(touch.center("jump"), false, 0)
+	await seconds(1.0)
+	return ui.get_node("Touch")
+
+
+func test_touch_buttons() -> void:
+	var touch := await _play()
+	check(touch.visible, "the buttons are there from the start")
+	touch.offset_left = 90.0  # a camera cutout
+	touch.offset_right = -90.0
+	await get_tree().process_frame
+	for name: String in TouchControls.BUTTONS:
+		if name in ["stick", "interact", "pause", "book", "map"]:
+			continue
+		var action: StringName = TouchControls.BUTTONS[name][0]
+		var at := touch.get_global_transform() * touch.center(name)
+		await _finger(0, at, true)
+		check(Input.is_action_pressed(action), "%s answers where it is drawn" % name)
+		await _finger(0, at, false)
+		if name in ["sprint", "control"]:
+			check(Input.is_action_pressed(action), "%s stays on after a tap" % name)
+			await _finger(0, at, true)
+			await _finger(0, at, false)
+		check(not Input.is_action_pressed(action), "%s is off again" % name)
+	world.player.recall_ball()
+	await seconds(1.5)
+	var flick := touch.get_global_transform() * touch.center("jump")
+	await _finger(0, flick, true)
+	await _finger(0, flick, false)
 	await seconds(0.7)
-	check(not Input.is_action_pressed("jump") and world.player.play.mode == Freestyle.Mode.AIR, "and flicks the ball up")
+	check(world.player.play.mode == Freestyle.Mode.AIR, "Flick flicks the ball up")
 	var yaw := world.camera.yaw
-	tap.call(Vector2(touch.size.x * 0.6, touch.size.y * 0.35), true, 1)
-	var drag := InputEventScreenDrag.new()
-	drag.index = 1
-	drag.position = Vector2(touch.size.x * 0.7, touch.size.y * 0.35)
-	drag.relative = Vector2(80, 0)
-	get_viewport().push_input(drag, true)
-	await seconds(0.1)
-	tap.call(drag.position, false, 1)
+	var free := touch.size * Vector2(0.6, 0.35)
+	await _finger(1, free, true)
+	await _slide(1, free + Vector2(80, 0), Vector2(80, 0))
+	await _finger(1, free + Vector2(80, 0), false)
 	check(absf(world.camera.yaw - yaw) > 0.2, "a swipe turns the camera")
-	Settings.set_value("touch_controls", 0)
+	for pair: Array in [["pause", "pause"], ["book", "trickbook"], ["map", "map"]]:
+		await _finger(0, touch.get_global_transform() * touch.center(pair[0]), true)
+		await _finger(0, touch.get_global_transform() * touch.center(pair[0]), false)
+		await seconds(0.3)
+		check(ui.stack.size() == 1 and ui.stack[0].name == pair[1], "%s opens" % pair[1])
+		ui.close_all()
+		await seconds(0.3)
+
+
+func test_touch_stick() -> void:
+	var touch := await _play()
+	var c := touch.center("stick")
+	var r := touch.radius("stick")
+	await _finger(0, c + Vector2(r * 0.5, 0), true)
+	check(touch.center("stick") == c and is_equal_approx(Input.get_action_raw_strength("move_right"), 0.5), "the stick stays in place and measures from its middle: %s %s" % [touch.center("stick") - c, Input.get_action_raw_strength("move_right")])
+	await _slide(0, c + Vector2(0, -r * 3.0), Vector2(0, -r * 3.0))
+	check(is_equal_approx(Input.get_action_raw_strength("move_forward"), 1.0) and Input.get_action_raw_strength("move_right") == 0.0, "a thumb that leaves it still steers")
+	var from := world.player.global_position
+	await _finger(1, touch.center("touch"), true)
+	check(Input.is_action_pressed("touch"), "a second finger presses buttons meanwhile")
+	await _finger(1, touch.center("touch"), false)
+	await seconds(1.0)
+	check(world.player.global_position.distance_to(from) > 1.0, "the player walks")
+	await _finger(1, touch.center("sprint"), true)
+	await _finger(1, touch.center("sprint"), false)
+	await seconds(0.1)
+	check(world.player.sprinting, "Run stays on while the stick is held")
+	await _finger(0, c, false)
+	check(Input.get_vector("move_left", "move_right", "move_forward", "move_back") == Vector2.ZERO and not Input.is_action_pressed("sprint"), "letting go stops both: %s %s" % [Input.get_vector("move_left", "move_right", "move_forward", "move_back"), Input.is_action_pressed("sprint")])
+	await _finger(0, c + Vector2(0, -r), true)
+	ui.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(not Input.is_action_pressed("move_forward"), "a pause lets go of the stick")
+	await _finger(0, c + Vector2(0, -r), false)
+	ui.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await seconds(0.3)
+	check(ui.stack.is_empty() and Input.get_vector("move_left", "move_right", "move_forward", "move_back") == Vector2.ZERO, "and nobody runs off afterwards")
+
+
+func test_touch_modifier() -> void:
+	var touch := await _play()
+	var seen: Array[bool] = []
+	var spy := func(event: InputEvent) -> void:
+		if event.is_action_pressed("trick"):
+			seen.append(Input.is_action_pressed("control"))
+	get_window().window_input.connect(spy)
+	for name: String in ["control", "trick", "trick"]:  # one thumb: Mod, then twice the trick button
+		await _finger(0, touch.center(name), true)
+		await _finger(0, touch.center(name), false)
+	check(seen == [true, false], "a tap on Mod counts for one trick: %s" % [seen])
+	seen.clear()
+	await _finger(1, touch.center("control"), true)
+	for i in 2:
+		await _finger(0, touch.center("trick"), true)
+		await _finger(0, touch.center("trick"), false)
+	await _finger(1, touch.center("control"), false)
+	check(seen == [true, true] and not Input.is_action_pressed("control"), "held, it counts until it is let go: %s" % [seen])
+	get_window().window_input.disconnect(spy)
+
+
+func test_touch_stays_on_screen() -> void:
+	var touch := await _play()
+	var volume := InputEventKey.new()
+	volume.keycode = KEY_VOLUMEUP
+	volume.pressed = true
+	Input.parse_input_event(volume)
+	await get_tree().process_frame
+	ui.open("pause")
+	ui.back()
+	check(touch.visible and Settings.use_touch(), "the volume keys leave the buttons alone")
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_LEFT_STICK
+	pad.pressed = true
+	Input.parse_input_event(pad)
+	await get_tree().process_frame
+	check(not touch.visible, "a gamepad hides them")
+	await _finger(0, touch.size / 2.0, true)
+	await _finger(0, touch.size / 2.0, false)
+	check(touch.visible, "the next touch brings them back")
+	ui.open("settings")
+	ui.edit_touch()
+	await seconds(0.1)
+	var c := touch.center("stick")
+	await _finger(0, c, true)
+	await _slide(0, c + Vector2(60, -40), Vector2(60, -40))
+	await _finger(0, c + Vector2(60, -40), false)
+	check(touch.center("stick").is_equal_approx(c + Vector2(60, -40)), "the stick can be moved like the buttons")
+	ui.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(not touch.editing and ui.stack.size() == 1 and ui.stack[0].visible, "back ends the moving, not the settings")
+	Settings.set_value("touch_layout", {})
+
+
+func test_every_button_answers_a_finger() -> void:
+	await _play()
+	for size_index in [1, 2]:
+		Settings.set_value("ui_size", size_index)
+		for name: String in ["pause", "trickbook", "challenges", "card", "wardrobe", "map", "stats", "settings", "confirm"]:
+			var args := {"challenge": ChallengeLibrary.find(&"first_touches")} if name == "card" else {"title": "?", "text": "", "yes": "Yes", "action": Callable(), "no": "No", "other": Callable()} if name == "confirm" else {}
+			var s := ui.open(name, args)
+			await seconds(0.5)
+			var deaf: Array[String] = []
+			for b: Variant in _buttons(s):
+				if not is_instance_valid(b):  # touching a row fills the panel beside it anew
+					continue
+				var at: Vector2 = b.get_global_rect().get_center()
+				var parent: Control = b.get_parent_control()
+				while parent != s and not (parent is ScrollContainer):
+					parent = parent.get_parent_control()
+				if b.disabled or not parent.get_global_rect().has_point(at) or name == "map" and b in s._pins:  # scrolled away; pins overlap and have their own rule
+					continue
+				var heard := [false]
+				var down := func() -> void: heard[0] = true
+				b.button_down.connect(down)
+				await _finger(0, at, true)
+				await _slide(0, Vector2(-50, at.y), Vector2(-50 - at.x, 0))  # leave sideways: neither pressed nor scrolled
+				await _finger(0, Vector2(-50, at.y), false)
+				b.button_down.disconnect(down)
+				if not heard[0]:
+					deaf.append(b.text if b.text else b.tooltip_text)
+			check(deaf.is_empty(), "%s at size %d: no answer from %s" % [name, size_index, deaf])
+			ui.back()
+			await seconds(0.3)
+	var map := ui.open("map")
+	await seconds(0.4)
+	var pin: Button = map._pins[-1]
+	await _finger(0, pin.get_global_rect().get_center() + Vector2(0, 30), true)
+	await _finger(0, pin.get_global_rect().get_center() + Vector2(0, 30), false)
+	check(map._side.get_child(0).text != "Port Solana", "a tap beside a pin still picks one")
+
+
+func _swipe(from: Vector2, by: Vector2) -> void:
+	await _finger(0, from, true)
+	for i in 8:
+		await _slide(0, from + by * (i + 1) / 8.0, by / 8.0)
+	await _finger(0, from + by, false)
+
+
+func test_lists_scroll_under_a_finger() -> void:
+	await _play()
+	for name: String in ["trickbook", "challenges", "wardrobe", "stats", "settings", "pause"]:
+		var s := ui.open(name)
+		await seconds(0.4)
+		if name == "settings":
+			s._show("Gamepad")
+			await seconds(0.1)
+		for list: ScrollContainer in s.find_children("*", "ScrollContainer", true, false):
+			var bar := list.get_v_scroll_bar()
+			if bar.max_value <= bar.page:
+				continue
+			var room := list.get_global_rect()
+			for spot: Vector2 in [Vector2(0.2, 0.3), Vector2(0.5, 0.5), Vector2(0.5, 0.8), Vector2(0.8, 0.6)]:
+				list.scroll_vertical = 0
+				await _swipe(room.position + room.size * spot, Vector2(0, -90))
+				check(list.scroll_vertical > 0, "%s scrolls from %s" % [name, spot])
+				await seconds(0.1)
+		ui.back()
+		await seconds(0.3)
+	var settings := ui.open("settings")
+	settings._show("Graphics")
+	await seconds(0.4)
+	var c: Choice = settings.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b is Choice and b.is_visible_in_tree())[0]
+	var at := c.get_global_rect().get_center() + Vector2(60, 0)
+	var before := c.index
+	await _swipe(at, Vector2(0, -90))
+	check(c.index == before, "a swipe that starts on a setting leaves it alone")
+	await _swipe(at, Vector2(3, 5))
+	check(c.index == wrapi(before + 1, 0, 3), "a slightly shaky tap still counts")
+	await seconds(0.1)
+	at = c.get_global_rect().position + Vector2(20, 20)
+	await _swipe(at, Vector2(1, 1))
+	check(c.index == before, "the left arrow goes back")
+
+
+func test_unlock_everything() -> void:
+	Progress.reset()
+	await _open()
+	var gate: StaticBody3D = world.find_children("*", "StaticBody3D", true, false).filter(func(n: Node) -> bool: return n.get_script() == load("res://scripts/world/rooftop_gate.gd"))[0]
+	var hoodie := Closet.find("top", "Hoodie")
+	var state := func() -> Array: return [ChallengeLibrary.all().all(Progress.open), Closet.ITEMS.all(Progress.owns), Places.SPOTS.keys().all(Progress.knows), Tricks.all.all(world.player.play.allowed), gate.collision_layer == 0]
+	world.enter()
+	check(state.call() == [false, false, false, false, false], "a new player has things to unlock: %s" % [state.call()])
+	var s := ui.open("settings")
+	check(await _press("Cheats"), "there is a cheat page")
+	var row: Choice = s.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b is Choice)[0]
+	row.pressed.emit()
+	check(state.call() == [true, true, true, true, true], "the cheat opens everything: %s" % [state.call()])
+	Progress.wear("top", "Hoodie")
+	Progress.wear("ball", "gold")
+	check(Progress.look().top == &"Hoodie" and Progress.ball() == "gold", "and it can be worn")
+	check(Progress.data.xp == 0 and Progress.data.places == ["plaza"] and Progress.data.items.is_empty(), "the player's own progress is untouched")
+	row.pressed.emit()
+	check(state.call() == [false, false, false, false, false] and not Progress.owns(hoodie), "off again, everything is as before: %s" % [state.call()])
+	check(Progress.look().top == &"Jersey" and Progress.ball() == "classic", "borrowed clothes go back")
 
 
 ## Presses a button the way a gamepad does and expects the focus to stay where it was.
@@ -186,6 +408,7 @@ func _press_focused(b: Button, what: String) -> void:
 
 func test_focus_survives() -> void:
 	Progress.reset()
+	Settings.device = Settings.Device.GAMEPAD
 	await _open()
 	var entry: Button = _buttons(ui.stack[-1]).filter(func(b: Button) -> bool: return b.text == "Statistics")[0]
 	entry.grab_focus()
@@ -207,23 +430,23 @@ func test_focus_survives() -> void:
 	await seconds(0.3)
 	s = ui.open("settings")
 	await seconds(0.3)
-	check(await _press("Controls"), "controls page")
-	var cap: Button = _buttons(s).filter(func(b: Button) -> bool: return b.text == Settings.key_name("sprint", false))[0]
+	check(await _press("Gamepad"), "gamepad page")
+	var cap: Button = _buttons(s).filter(func(b: Button) -> bool: return b.text == Settings.key_name("sprint"))[0]
 	cap.grab_focus()
 	await seconds(0.2)
 	var at := cap.get_global_rect().get_center()
 	cap.pressed.emit()
-	var k := InputEventKey.new()
-	k.physical_keycode = KEY_K
+	var k := InputEventJoypadButton.new()
+	k.button_index = JOY_BUTTON_LEFT_STICK
 	k.pressed = true
 	get_viewport().push_input(k, true)
 	await seconds(0.4)
 	var now := get_viewport().gui_get_focus_owner() as Button
-	check(now != null and now.text == Settings.key_name("sprint", false) and now.get_global_rect().get_center().distance_to(at) < 60.0, "rebinding keeps the focus on the key")
+	check(now != null and now.text == "L3" and now.get_global_rect().get_center().distance_to(at) < 60.0, "rebinding keeps the focus on the button")
 	Settings.reset_bindings()
+	Settings.device = Settings.Device.TOUCH
 
 
-## Phones are wider than 16:9, old monitors and tablets are not as wide.
 func test_android_back_button() -> void:
 	await _open()
 	check(not ProjectSettings.get_setting("application/config/quit_on_go_back"), "the engine leaves the back button to us")
@@ -240,7 +463,6 @@ func test_android_back_button() -> void:
 
 func test_touch_names_the_touch_buttons() -> void:
 	await _open()
-	Settings.set_value("touch_controls", 1)
 	check(Tricks.get_trick(&"foot_stall").input_text() == "Mod + Touch", "a stall is Mod + Touch, got %s" % Tricks.get_trick(&"foot_stall").input_text())
 	var combo: Control = ui.hud.get_node("Combo")
 	var touch: TouchControls = ui.get_node("Touch")
@@ -251,10 +473,10 @@ func test_touch_names_the_touch_buttons() -> void:
 		for name: String in TouchControls.BUTTONS:
 			var r := touch.radius(name)
 			check(not here.has_point(touch.center(name)) and not Rect2(here.end.x - 200, here.position.y, 200, 220).intersects(Rect2(touch.center(name) - Vector2(r, r), Vector2(r, r) * 2)), "the combo stays clear of %s" % name)
-	Settings.set_value("ui_size", 1)
-	Settings.set_value("touch_controls", 0)
+	Settings.set_value("ui_size", 2)
 
 
+## Phones are wider than 16:9, tablets are not as wide.
 func test_screens_fit_every_shape() -> void:
 	Progress.reset()
 	await _open()
@@ -292,4 +514,4 @@ func test_screens_fit_every_shape() -> void:
 		get_tree().paused = false
 		world.to_menu()
 	window.size = before
-	Settings.set_value("ui_size", 1)
+	Settings.set_value("ui_size", 2)

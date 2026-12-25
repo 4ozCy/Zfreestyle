@@ -84,6 +84,7 @@ func to_menu() -> void:
 	runner.close()
 	_set_near({})
 	control.enabled = false
+	$Spots.visible = false
 	player.play.tier = 4
 	player.recover(Transform3D(Basis(Vector3.UP, deg_to_rad(28)), Vector3(0, 0.12, 8)))
 	if _demo == null:
@@ -103,7 +104,7 @@ func enter(at := Transform3D.IDENTITY) -> void:
 	if _demo:
 		_demo.queue_free()
 		_demo = null
-	player.play.tier = Progress.tier()
+	player.play.tier = Progress.open_tier()
 	var p: Array = Progress.data.position
 	if at != Transform3D.IDENTITY:
 		player.recover(at)
@@ -114,6 +115,7 @@ func enter(at := Transform3D.IDENTITY) -> void:
 	_walked = player.global_position
 	Progress.data.started = true
 	control.enabled = true
+	$Spots.visible = true
 	camera.current = true
 	camera.snap()
 	mode_changed.emit()
@@ -197,9 +199,9 @@ func _on_ball_lost() -> void:
 
 func _on_progress() -> void:
 	if mode == Mode.PLAY:
-		player.play.tier = Progress.tier()
+		player.play.tier = Progress.open_tier()
 	player.avatar.wear(Progress.look())
-	Closet.dress_ball(ball, Progress.data.ball)
+	Closet.dress_ball(ball, Progress.ball())
 
 
 ## The menu shot: the freestyler on the right of the frame, drifting slowly.

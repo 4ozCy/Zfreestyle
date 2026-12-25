@@ -16,10 +16,6 @@ func setup(_args: Dictionary) -> void:
 	_entry("World Map", interface.open.bind("map"))
 	_entry("Statistics", interface.open.bind("stats"))
 	_entry("Settings", interface.open.bind("settings"))
-	if not OS.has_feature("web") and not OS.has_feature("mobile"):  # phones have their own way out
-		_entry("Quit", func() -> void:
-			Progress.save()
-			get_tree().quit())
 	_entries.get_child(0).add_theme_font_size_override("font_size", 46)
 	Events.progress_changed.connect(_profile)
 	_profile()

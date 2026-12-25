@@ -1,6 +1,6 @@
 class_name PlayerInput
 extends Node
-## Human control: keyboard, mouse, gamepad and touch all arrive as input actions and end up here.
+## Human control: touch and gamepad both arrive as input actions and end up here.
 
 const TURN_PAD := 2.6  ## radians per second at full stick
 const BUTTONS := {"touch": "touch", "trick": "trick", "jump": "jump"}
@@ -14,15 +14,6 @@ var enabled := true
 func _unhandled_input(event: InputEvent) -> void:
 	if not enabled:
 		return
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		camera.turn(event.relative * 0.0024 * float(Settings.values.mouse_sensitivity))
-		return
-	if event is InputEventMouseButton:
-		if event.device == InputEvent.DEVICE_ID_EMULATION:  # finger taps become touch controls, not strikes
-			return
-		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not Settings.use_touch() and event.pressed:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-			return
 	for button: String in BUTTONS:
 		if event.is_action_pressed(button):
 			_press(button)
@@ -34,11 +25,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			body.recall_ball()
 	elif event.is_action_pressed("recenter_camera"):
 		camera.recenter()
-	elif event.is_action_pressed("camera_near"):
-		camera.zoom(-0.4)
-	elif event.is_action_pressed("camera_far"):
-		camera.zoom(0.4)
-	for i in 4:
+	for i in Settings.values.shortcuts.size():
 		if event.is_action_pressed("shortcut_%d" % (i + 1)):
 			_shortcut(Settings.values.shortcuts[i])
 

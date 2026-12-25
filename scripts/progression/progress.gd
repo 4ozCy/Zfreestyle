@@ -28,6 +28,9 @@ var _since_save := 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	reload()
+	Settings.changed.connect(func(key: String) -> void:
+		if key == "unlock_all":
+			Events.progress_changed.emit())
 	Events.touched.connect(_on_touched)
 	Events.trick_landed.connect(_on_trick_landed)
 	Events.combo_banked.connect(_on_combo_banked)
@@ -93,6 +96,11 @@ func tier() -> int:
 		if data.xp >= TIER_XP[i]:
 			t = i
 	return t
+
+
+## The tier whose content is open: the player's own, or the last one with the cheat.
+func open_tier() -> int:
+	return TIERS.size() - 1 if Settings.values.unlock_all else tier()
 
 
 ## 0..1 towards the next tier.
@@ -170,7 +178,7 @@ func passed_count() -> int:
 
 
 func open(c: Challenge) -> bool:
-	return tier() >= c.tier and c.after.all(passed)
+	return Settings.values.unlock_all or tier() >= c.tier and c.after.all(passed)
 
 
 func daily_done() -> bool:
@@ -203,6 +211,8 @@ func record(c: Challenge, success: bool, score: int) -> Dictionary:
 
 # --- wardrobe ----------------------------------------------------------------------------------------
 func owns(item: Dictionary) -> bool:
+	if Settings.values.unlock_all:
+		return true
 	if item.has("price"):
 		return Closet.key(item) in data.items
 	if item.has("challenge"):
@@ -240,11 +250,20 @@ func look() -> Dictionary:
 		elif Wardrobe.DEFAULT_LOOK[k] is Color:
 			out[k] = Color.from_string(v, Wardrobe.DEFAULT_LOOK[k])
 		else:
-			out[k] = StringName(v) if not Closet.find(k, v).is_empty() else Wardrobe.DEFAULT_LOOK[k]
+			var item := Closet.find(k, v)  # clothes worn with the cheat stay in the closet without it
+			out[k] = StringName(v) if not item.is_empty() and owns(item) else Wardrobe.DEFAULT_LOOK[k]
 	return out
 
 
+func ball() -> String:
+	return data.ball if owns(Closet.find("ball", data.ball)) else "classic"
+
+
 # --- exploring -----------------------------------------------------------------------------------------
+func knows(id: String) -> bool:
+	return Settings.values.unlock_all or id in data.places
+
+
 func find_place(id: String) -> bool:
 	if id in data.places:
 		return false

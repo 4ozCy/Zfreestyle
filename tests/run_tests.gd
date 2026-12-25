@@ -23,6 +23,10 @@ func _run() -> void:
 		if not file.begins_with("test_") or not file.ends_with(".gd") or file == "test_case.gd" or not wanted.is_empty() and not name in wanted:
 			continue
 		var script: GDScript = load("res://tests/" + file)
+		if script == null or not script.can_instantiate():
+			failed += 1
+			print("FAIL  %s does not load" % name)
+			continue
 		for m in script.get_script_method_list():
 			if not m.name.begins_with("test_"):
 				continue

@@ -1,6 +1,6 @@
 class_name Choice
 extends Button
-## A setting with a few named values: click or press left/right to change it.
+## A setting with a few named values: tap an arrow or press left/right to change it.
 
 signal chosen(index: int)
 
@@ -13,8 +13,9 @@ static func add(parent: Node, names: Array, at: int, changed: Callable) -> Choic
 	c.options.assign(names)
 	c.index = clampi(at, 0, names.size() - 1)
 	c.custom_minimum_size = Vector2(300, 44)
+	c.mouse_filter = Control.MOUSE_FILTER_PASS
 	c.chosen.connect(changed)
-	c.pressed.connect(c.step.bind(1))
+	c.pressed.connect(func() -> void: c.step(-1 if Settings.use_touch() and c.get_local_mouse_position().x < c.size.x / 3.0 else 1))
 	parent.add_child(c)
 	c.text = "‹   %s   ›" % c.options[c.index]
 	return c

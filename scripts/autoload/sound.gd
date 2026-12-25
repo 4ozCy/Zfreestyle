@@ -97,9 +97,6 @@ func menu(sound: StringName) -> void:
 func _on_node_added(node: Node) -> void:
 	if node is BaseButton:
 		node.pressed.connect(menu.bind(&"click"))
-		node.mouse_entered.connect(func() -> void:
-			if not node.disabled:
-				menu(&"hover"))
 		node.focus_entered.connect(menu.bind(&"hover"))
 	elif node is Slider:
 		node.value_changed.connect(func(_v: float) -> void: menu(&"hover"))

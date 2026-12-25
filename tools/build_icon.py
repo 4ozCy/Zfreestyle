@@ -1,7 +1,7 @@
 """The app icon: the cut Z of the wordmark with a football resting on it.
 
     python tools/build_icon.py .
-Writes icon.svg (window, desktop) and the two layers of the Android launcher icon.
+Writes icon.svg (icon in the editor) and the two layers of the Android launcher icon.
 """
 import math, pathlib, sys
 

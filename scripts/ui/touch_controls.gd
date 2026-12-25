@@ -1,64 +1,52 @@
 class_name TouchControls
 extends Control
-## On-screen stick, buttons and camera swipe. Buttons press ordinary input actions, so nothing else knows about touch.
+## On-screen stick, buttons and camera swipe. They press ordinary input actions, so nothing else knows about touch.
 
 signal edit_finished
 
-## name -> action, label, radius, corner it hangs on, offset from that corner
+## name -> action, label, radius, corner it hangs on, offset from that corner. All of them can be moved in the settings.
 const BUTTONS := {
+	"stick": [&"", "", 100.0, Vector2(0, 1), Vector2(212, -196)], "sprint": [&"sprint", "Run", 44.0, Vector2(0, 1), Vector2(394, -100)],
 	"touch": [&"touch", "Touch", 64.0, Vector2(1, 1), Vector2(-124, -122)], "trick": [&"trick", "Trick", 54.0, Vector2(1, 1), Vector2(-272, -96)],
-	"jump": [&"jump", "Flick", 50.0, Vector2(1, 1), Vector2(-108, -270)], "control": [&"control", "Mod", 46.0, Vector2(1, 1), Vector2(-246, -232)],
-	"sprint": [&"sprint", "Run", 42.0, Vector2(0, 1), Vector2(390, -96)], "recall": [&"recall_ball", "Ball", 34.0, Vector2(1, 1), Vector2(-62, -384)],
-	"interact": [&"interact", "Use", 48.0, Vector2(1, 1), Vector2(-398, -190)], "pause": [&"pause", "Pause", 34.0, Vector2(1, 0), Vector2(-62, 62)],
-	"book": [&"trickbook", "Tricks", 34.0, Vector2(1, 0), Vector2(-146, 62)], "map": [&"world_map", "Map", 34.0, Vector2(1, 0), Vector2(-230, 62)],
+	"jump": [&"jump", "Flick", 50.0, Vector2(1, 1), Vector2(-108, -270)], "control": [&"control", "Mod", 48.0, Vector2(1, 1), Vector2(-250, -236)],
+	"recall": [&"recall_ball", "Ball", 38.0, Vector2(1, 1), Vector2(-66, -388)], "interact": [&"interact", "Use", 48.0, Vector2(1, 1), Vector2(-404, -190)],
+	"pause": [&"pause", "Pause", 38.0, Vector2(1, 0), Vector2(-66, 62)], "book": [&"trickbook", "Tricks", 38.0, Vector2(1, 0), Vector2(-160, 62)],
+	"map": [&"world_map", "Map", 38.0, Vector2(1, 0), Vector2(-254, 62)],
 }
+const REACH := 1.25  ## a finger this many radii from the middle still means the button
 const FONT := preload("res://assets/fonts/barlow-semibold.ttf")
 const SWIPE := 0.0052
 
 var world: World
 var editing := false
 var _fingers := {}  ## finger index -> button name, or "" for the camera
-var _stick := VirtualJoystick.new()
+var _on := {}  ## Run and Mod: one thumb cannot hold them and press something else, so a tap switches them
+var _mod_used := false
+var _tilt := Vector2.ZERO  ## of the stick
 var _done: Button
 
 
 func _ready() -> void:
-	_stick.action_left = &"move_left"
-	_stick.action_right = &"move_right"
-	_stick.action_up = &"move_forward"
-	_stick.action_down = &"move_back"
-	_stick.joystick_mode = VirtualJoystick.JOYSTICK_DYNAMIC
-	_stick.anchor_top = 0.42
-	_stick.anchor_right = 0.36
-	_stick.anchor_bottom = 1.0
-	_stick.initial_offset_ratio = Vector2(0.36, 0.66)
-	add_child(_stick)
 	visibility_changed.connect(_release_all)
-	Settings.changed.connect(func(_key: String) -> void: _resize())
-	_resize()
-
-
-func _resize() -> void:
-	_stick.joystick_size = 190.0 * float(Settings.values.touch_scale)
-	_stick.tip_size = 84.0 * float(Settings.values.touch_scale)
-	queue_redraw()
 
 
 func edit(on: bool) -> void:
 	editing = on
+	_fingers.clear()
 	if on:
 		_done = Ui.button(self, "Done", edit_finished.emit, "Primary")
 		_done.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 		_done.offset_top = 40
 	elif _done:
 		_done.queue_free()
-	queue_redraw()
 
 
 func center(name: String) -> Vector2:
 	var b: Array = BUTTONS[name]
 	var saved: Variant = Settings.values.touch_layout.get(name)
-	var offset: Vector2 = Vector2(saved[0], saved[1]) if saved is Array and saved.size() == 2 else b[4]
+	var offset: Vector2 = b[4] * float(Settings.values.touch_scale)
+	if saved is Array and saved.size() == 2 and saved[0] is float and saved[1] is float:
+		offset = Vector2(saved[0], saved[1])
 	return (size * b[3] + offset).clamp(Vector2(30, 30), size - Vector2(30, 30))
 
 
@@ -71,41 +59,100 @@ func _shown(name: String) -> bool:
 
 
 func _at(point: Vector2) -> String:
+	var best := ""
+	var closest := REACH
 	for name: String in BUTTONS:
-		if _shown(name) and point.distance_to(center(name)) < radius(name) + 10.0:
-			return name
-	return ""
+		var d := point.distance_to(center(name)) / radius(name)
+		if d < closest and _shown(name) and not name in _fingers.values():
+			best = name
+			closest = d
+	return best
 
 
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree():
+	if not is_visible_in_tree() or not (event is InputEventScreenTouch or event is InputEventScreenDrag):
 		return
-	if event is InputEventScreenTouch:
-		var name: String = _fingers.get(event.index, "")
-		if event.pressed:
-			name = _at(event.position)
-			if name == "" and (editing or _stick.get_global_rect().has_point(event.position)):
-				return
-			_fingers[event.index] = name
-			if name and not editing:
-				_send(name, true)
-		elif _fingers.has(event.index):
-			_fingers.erase(event.index)
-			if name and not editing:
-				_send(name, false)
-		else:
+	var finger: int = event.index
+	event = make_input_local(event)  # a camera cutout moves this control, and the fingers do not know
+	if event is InputEventScreenDrag:
+		if not _fingers.has(finger):
 			return
-		get_viewport().set_input_as_handled()
-		queue_redraw()
-	elif event is InputEventScreenDrag and _fingers.has(event.index):
-		var name: String = _fingers[event.index]
-		if name == "":
-			world.camera.turn(event.relative * SWIPE * float(Settings.values.stick_sensitivity))
-		elif editing:
-			var at: Vector2 = center(name) + event.relative - size * (BUTTONS[name][3] as Vector2)
-			Settings.values.touch_layout[name] = [at.x, at.y]
-			queue_redraw()
-		get_viewport().set_input_as_handled()
+		_drag(_fingers[finger], event.position, event.relative)
+	elif event.pressed:
+		_lift(finger)  # in case its last release got lost
+		var name := _at(event.position)
+		if editing and name == "":
+			return
+		_fingers[finger] = name
+		if not editing:
+			_press(name, event.position)
+	elif not _lift(finger):
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _drag(name: String, at: Vector2, by: Vector2) -> void:
+	if editing:
+		var offset: Vector2 = center(name) + by - size * (BUTTONS[name][3] as Vector2)
+		Settings.values.touch_layout[name] = [offset.x, offset.y]
+	elif name == "stick":
+		_steer((at - center(name)) / radius(name))
+	elif name == "":
+		world.camera.turn(by * SWIPE * float(Settings.values.swipe_sensitivity))
+
+
+func _press(name: String, at: Vector2) -> void:
+	match name:
+		"":
+			pass
+		"stick":
+			_steer((at - center(name)) / radius(name))
+		"sprint", "control":
+			_mod_used = false
+			_switch(name, not _on.has(name))
+		_:
+			_send(name, true)
+			if name in ["touch", "trick", "jump"] and _on.has("control"):  # like Shift on a phone keyboard: good for one trick, or as long as it is held
+				_mod_used = true
+				if not "control" in _fingers.values():
+					_switch("control", false)
+
+
+func _lift(finger: int) -> bool:
+	if not _fingers.has(finger):
+		return false
+	var name: String = _fingers[finger]
+	_fingers.erase(finger)
+	if editing or name == "":
+		return true
+	if name == "stick":
+		_steer(Vector2.ZERO)
+		_switch("sprint", false)
+	elif name == "control":
+		if _mod_used:
+			_switch(name, false)
+	elif name != "sprint":
+		_send(name, false)
+	return true
+
+
+func _steer(tilt: Vector2) -> void:
+	_tilt = tilt.limit_length()
+	for way: Array in [[&"move_left", -_tilt.x], [&"move_right", _tilt.x], [&"move_forward", -_tilt.y], [&"move_back", _tilt.y]]:
+		if way[1] > 0.0:
+			Input.action_press(way[0], way[1])
+		else:
+			Input.action_release(way[0])
+
+
+func _switch(name: String, on: bool) -> void:
+	if on == _on.has(name):
+		return
+	if on:
+		_on[name] = true
+	else:
+		_on.erase(name)
+	_send(name, on)
 
 
 func _send(name: String, pressed: bool) -> void:
@@ -117,10 +164,10 @@ func _send(name: String, pressed: bool) -> void:
 
 
 func _release_all() -> void:
-	for finger: int in _fingers:
-		if _fingers[finger] and not editing:
-			_send(_fingers[finger], false)
-	_fingers.clear()
+	for finger: int in _fingers.keys():
+		_lift(finger)
+	for name: String in _on.keys():
+		_switch(name, false)
 
 
 func _process(_delta: float) -> void:
@@ -137,7 +184,12 @@ func _draw() -> void:
 			continue
 		var c := center(name)
 		var r := radius(name)
-		var on := name in held
+		var on: bool = name in held or _on.has(name)
+		if name == "stick":
+			draw_circle(c, r, Color(Ui.INK, 0.30), true, -1.0, true)
+			draw_arc(c, r, 0, TAU, 64, Color(Ui.TEXT, 0.9 if on or editing else 0.5), 2.5, true)
+			draw_circle(c + _tilt * r * 0.62, r * 0.44, Color(Ui.ACCENT, 0.72) if on else Color(Ui.TEXT, 0.38), true, -1.0, true)
+			continue
 		draw_circle(c, r, Color(Ui.ACCENT, 0.72) if on else Color(Ui.INK, 0.42), true, -1.0, true)
 		draw_arc(c, r, 0, TAU, 48, Color(Ui.GOLD if name == "interact" else Ui.TEXT, 0.9 if on or editing else 0.5), 2.5, true)
 		var font_size := int(clampf(r * 0.40, 13.0, 26.0))

@@ -6,7 +6,6 @@ extends Camera3D
 
 const PITCH_MIN := -0.35
 const PITCH_MAX := 1.15
-const NEAR := 2.2
 const FAR := 7.5
 const RADIUS := 0.22
 const REST_PITCH := 0.30  ## high enough to see the ball past the legs
@@ -53,10 +52,6 @@ func turn(delta: Vector2) -> void:
 	_recenter = 0.0
 	if _framing > 0.0:  # whoever turns the camera keeps it until the ball is down again
 		_side = 0.0
-
-
-func zoom(amount: float) -> void:
-	distance = clampf(distance + amount, NEAR, FAR)
 
 
 func recenter() -> void:

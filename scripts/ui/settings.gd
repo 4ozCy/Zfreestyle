@@ -10,11 +10,12 @@ const PAGES := {
 		["recenter", "Turn the camera behind you while running", "toggle"],
 		["camera_motion", "Camera motion", "range", 0.0, 1.0, 0.05],
 		["show_fps", "Show frame rate", "toggle"],
+		["show_physics", "Show ball physics", "toggle"],
 	],
 	"Controls": [
-		["mouse_sensitivity", "Mouse sensitivity", "range", 0.2, 3.0, 0.05],
-		["stick_sensitivity", "Stick sensitivity", "range", 0.2, 3.0, 0.05],
+		["swipe_sensitivity", "Swipe sensitivity", "range", 0.2, 3.0, 0.05],
 		["invert_y", "Invert vertical look", "toggle"],
+		["touch_scale", "Button size", "range", 0.7, 1.5, 0.05],
 	],
 	"Sound": [
 		["master", "Master volume", "range", 0.0, 1.0, 0.05],
@@ -24,16 +25,15 @@ const PAGES := {
 	],
 	"Graphics": [
 		["ui_size", "Interface size", "choice", ["Small", "Normal", "Large"]],
-		["window_mode", "Window", "choice", ["Windowed", "Borderless", "Fullscreen"]],
-		["resolution", "Window size", "choice", []],
-		["vsync", "VSync", "toggle"],
 		["render_scale", "3D resolution", "range", 0.5, 1.0, 0.05],
 		["shadows", "Shadows", "choice", ["Low", "Medium", "High"]],
 		["effects_quality", "Effects", "choice", ["Low", "Medium", "High"], "Edge smoothing, particles and how many people are about."],
 	],
-	"Touch": [
-		["touch_controls", "On-screen controls", "choice", ["Automatic", "Always", "Never"]],
-		["touch_scale", "Button size", "range", 0.7, 1.5, 0.05],
+	"Gamepad": [
+		["stick_sensitivity", "Stick sensitivity", "range", 0.2, 3.0, 0.05],
+	],
+	"Cheats": [
+		["unlock_all", "Unlock everything", "toggle", "Every trick, challenge, place and outfit, and the rooftop. Your own progress stays as it is."],
 	],
 }
 
@@ -62,21 +62,19 @@ func _show(name: String) -> void:
 	_listening = ""
 	Ui.clear(_content)
 	for r: Array in PAGES[name]:
-		if r[0] in ["window_mode", "resolution"] and (OS.has_feature("mobile") or OS.has_feature("web")):
-			continue
 		_setting(r)
 	match name:
 		"Gameplay":
 			var line := _row("Saved progress")
 			Ui.button(line, "Reset progress", _reset)
-		"Controls":
+		"Gamepad":
 			_bindings()
-		"Touch":
-			var line := _row("Button positions")
-			Ui.button(line, "Move buttons", interface.edit_touch)
+		"Controls":
+			var line := _row("Stick and button positions")
+			Ui.button(line, "Move them", interface.edit_touch)
 			Ui.button(line, "Default positions", func() -> void:
 				Settings.set_value("touch_layout", {})
-				Events.notice.emit("Button positions are back to default"))
+				Events.notice.emit("Stick and buttons are back in place"))
 
 
 func _row(title: String, note := "") -> HBoxContainer:
@@ -93,13 +91,12 @@ func _row(title: String, note := "") -> HBoxContainer:
 
 func _setting(r: Array) -> void:
 	var key: String = r[0]
-	var line := _row(r[1], r[4] if r[2] == "choice" and r.size() > 4 else "")
+	var line := _row(r[1], r[-1] if r.size() > 3 and r[-1] is String else "")
 	match r[2]:
 		"toggle":
 			Choice.add(line, ["Off", "On"], int(Settings.values[key]), func(i: int) -> void: Settings.set_value(key, i == 1))
 		"choice":
-			var names: Array = r[3] if key != "resolution" else Settings.RESOLUTIONS.map(func(v: Vector2i) -> String: return "%d × %d" % [v.x, v.y])
-			Choice.add(line, names, Settings.values[key], func(i: int) -> void: Settings.set_value(key, i))
+			Choice.add(line, r[3], Settings.values[key], func(i: int) -> void: Settings.set_value(key, i))
 		"range":
 			var s := HSlider.new()
 			s.min_value = r[3]
@@ -120,46 +117,44 @@ func _setting(r: Array) -> void:
 
 # --- bindings ----------------------------------------------------------------------------------------
 func _bindings() -> void:
-	var head := _row("")
-	Ui.label(head, "Keyboard and mouse", "Accent").custom_minimum_size.x = 220
-	Ui.label(head, "Gamepad", "Accent")
 	for action: String in Settings.ACTIONS:
 		var line := _row(Settings.ACTIONS[action])
-		for pad in [false, true]:
-			var b := Button.new()
-			b.text = Settings.key_name(action, pad)
-			b.custom_minimum_size = Vector2(220, 42)
-			b.pressed.connect(_listen.bind(action, b))
-			line.add_child(b)
+		var b := Button.new()
+		b.text = Settings.key_name(action)
+		b.custom_minimum_size = Vector2(300, 44)
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		b.pressed.connect(_listen.bind(action, b))
+		line.add_child(b)
 	var line := _row("")
-	Ui.button(line, "Default controls", func() -> void:
+	Ui.button(line, "Default buttons", func() -> void:
 		Settings.reset_bindings()
-		_show("Controls"))
+		_show("Gamepad"))
 
 
 func _listen(action: String, cap: Button) -> void:
 	_listening = action
 	_cap = cap
-	cap.text = "Press a key or button…"
+	cap.text = "Press a gamepad button…"
 
 
 func _input(event: InputEvent) -> void:
-	if _listening == "" or not event.is_pressed() or event.is_echo():
+	if _listening == "":
+		return
+	if event is InputEventScreenTouch and event.pressed:  # a finger changes its mind
+		_cap.text = Settings.key_name(_listening)
+		_listening = ""
 		return
 	var motion := event as InputEventJoypadMotion
-	if not (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton or motion and absf(motion.axis_value) > 0.6):
+	if not (event is InputEventJoypadButton and event.pressed or motion and absf(motion.axis_value) > 0.6):
 		return
 	get_viewport().set_input_as_handled()
 	var action := _listening
 	_listening = ""
-	if event is InputEventKey and event.keycode == KEY_ESCAPE and action != "pause":
-		_show("Controls")
-		return
 	var stolen := Settings.rebind(action, event)
 	if stolen:
-		Events.notice.emit("%s no longer has this input" % Settings.ACTIONS[stolen])
+		Events.notice.emit("%s has no button now" % Settings.ACTIONS[stolen])
 	var at := (_content.get_parent() as ScrollContainer).scroll_vertical
-	_show("Controls")
+	_show("Gamepad")
 	await get_tree().process_frame
 	(_content.get_parent() as ScrollContainer).scroll_vertical = at
 

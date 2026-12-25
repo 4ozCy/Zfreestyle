@@ -35,9 +35,11 @@ func enter() -> void:
 
 
 func focus() -> void:
+	if Settings.use_touch():
+		return
 	var f := _nearest(_focus_at) if _focus_at != Vector2.INF else first_focus()
-	if f and Settings.device != Settings.Device.TOUCH:
-		f.grab_focus(Settings.device == Settings.Device.KEYBOARD)  # no outline for mouse users until they use the keys
+	if f:
+		f.grab_focus()
 
 
 ## Rebuilding a list frees the focused button. Gamepads need a new one in the same place, or they are stuck.
@@ -51,7 +53,7 @@ func _process(_delta: float) -> void:
 			_focus_at = now.get_global_rect().get_center()
 		return
 	_unfocused += 1
-	if _unfocused == 3:  # containers need a moment to place the new buttons
+	if _unfocused >= 3:  # containers need a moment to place the new buttons
 		focus()
 
 

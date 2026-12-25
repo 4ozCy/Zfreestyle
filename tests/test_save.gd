@@ -82,28 +82,27 @@ func test_damaged_files() -> void:
 
 
 func test_settings_and_bindings() -> void:
-	Settings.set_value("mouse_sensitivity", 1.7)
-	Settings.set_value("shortcuts", ["crossover", "stepover", "elastico", "roulette"])
-	var k := InputEventKey.new()
-	k.physical_keycode = KEY_J
+	Settings.set_value("swipe_sensitivity", 1.7)
+	Settings.set_value("shortcuts", ["crossover", "stepover", "roulette"])
+	var k := InputEventJoypadButton.new()
+	k.button_index = JOY_BUTTON_LEFT_STICK
 	Settings.rebind("jump", k)
-	var taken := InputEventKey.new()
-	taken.physical_keycode = KEY_E
-	check(Settings.rebind("trickbook", taken) == "interact", "taking a used key names the action that lost it")
+	var taken := InputEventJoypadButton.new()
+	taken.button_index = JOY_BUTTON_Y
+	check(Settings.rebind("trickbook", taken) == "interact", "taking a used button names the action that lost it")
 	Settings.save()
 	Settings.reset_bindings()
-	Settings.set_value("mouse_sensitivity", 1.0)
+	Settings.set_value("swipe_sensitivity", 1.0)
 	Settings.reload()
-	near(Settings.values.mouse_sensitivity, 1.7, 0.001, "value survives")
-	check(Settings.values.shortcuts[3] == "roulette", "shortcuts survive")
+	near(Settings.values.swipe_sensitivity, 1.7, 0.001, "value survives")
+	check(Settings.values.shortcuts[2] == "roulette", "shortcuts survive")
 	check(InputMap.event_is_action(k, "jump") and InputMap.event_is_action(taken, "trickbook") and not InputMap.event_is_action(taken, "interact"), "bindings survive")
-	check(InputMap.action_get_events("jump").any(func(e: InputEvent) -> bool: return e is InputEventJoypadButton), "rebinding a key keeps the gamepad button")
 	Settings.reset_bindings()
 	check(InputMap.event_is_action(taken, "interact"), "reset restores the defaults")
-	_write(Settings.path, "{\"assist\": 99, \"master\": 5, \"render_scale\": 0, \"shortcuts\": [\"crossover\"], \"bindings\": {\"jump\": [\"bad\", {\"key\": 74}], \"touch\": 3}}")
+	_write(Settings.path, "{\"assist\": 99, \"master\": 5, \"render_scale\": 0, \"shortcuts\": [\"crossover\"], \"bindings\": {\"jump\": [\"bad\", {\"pad\": 7}], \"touch\": 3}}")
 	Settings.reload()
 	check(Settings.values.assist == 2 and Settings.values.master == 1.0 and Settings.values.render_scale == 0.5, "out-of-range values are clamped")
 	check(not InputMap.action_get_events("touch").is_empty(), "nonsense bindings leave the defaults")
-	check(Settings.values.shortcuts.size() == 4, "there are always four shortcuts")
+	check(Settings.values.shortcuts.size() == 3, "there are always three shortcuts")
 	DirAccess.remove_absolute(Settings.path)
 	Settings.reload()

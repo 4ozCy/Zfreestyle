@@ -1,47 +1,42 @@
 # Zfreestyle
 
-Open-world football freestyle: one ball, a small city by the sea, no opponents. Made with Godot 4.7 and GDScript.
+Open-world football freestyle for Android: one ball, a small city by the sea, no opponents. Made with Godot 4.7 and GDScript.
 
 ![Solana Plaza at golden hour](docs/plaza.jpg)
 
 ## Run it
 
-**From source** (desktop)
+**On a phone:** copy the APK over, open it and allow the installation. 64-bit ARM, Android 7 or newer. It needs no permissions. The very first start compiles shaders and takes longer than later ones.
 
-1. Get [Godot 4.7.2](https://godotengine.org/download), the standard version.
-2. In Godot choose *Import*, pick `project.godot`, wait for the import to finish.
-3. Press F5.
-
-Without the editor: `godot --headless --import` once, then `godot` in this folder.
-
-**Builds** for Windows, Linux and Android come out of the presets in `export_presets.cfg` (needs the export templates; Android also needs an SDK and a JDK 17+ in the editor settings, and your key in `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER` and `_PASSWORD`):
+**Build it:** needs [Godot 4.7.2](https://godotengine.org/download) with export templates, an Android SDK and a JDK 17+ in the editor settings, and your key in `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER` and `_PASSWORD`.
 
 ```
-mkdir -p build/windows build/linux build/android
-godot --headless --export-release Windows build/windows/Zfreestyle.exe
-godot --headless --export-release Linux build/linux/zfreestyle.x86_64
+godot --headless --import
+mkdir -p build/android
 godot --headless --export-release Android build/android/zfreestyle.apk
 ```
 
-The very first start compiles shaders and takes longer than later ones. Saves live in Godot's user folder (`%APPDATA%\Godot\app_userdata\Zfreestyle`, `~/.local/share/godot/app_userdata/Zfreestyle`).
+**Try changes quickly:** open `project.godot` in Godot and press F5. The mouse acts as one finger.
 
 ## Controls
 
-| | Keyboard and mouse | Gamepad | Touch |
-|---|---|---|---|
-| Move, look | WASD, mouse | sticks | stick, swipe |
-| Sprint | Shift | RT | Run |
-| Flick the ball up, jump | Space | A | Flick |
-| Touch; hold and release to strike | left button | X | Touch |
-| Trick | right button | B | Trick |
-| Modifier: close control, stalls, second set of tricks | Q | LB | Mod |
-| Interact | E | Y | Use |
-| Bring the ball back | R | RB | Ball |
-| Camera behind you, zoom | C, wheel | R3 | |
-| Trick shortcuts | 1 to 4 | D-pad | |
-| Trickbook, map, pause | Tab, M, Esc | Back, D-pad up, Start | round buttons |
+| | Touch | Gamepad |
+|---|---|---|
+| Move | stick, bottom left | left stick |
+| Look | swipe anywhere free | right stick |
+| Sprint | Run: tap, lasts until you let go of the stick | RT |
+| Flick the ball up, jump | Flick | A |
+| Touch; hold and release to strike | Touch | X |
+| Trick | Trick | B |
+| Second set of tricks, stalls, close control | Mod: tap for the next trick, or hold | LB |
+| Interact | Use, appears when there is something | Y |
+| Bring the ball back | Ball | RB |
+| Trickbook, map, pause | Tricks, Map, Pause; the back button also pauses | Back, D-pad up, Start |
+| Camera behind you, trick shortcuts | | R3, D-pad |
 
-A trick is a button, a direction and what the ball is doing: Trick with the ball on the ground is a stepover, the same button with the ball in the air is a crossover, with a sideways direction an Around the World. In the air, press when the ring closes around the ball. The line at the bottom always shows what each button would do right now, and the trickbook demonstrates every move. Keys and buttons can be rebound in the settings; *Timing help* has three levels.
+A trick is a button, a direction and what the ball is doing: Trick with the ball on the ground is a stepover, the same button with the ball in the air is a crossover, with a sideways direction an Around the World. In the air, press when the ring closes around the ball. The line at the bottom always shows what each button would do right now, and the trickbook demonstrates every move. Stick and buttons can be moved and resized in the settings, gamepad buttons can be changed; *Timing help* has three levels.
+
+**Cheat:** Settings, Cheats, *Unlock everything* opens every trick, challenge, place and outfit, and the rooftop. Your own progress stays underneath; switch it off and everything is as before.
 
 ## What is in it
 
@@ -52,7 +47,7 @@ A trick is a button, a direction and what the ball is doing: Trick with the ball
 - **City**: downtown, cage, skatepark, beach and pier, training grounds, rooftops. 16 places, 24 hidden golden balls, people, five lights of the day, benches to skip to the next one.
 - **Progress**: five tiers from Rookie to Legend, trick mastery, records, coins, 27 pieces of clothing, hair and ball designs. Nothing costs real money.
 - **Sound**: three layered songs that follow your play, effects per surface and body part, city, sea, birds and crowd.
-- **Settings**: window, resolution, VSync, shadows, effects, 3D resolution, interface size, volumes, sensitivity, bindings, touch layout.
+- **Settings**: stick and button layout, sensitivity, interface size, shadows, effects, 3D resolution, volumes, gamepad buttons, cheat.
 
 ## Where things are
 
@@ -81,7 +76,7 @@ godot --headless --fixed-fps 60 -s tests/run_tests.gd               # everything
 godot --headless --fixed-fps 60 -s tests/run_tests.gd -- tricks save   # some suites
 ```
 
-Last full run: 1379 checks, 0 failed.
+Last full run: 1449 checks, 0 failed.
 
 | Suites | Checks | What they look at |
 |---|---|---|
@@ -90,19 +85,18 @@ Last full run: 1379 checks, 0 failed.
 | challenges | 253 | valid data, no reward for just standing there, timers, drops, areas, restarts, rewards paid once |
 | runs | 36 | a bot plays every challenge to the end with the real ball, including all seven daily ones |
 | world, sound | 253 | all places reachable and solid, pickups, ramps, falling out of the world; sounds, loops, mix |
-| interface | 516 | every button does something, back always leads back, every screen fits four window shapes at two sizes, gamepad focus, touch |
-| save, boot | 60 | progress and settings survive a restart and damaged files; the game starts from the real first scene |
+| interface | 587 | every button on every screen answers a finger, lists scroll, several fingers at once, camera cutouts, the stick, the back button, four screen shapes at two sizes, gamepad focus, the cheat |
+| save, boot | 59 | progress and settings survive a restart and damaged files; the game starts from the real first scene |
 
 ## Good to know
 
-- **Frame rate is not measured on a real graphics card.** The machine this was made on has none. Scripts, animation and physics take under 2 ms per frame there; the plaza, the busiest place, needs about 1100 draw calls on high and 570 on low settings.
-- **Android is not tested on a phone.** The package builds and is signed, the touch layout and the mobile renderer were checked on a desktop. Phones start on light settings.
-- **Windows was built, not started.** Its packed data boots fine in the Linux engine. The Linux build was played with mouse and keyboard.
+- **Not tested on a phone yet.** The package builds and is signed; touch was tested with simulated fingers, camera cutout included, and the look with the phone renderer on a computer.
+- **Frame rate is not measured on a phone.** Scripts, animation and physics take under 2 ms per frame on the machine this was made on; the plaza, the busiest place, needs about 370 draw calls on the settings a phone starts with. If it stutters, lower *3D resolution* and *Effects* first.
 - **Nobody has listened to the audio yet.** It is computed by code and was checked by measurement only: tuning, loops, levels.
-- Gamepad and touch input were tested with simulated events, not with a pad or a phone in hand.
+- Gamepad input was tested with simulated events, not with a pad in hand.
 - If the game is killed rather than closed, up to 20 seconds of progress are lost.
 
-Not made: more trick footage (upper-body motion of most tricks is authored by hand, only walking, running, idling and gestures come from motion capture), replays or a photo mode, online features, other languages, a browser version, district streaming (the whole city fits in memory).
+Not made: more trick footage (upper-body motion of most tricks is authored by hand, only walking, running, idling and gestures come from motion capture), replays or a photo mode, online features, other languages, district streaming (the whole city fits in memory).
 
 ## Credits
 

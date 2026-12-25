@@ -22,7 +22,7 @@ func build() -> void:
 
 func refresh() -> void:
 	_avatar.wear(Progress.look())
-	Closet.dress_ball(_ball, Progress.data.ball)
+	Closet.dress_ball(_ball, Progress.ball())
 
 
 ## Moves in on what is being changed.

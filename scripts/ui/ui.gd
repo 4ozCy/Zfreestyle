@@ -37,6 +37,7 @@ static func button(parent: Node, text: String, pressed: Callable, style := "") -
 	var b := Button.new()
 	b.text = text
 	b.theme_type_variation = style
+	b.mouse_filter = Control.MOUSE_FILTER_PASS  # lets a swipe that starts on it scroll the list
 	b.pressed.connect(pressed)
 	parent.add_child(b)
 	return b
@@ -72,6 +73,7 @@ static func column(parent: Node, gap := 10) -> VBoxContainer:
 static func panel(parent: Node, style := "Card") -> VBoxContainer:
 	var p := PanelContainer.new()
 	p.theme_type_variation = style
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
 	parent.add_child(p)
 	return column(p)
 
@@ -118,7 +120,7 @@ static func key(action: String) -> String:
 static func with_keys(text: String) -> String:
 	for action: String in Settings.ACTIONS:
 		text = text.replace("{%s}" % action, key(action))
-	return text.replace("{move}", "the stick" if Settings.use_touch() else "the left stick" if Settings.device == Settings.Device.GAMEPAD else "WASD")
+	return text.replace("{move}", "the stick" if Settings.use_touch() else "the left stick")
 
 
 static func bar(parent: Node, ratio: float, height := 5.0, color := ACCENT) -> ProgressBar:

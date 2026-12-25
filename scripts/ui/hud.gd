@@ -57,7 +57,7 @@ func _arrange() -> void:
 	$Where.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT if touch else Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE, 24)
 	$Where.position.x = 14
 	$Challenge.position.x = 252 if touch else 36
-	_combo.offset_right = -336.0 if touch else -44.0
+	_combo.offset_right = -336.0 * float(Settings.values.touch_scale) if touch else -44.0
 	_combo.offset_left = _combo.offset_right - 376.0
 
 
