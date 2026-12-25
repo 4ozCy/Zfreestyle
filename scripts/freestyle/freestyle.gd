@@ -295,6 +295,10 @@ func _options(r: Request, ball: Trick.Ball, quiet := false) -> Array[Trick]:
 			locked_trick.emit(out.filter(func(x: Trick) -> bool: return x.direction == d and not allowed(x))[0])
 		if not open.is_empty():
 			return open
+		if since_previous < 0.6:  # the follow-up is still locked: the plain move it would replace
+			open = Tricks.matching(r.button, r.control, d, ball, &"").filter(allowed)
+			if not open.is_empty():
+				return open
 	return out.filter(allowed)
 
 
@@ -453,7 +457,7 @@ func _sustain(i: int, e: Dictionary) -> void:
 			root_accel = 30.0
 		"turn":
 			var k := smoothstep(e.t, e.until - 0.02, t)
-			body.heading = _heading0 + deg_to_rad(e.yaw) * SIDE[side] * k
+			body.heading = _heading0 + deg_to_rad(lerpf(e.get("from", 0.0), e.yaw, k)) * SIDE[side]
 
 
 func _fire(e: Dictionary, i: int) -> void:

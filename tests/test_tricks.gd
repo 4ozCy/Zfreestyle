@@ -63,6 +63,10 @@ func test_tricks_differ() -> void:
 		check(not seen.has(key), "%s does not copy the movement of %s" % [t.title, seen.get(key, "")])
 		seen[key] = t.title
 		check(t.tip != "" and t.points > 0, "%s has a description and a value" % t.title)
+	var ground := Tricks.all.filter(func(t: Trick) -> bool: return t.category == Trick.Category.GROUND)
+	for t: Trick in ground:
+		if t.follows.is_empty():
+			check(ground.any(func(o: Trick) -> bool: return t.id in o.follows and o.button == "trick" and o.direction == "N"), "%s flows into something on a second press" % t.title)
 	var inputs := {}
 	for t in Tricks.all:
 		if t.follows.is_empty() and t.ball == Trick.Ball.GROUND:
@@ -125,6 +129,33 @@ func test_locked_and_unreachable() -> void:
 	p.play.press("trick")
 	await seconds(1)
 	check(p.play.combo.is_empty(), "no trick without a ball in reach")
+
+
+## A follow-up that is still locked must not swallow the press: the plain move comes instead.
+func test_locked_follow_up_gives_the_plain_move() -> void:
+	var p := new_player()
+	p.play.tier = 0
+	p.play.previous = &"scissors"
+	p.play.since_previous = 0.1
+	check(p.play.preview("trick", false, "N").id == &"stepover", "a rookie gets a stepover after the scissors")
+	p.play.tier = 1
+	check(p.play.preview("trick", false, "N").id == &"heel_chop", "a street player gets the heel chop")
+
+
+func test_two_presses_make_a_chain() -> void:
+	floor_box()
+	var p := new_player()
+	p.play.tier = 4
+	var done := []
+	p.play.trick_landed.connect(func(t: Trick, _q: int) -> void: done.append(t.id))
+	await seconds(0.8)
+	p.play.press("trick", true, "S")
+	await seconds(0.05)
+	p.play.release("trick")
+	await seconds(0.3)
+	p.play.press("trick")  # while the first move is still running
+	await seconds(1.4)
+	check(done == [&"la_croqueta", &"double_croqueta"], "two presses gave %s" % [done])
 
 
 func test_stall_needs_balance() -> void:

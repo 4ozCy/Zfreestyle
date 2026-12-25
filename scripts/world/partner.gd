@@ -14,7 +14,7 @@ const PASS_SPEED := 11.0  ## anything faster is a shot
 const ARRIVAL := 3.8  ## speed at which a pass reaches the feet, metres per second
 const LEASH := 9.0  ## the game is over when the player walks further away
 const PATIENCE := 7.0  ## seconds they wait for another pass
-const ON_THE_GROUND: Array = [[&"stepover"], [&"drag_back"], [&"scissors"], [&"ball_roll"], [&"elastico"], [&"la_croqueta"], [&"toe_taps"], [&"body_feint", &"stepover"], [&"ball_roll", &"drag_back"]]
+const ON_THE_GROUND: Array = [[&"stepover"], [&"drag_back"], [&"scissors"], [&"ball_roll"], [&"elastico"], [&"la_croqueta"], [&"toe_taps"], [&"body_feint", &"fake_shot"], [&"ball_roll", &"roll_stepover"], [&"scissors", &"heel_chop"], [&"toe_taps", &"foundations"], [&"la_croqueta", &"double_croqueta"]]
 const IN_THE_AIR: Array = [[&"around_the_world"], [&"crossover"], [&"thigh_juggle"], [&"head_juggle"], [&"hop_the_world"], [&"instep_juggle", &"around_the_world"], [&"foot_stall"], [&"thigh_juggle", &"crossover"]]
 
 var state := State.AWAY
