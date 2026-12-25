@@ -22,7 +22,7 @@ func step(body: Freestyler, ball: Football, delta: float) -> void:
 	if to_ball.length() > REACH or ball.height() > 0.35:
 		return
 	if body.wish.length() < 0.1:
-		if speed < 1.2 and ball_v.length() > 0.3 and _cooldown <= 0.0:  # settle it in front of the feet
+		if speed < 2.6 and ball_v.length() > 0.3 and _cooldown <= 0.0:  # settle it in front of the feet
 			var rest := body.global_position + body.global_basis.z * 0.42
 			var pull := (rest - ball.global_position).slide(Vector3.UP)
 			_touch(ball, (pull * 2.2).limit_length(1.6), to_ball, body, 0.35)
@@ -46,7 +46,7 @@ func step(body: Freestyler, ball: Football, delta: float) -> void:
 	var target := body.global_position + dir * (pace * interval + LEAD_DISTANCE + pace * 0.05)
 	var v := (target - ball.global_position).slide(Vector3.UP) / interval
 	v += v.normalized() * ball.surface.roll_drag * interval * 0.5
-	_touch(ball, v.limit_length(9.5), to_ball, body, interval * 0.55)
+	_touch(ball, v.limit_length(pace * (1.2 if turning else 1.4)), to_ball, body, interval * 0.55)
 
 
 func _touch(ball: Football, v: Vector3, to_ball: Vector3, body: Freestyler, pause: float) -> void:

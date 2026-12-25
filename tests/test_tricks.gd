@@ -1,0 +1,116 @@
+extends "res://tests/test_case.gd"
+## Every trick is performed for real by a bot on its own patch of floor; then the rules around tricks.
+
+func test_every_trick_lands() -> void:
+	floor_box()
+	check(Tricks.all.size() >= 20, "at least 20 tricks, the catalogue has %d" % Tricks.all.size())
+	var rows := {}
+	for k in Tricks.all.size():
+		var trick := Tricks.all[k]
+		var p := new_player(Vector3((k % 7) * 10 - 30, 0, k / 7 * 10 - 30), k + 1)
+		var routine: Array[StringName] = [trick.id]
+		if not trick.follows.is_empty():
+			routine.push_front(trick.follows[0])
+		bot(p, routine)
+		var row := {"landed": 0, "failed": 0, "gap": 0.0}
+		rows[trick] = row
+		p.play.trick_landed.connect(func(t: Trick, _q: int) -> void: row.landed += 1 if t == trick else 0)
+		p.play.trick_failed.connect(func(t: Trick, _why: String) -> void: row.failed += 1 if t == trick else 0)
+		p.play.touched.connect(func(part: StringName, side: int, _q: int) -> void:
+			row.landed += 1 if trick.is_basic() and part == trick.part else 0
+			if part == &"foot":  # the boot is where the ball is struck
+				row.gap = maxf(row.gap, p.avatar.rig.foot_world[side].distance_to(p.ball.global_position)))
+	await seconds(9)
+	for trick: Trick in rows:
+		check(rows[trick].landed >= 2, "%s landed %d times (%d failures)" % [trick.title, rows[trick].landed, rows[trick].failed])
+		check(rows[trick].gap < 0.42, "%s: boot %.2f m from the ball at contact" % [trick.title, rows[trick].gap])
+
+
+func test_tricks_differ() -> void:
+	var seen := {}
+	for t in Tricks.all:
+		var key := str(t.events, t.keys)
+		check(not seen.has(key), "%s does not copy the movement of %s" % [t.title, seen.get(key, "")])
+		seen[key] = t.title
+		check(t.tip != "" and t.points > 0, "%s has a description and a value" % t.title)
+	var inputs := {}
+	for t in Tricks.all:
+		if t.follows.is_empty() and t.ball == Trick.Ball.GROUND:
+			var key := "%s%s%s" % [t.button, t.control, t.direction]
+			check(not inputs.has(key), "%s has an input of its own" % t.title)
+			inputs[key] = true
+
+
+## The same press grades from perfect to failure as it moves away from the right moment.
+func test_timing_grades() -> void:
+	floor_box()
+	var got := {}
+	for error: float in [0.0, 0.08, 0.15]:
+		var p := new_player(Vector3(error * 100, 0, 0))
+		await get_tree().physics_frame
+		p.ball.place(Vector3(error * 100, 1.2, 0.4))
+		var q := [-1]
+		p.play.touched.connect(func(_part: StringName, _side: int, quality: int) -> void:
+			if q[0] < 0:
+				q[0] = quality)
+		p.play.mode = Freestyle.Mode.AIR
+		await until(func() -> bool: return p.ball.fall(0.33).w <= Freestyle.LEAD + error, 1.0)
+		p.play.perform(&"instep_juggle")  # a plain press this early would pick the thigh
+		await seconds(0.5)
+		got[error] = q[0]
+	check(got[0.0] == 3, "on the beat is perfect, got %d" % got[0.0])
+	check(got[0.08] < 3 and got[0.08] >= 1, "slightly early is good or great, got %d" % got[0.08])
+	check(got[0.15] < got[0.08], "earlier still is worse, got %d after %d" % [got[0.15], got[0.08]])
+
+
+func test_no_input_drops_the_ball() -> void:
+	floor_box()
+	var p := new_player()
+	var log := {"grounded": 0, "banked": -1, "clean": true}
+	p.play.ball_grounded.connect(func() -> void: log.grounded += 1)
+	p.play.combo_banked.connect(func(_c: Combo, points: int, clean: bool) -> void:
+		log.banked = points
+		log.clean = clean)
+	await seconds(0.5)
+	p.play.perform(&"toe_flick")
+	await seconds(3.5)
+	check(log.grounded == 1, "the ball reaches the floor once")
+	check(log.banked > 0 and not log.clean, "the combo ends without the clean bonus")
+	check(p.play.combo.is_empty(), "a new combo starts empty")
+
+
+func test_locked_and_unreachable() -> void:
+	floor_box()
+	var p := new_player()
+	var locked := []
+	p.play.locked_trick.connect(func(t: Trick) -> void: locked.append(t.id))
+	p.play.tier = 0
+	await seconds(0.5)
+	p.play.press("jump", true, "N")  # two-foot hop flick, opens at tier 1
+	await seconds(0.8)
+	check(&"hop_flick" in locked, "a locked trick reports itself")
+	check(p.play.previous != &"hop_flick", "and is not performed")
+	p.ball.place(Vector3(0, 0.12, 4))
+	await seconds(0.3)
+	p.play.press("trick")
+	await seconds(1)
+	check(p.play.combo.is_empty(), "no trick without a ball in reach")
+
+
+func test_stall_needs_balance() -> void:
+	floor_box()
+	var held := {}
+	for steer: bool in [true, false]:
+		var p := new_player(Vector3(0 if steer else 10, 0, 0))
+		var b := bot(p, [&"foot_stall"], false)
+		b.stall_for = 6.0
+		var best := [0.0]
+		p.play.stall_held.connect(func(_part: StringName, s: float) -> void: best[0] = maxf(best[0], s))
+		await until(func() -> bool: return p.play.mode == Freestyle.Mode.STALL, 6.0)
+		if not steer:
+			b.set_physics_process(false)
+			p.wish = Vector3.ZERO
+		await seconds(5.5)
+		held[steer] = best[0]
+	check(held[true] > 5.0, "steering holds the stall (%.1f s)" % held[true])
+	check(held[false] < 4.0, "doing nothing loses it (%.1f s)" % held[false])

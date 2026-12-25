@@ -7,6 +7,8 @@ signal landed(strength: float)
 signal stepped(surface: Surface, speed: float)
 signal recovered
 
+const STEP := 0.3  ## highest curb the body walks up without jumping
+
 @export var ball: Football
 @export_group("Speed")
 @export var walk_speed := 1.5
@@ -32,6 +34,7 @@ var _jump_buffer := 0.0
 var _coyote := 0.0
 var _was_on_floor := true
 var _safe_timer := 0.0
+var _lift := 0.0  ## how far the figure still trails behind a step up
 var _g: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _ray := PhysicsRayQueryParameters3D.new()
 
@@ -92,6 +95,8 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= _g * delta
 	var fall := -velocity.y
 	global_basis = Basis(Vector3.UP, heading)
+	if on_floor:
+		_step_up(delta)
 	move_and_slide()
 
 	on_floor = is_on_floor()
@@ -106,10 +111,29 @@ func _physics_process(delta: float) -> void:
 	_was_on_floor = on_floor
 	if global_position.y < -8.0:
 		recover()
+	_lift = move_toward(_lift, 0.0, delta * 1.8)
+	avatar.position.y = _lift
 	var local := global_basis.inverse() * velocity
 	avatar.set_motion(local, close_control or playing, on_floor or playing or play.mode == Freestyle.Mode.AIR, delta)
 	avatar.rig.velocity = velocity
 	_probe_feet()
+
+
+## Lifts the body over curbs and single steps the capsule would bump into.
+func _step_up(delta: float) -> void:
+	var ahead := velocity.slide(Vector3.UP) * delta
+	if ahead.length() < 0.005 or not test_move(global_transform, ahead):
+		return
+	ahead += ahead.normalized() * 0.08
+	var above := global_transform.translated(Vector3.UP * STEP)
+	if test_move(global_transform, Vector3.UP * STEP) or test_move(above, ahead):
+		return
+	var hit := KinematicCollision3D.new()
+	if test_move(above.translated(ahead), Vector3.DOWN * STEP, hit) and hit.get_normal().y > 0.7:
+		var rise := STEP - hit.get_travel().length()
+		if rise > 0.03:
+			global_position.y += rise + 0.01
+			_lift -= rise
 
 
 ## A loose ball bounces off the body; one that is being played passes freely between the limbs.

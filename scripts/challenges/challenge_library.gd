@@ -56,9 +56,9 @@ const TABLE: Array[Dictionary] = [
 	{"id": &"boardwalk_dash", "title": "Boardwalk Dash", "kind": K.TIME_ATTACK, "at": Vector3(-56, 0.1, 57.9), "yaw": 90.0, "xp": 300, "coins": 70,
 		"brief": "Run the boards with the ball at your feet, all the way to the pier.", "time": 38.0, "stages": [{"do": "gates", "width": 3.0, "text": "Reach the pier gate",
 			"points": [Vector3(-46, 0.1, 58.4), Vector3(-36, 0.1, 56.9), Vector3(-26, 0.1, 58.4), Vector3(-16, 0.1, 56.9), Vector3(-6, 0.1, 58.4), Vector3(5, 0.1, 56.9), Vector3(16, 0.1, 58.4), Vector3(26.5, 0.1, 57.4)]}]},
-	{"id": &"skate_line", "title": "Skate Line", "kind": K.TIME_ATTACK, "at": Vector3(59, 0.12, 30), "yaw": 160.0, "xp": 450, "coins": 90, "tier": 1,
-		"brief": "Up the bank, along the deck, down the steps, round the bowl.", "time": 48.0, "stages": [{"do": "gates", "width": 3.2, "text": "Finish the line",
-			"points": [Vector3(60.8, 0.12, 20), Vector3(60.4, 0.12, 6), Vector3(57.6, 0.12, -3.4), Vector3(65, 1.0, -3.4), Vector3(74, 1.0, -3.4), Vector3(78.4, 0.95, -0.3), Vector3(83, 0.12, 8), Vector3(82, 0.12, 20), Vector3(76, 0.12, 31), Vector3(66, 0.12, 29.5)]}]},
+	{"id": &"skate_line", "title": "Skate Line", "kind": K.TIME_ATTACK, "at": Vector3(62, 0.12, 30.5), "yaw": 187.0, "xp": 450, "coins": 90, "tier": 1,
+		"brief": "Round the quarter pipe, up the bank, along the deck, down the steps, round the bowl.", "time": 48.0, "stages": [{"do": "gates", "width": 3.2, "text": "Finish the line",
+			"points": [Vector3(60.8, 0.12, 20), Vector3(60.2, 0.12, 6), Vector3(57.4, 0.12, 1.0), Vector3(55.2, 0.12, -2.8), Vector3(60, 0.64, -3.4), Vector3(74, 1.0, -3.4), Vector3(78.4, 0.95, -0.3), Vector3(83, 0.12, 8), Vector3(82, 0.12, 20), Vector3(76, 0.12, 31), Vector3(66, 0.12, 29.5)]}]},
 	# --- G: ground control ---
 	{"id": &"postage_stamp", "title": "Postage Stamp", "kind": K.GROUND, "at": Vector3(-71.5, 0.14, 13), "yaw": 180.0, "xp": 250, "coins": 60,
 		"brief": "Five different ground tricks and the ball never leaves the circle.", "time": 60.0, "area": 4.0, "stages": [{"do": "unique", "goal": 5, "category": Trick.Category.GROUND, "repeats": 3}]},
@@ -90,7 +90,7 @@ const TABLE: Array[Dictionary] = [
 const DAILY: Array[Dictionary] = [
 	{"brief": "Warm-up day: forty touches, no hurry.", "stages": [{"do": "touches", "goal": 40}]},
 	{"brief": "Footwork day: seven different ground tricks.", "stages": [{"do": "unique", "goal": 7, "category": Trick.Category.GROUND, "repeats": 2}]},
-	{"brief": "Balance day: six seconds on the foot, then three aerials.", "stages": [{"do": "hold", "part": &"foot", "goal": 6}, {"do": "unique", "goal": 3, "category": Trick.Category.AERIAL}]},
+	{"brief": "Balance day: six seconds on the foot, then two Around the Worlds and two Crossovers.", "stages": [{"do": "hold", "part": &"foot", "goal": 6}, {"do": "land", "ids": [&"around_the_world", &"crossover"], "each": 2}]},
 	{"brief": "Shooting day: ten hits on the wall.", "at": Vector3(-97, 0.13, -80), "yaw": 270.0, "stages": [{"do": "targets", "points": Places.TARGETS, "any": true, "goal": 10, "text": "10 hits on any target"}]},
 	{"brief": "Flow day: a clean combo with five different tricks.", "stages": [{"do": "bank", "points": 1200, "unique": 5}]},
 	{"brief": "Flick day: every way to get the ball up.", "stages": [{"do": "land", "ids": [&"toe_flick", &"drag_scoop", &"side_scoop"], "each": 2}]},

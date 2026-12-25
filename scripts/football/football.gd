@@ -29,6 +29,8 @@ var contact_points: PackedVector3Array = []
 var _guide_pos := Vector3.INF
 var _guide_vel := Vector3.ZERO
 var _guide_grip := 0.0
+var _since_bounce := 1.0
+var _last_bounce := 0.0
 var _g := 9.81
 var _ray := PhysicsRayQueryParameters3D.new()
 
@@ -76,6 +78,9 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var w := state.angular_velocity
 	contact_points.clear()
 	on_ground = false
+	_since_bounce += dt
+	var hardest := 0.55
+	var against: Surface
 	for i in state.get_contact_count():
 		var n := state.get_contact_local_normal(i)
 		contact_points.append(state.get_contact_local_position(i))
@@ -84,8 +89,13 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		if n.y > 0.7:
 			on_ground = true
 			surface = s
-		if hit > 0.55:
-			bounced.emit(hit, s)
+		if hit > hardest:
+			hardest = hit
+			against = s
+	if against and (_since_bounce > 0.07 or hardest > _last_bounce * 1.5):  # one impact spans several contacts and steps
+		_since_bounce = 0.0
+		_last_bounce = hardest
+		bounced.emit(hardest, against)
 	if _guide_pos != Vector3.INF:
 		var pull := (_guide_pos - state.transform.origin) * _guide_grip / dt
 		v = _guide_vel + pull.limit_length(6.0)

@@ -530,7 +530,7 @@ func _strike() -> void:
 
 ## Tap = firm pass along the floor, full charge = lofted shot.
 func strike_velocity(aim: Vector3, power: float) -> Vector3:
-	return (aim * lerpf(6.0, 19.0, power) + Vector3.UP * lerpf(0.0, 6.2, smoothstep(0.1, 1.0, power))) * body.ball.touch_strength
+	return (aim * lerpf(6.0, 19.0, power) + Vector3.UP * lerpf(0.0, 7.8, smoothstep(0.1, 1.0, power))) * body.ball.touch_strength
 
 
 # --- keeping the ball ---------------------------------------------------------------------------------
@@ -558,8 +558,13 @@ func _control(delta: float) -> void:
 	dribble.step(body, body.ball, delta)
 	_follow -= delta
 	if body.wish.length() > 0.1:
-		_follow = 0.0
-	elif _follow > 0.0 and ball_distance() > 0.55:  # collect the ball after a trick
+		_follow = 1.2  # after letting go, step after the ball and trap it
+		var gap := (body.ball.global_position + body.ball.linear_velocity * 0.2 - body.global_position).slide(Vector3.UP)
+		if ball_distance() > Dribble.REACH * 0.8 and gap.normalized().dot(body.wish.normalized()) < 0.8:  # turning: reach the ball first, then take it along
+			root_motion = gap.normalized() * body.target_speed() * 1.15
+			root_accel = 30.0
+			body.heading = rotate_toward(body.heading, atan2(gap.x, gap.z), 12.0 * delta)
+	elif _follow > 0.0 and ball_distance() > 0.55:  # collect the ball
 		var gap := (body.ball.global_position + body.ball.linear_velocity * 0.25 - body.global_position).slide(Vector3.UP)
 		root_motion = (gap * 3.0).limit_length(3.4)
 		root_accel = 14.0
