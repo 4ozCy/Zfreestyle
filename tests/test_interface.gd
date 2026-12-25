@@ -224,6 +224,20 @@ func test_focus_survives() -> void:
 
 
 ## Phones are wider than 16:9, old monitors and tablets are not as wide.
+func test_android_back_button() -> void:
+	await _open()
+	check(not ProjectSettings.get_setting("application/config/quit_on_go_back"), "the engine leaves the back button to us")
+	ui.open("settings")
+	ui.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(ui.stack.size() == 1 and ui.stack[0].name == "menu", "it closes a screen")
+	world.enter()
+	ui.close_all()
+	ui.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(ui.stack.size() == 1 and ui.stack[0].name == "pause", "pauses the game")
+	ui.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(ui.stack.is_empty(), "and resumes it")
+
+
 func test_touch_names_the_touch_buttons() -> void:
 	await _open()
 	Settings.set_value("touch_controls", 1)

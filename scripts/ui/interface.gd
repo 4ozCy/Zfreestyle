@@ -202,6 +202,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:  # Android back button
 		if stack.is_empty():
 			open("pause")
+		elif stack.size() == 1 and stack[0].name == "menu":
+			get_tree().quit()
 		else:
 			back()
 	elif what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED] and is_node_ready() and playing() and stack.is_empty() and OS.has_feature("mobile"):

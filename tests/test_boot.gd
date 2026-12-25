@@ -12,5 +12,7 @@ func test_the_game_starts() -> void:
 	check(await until(func() -> bool: return not ui.stack.is_empty() and ui.stack[-1].name == "menu", 2.0), "the menu is open")
 	ui.play()
 	check(await until(func() -> bool: return ui.playing(), 2.0), "and leads into the city")
-	get_tree().paused = false
+	await seconds(0.5)
+	check(ui.stack.size() == 1 and ui.stack[0].name == "confirm", "where a new player is offered the lesson")
+	ui.close_all()  # the dialog has stopped the shared physics space
 	world.free()
