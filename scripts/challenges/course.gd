@@ -39,6 +39,8 @@ func clear() -> void:
 
 func _process(_delta: float) -> void:
 	if _objective and _objective.progress != _drawn:
+		if _objective.progress > _drawn and not _parts.is_empty():
+			Sound.play(&"gate", 1.0, 2.0 ** (mini(int(_objective.progress), 12) / 24.0))
 		_refresh()
 
 

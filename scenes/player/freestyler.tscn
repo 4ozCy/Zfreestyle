@@ -1,29 +1,45 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/player/freestyler.gd" id="1_a1ax8"]
-[ext_resource type="PackedScene" path="res://scenes/player/avatar.tscn" id="2_0swhy"]
-[ext_resource type="Script" path="res://scripts/freestyle/freestyle.gd" id="3_5blju"]
-[ext_resource type="Script" path="res://scripts/freestyle/trick_pose.gd" id="4_oiwck"]
+[ext_resource type="Script" path="res://scripts/player/freestyler.gd" id="1_5blju"]
+[ext_resource type="PackedScene" path="res://scenes/player/avatar.tscn" id="2_oiwck"]
+[ext_resource type="Script" path="res://scripts/freestyle/freestyle.gd" id="3_c3ama"]
+[ext_resource type="Script" path="res://scripts/freestyle/trick_pose.gd" id="4_tjiam"]
+[ext_resource type="Script" path="res://scripts/player/body_feedback.gd" id="5_gg3b0"]
+[ext_resource type="Script" path="res://scripts/world/puffs.gd" id="6_4pd0i"]
 
-[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_c3ama"]
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_whpyx"]
 radius = 0.27
 height = 1.78
 
-[node name="Freestyler" type="CharacterBody3D" unique_id=1762815903]
+[sub_resource type="AudioStreamPolyphonic" id="AudioStreamPolyphonic_857tt"]
+polyphony = 10
+
+[node name="Freestyler" type="CharacterBody3D" unique_id=581847756]
 collision_layer = 2
 collision_mask = 73
 floor_max_angle = 0.87266463
 floor_snap_length = 0.3
-script = ExtResource("1_a1ax8")
+script = ExtResource("1_5blju")
 
-[node name="Shape" type="CollisionShape3D" parent="." unique_id=1024873441]
+[node name="Shape" type="CollisionShape3D" parent="." unique_id=1285131575]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.89, 0)
-shape = SubResource("CapsuleShape3D_c3ama")
+shape = SubResource("CapsuleShape3D_whpyx")
 
-[node name="Avatar" parent="." unique_id=1682013833 instance=ExtResource("2_0swhy")]
+[node name="Avatar" parent="." unique_id=1682013833 instance=ExtResource("2_oiwck")]
 
-[node name="Freestyle" type="Node" parent="." unique_id=1456901411]
-script = ExtResource("3_5blju")
+[node name="Freestyle" type="Node" parent="." unique_id=1276086622]
+script = ExtResource("3_c3ama")
 
-[node name="TrickPose" type="Node" parent="." unique_id=1595456643]
-script = ExtResource("4_oiwck")
+[node name="TrickPose" type="Node" parent="." unique_id=1671196574]
+script = ExtResource("4_tjiam")
+
+[node name="Feedback" type="AudioStreamPlayer3D" parent="." unique_id=1174608127]
+stream = SubResource("AudioStreamPolyphonic_857tt")
+unit_size = 4.0
+max_distance = 60.0
+panning_strength = 0.7
+bus = &"Effects"
+script = ExtResource("5_gg3b0")
+
+[node name="Puffs" type="Node3D" parent="Feedback" unique_id=1475783584]
+script = ExtResource("6_4pd0i")

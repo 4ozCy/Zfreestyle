@@ -27,11 +27,24 @@ func _ready() -> void:
 			curve.add_point(Vector3(p[0], 0.08, p[1]))
 		for i in walkers_per_loop:
 			_people.append({"curve": curve, "start": curve.get_baked_length() * (i + 0.37 * (i % 2)) / walkers_per_loop, "act": "walk", "body": null})
+	Events.combo_banked.connect(func(_c: Combo, points: int, clean: bool) -> void:
+		if clean and points >= 400:
+			_applaud(clampf(points / 6000.0, 0.35, 1.0)))
+	Events.challenge_finished.connect(func(_c: Challenge, passed: bool, _r: Dictionary) -> void:
+		if passed:
+			_applaud(1.0))
 	for i in pool_size:
 		var b := BYSTANDER.instantiate() as Bystander
 		add_child(b)
 		b.leave()
 		_bodies.append(b)
+
+
+## Clapping, as loud as there are people close enough to watch.
+func _applaud(volume: float) -> void:
+	var player: Node3D = get_tree().get_first_node_in_group("player")
+	var watching := _bodies.filter(func(b: Bystander) -> bool: return b.visible and b.global_position.distance_to(player.global_position) < Bystander.CHEER_RANGE).size()
+	Sound.play(&"applause", volume * minf(watching / 4.0, 1.0), 1.0, 2.0)
 
 
 func _physics_process(delta: float) -> void:

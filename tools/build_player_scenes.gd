@@ -20,6 +20,28 @@ func shape(s: Shape3D) -> CollisionShape3D:
 	return c
 
 
+## A positional sound source that can play several sounds at once.
+func voices(title: String, script: String, reach: float) -> AudioStreamPlayer3D:
+	var v := AudioStreamPlayer3D.new()
+	v.name = title
+	if script:
+		v.set_script(load(script))
+	v.stream = AudioStreamPolyphonic.new()
+	v.stream.polyphony = 10
+	v.unit_size = reach
+	v.max_distance = 60.0
+	v.panning_strength = 0.7
+	v.bus = &"Effects"
+	return v
+
+
+func puffs() -> Node3D:
+	var p := Node3D.new()
+	p.name = "Puffs"
+	p.set_script(load("res://scripts/world/puffs.gd"))
+	return p
+
+
 func _initialize() -> void:
 	var ball := RigidBody3D.new()
 	ball.name = "Football"
@@ -54,6 +76,23 @@ func _initialize() -> void:
 	mat.resource_local_to_scene = true
 	mesh.material_override = mat
 	own(ball, mesh)
+	var trail := MeshInstance3D.new()
+	trail.name = "Trail"
+	trail.set_script(load("res://scripts/football/ball_trail.gd"))
+	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ribbon := StandardMaterial3D.new()
+	ribbon.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ribbon.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ribbon.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ribbon.vertex_color_use_as_albedo = true
+	trail.material_override = ribbon
+	own(ball, trail)
+	var voice := own(ball, voices("Feedback", "res://scripts/football/ball_feedback.gd", 5.0))
+	var roll := voices("Roll", "", 4.0)
+	roll.stream = null
+	roll.volume_db = -80.0
+	own(ball, roll, voice)
+	own(ball, puffs(), voice)
 	save(ball, "res://scenes/football/football.tscn")
 
 	var body := CharacterBody3D.new()
@@ -79,6 +118,7 @@ func _initialize() -> void:
 	pose.name = "TrickPose"
 	pose.set_script(load("res://scripts/freestyle/trick_pose.gd"))
 	own(body, pose)
+	own(body, puffs(), own(body, voices("Feedback", "res://scripts/player/body_feedback.gd", 4.0)))
 	save(body, "res://scenes/player/freestyler.tscn")
 
 	var player: Node = load("res://scenes/player/freestyler.tscn").instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)

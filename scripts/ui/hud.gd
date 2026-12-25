@@ -11,8 +11,12 @@ var world: World:
 		$Challenge.world = value
 		$BallGuide.play = value.player.play
 		$BallGuide.ball = value.ball
-		value.runner.stage_cleared.connect(func(text: String) -> void: _show_pop("Next part", text, Ui.GOOD, 1.6))
-		value.runner.stumbled.connect(func(text: String) -> void: _show_pop("Dropped", text, Ui.BAD, 1.6))
+		value.runner.stage_cleared.connect(func(text: String) -> void:
+			Sound.play(&"stage")
+			_show_pop("Next part", text, Ui.GOOD, 1.6))
+		value.runner.stumbled.connect(func(text: String) -> void:
+			Sound.play(&"drop", 0.8, 1.0, 0.5)
+			_show_pop("Dropped", text, Ui.BAD, 1.6))
 var _hint_key := ""
 var _next_milestone := 0
 var _combo_fade: Tween

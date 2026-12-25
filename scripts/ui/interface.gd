@@ -39,6 +39,7 @@ func _ready() -> void:
 func open(name: String, args := {}) -> Screen:
 	if not stack.is_empty() and stack[-1].name == name:
 		return stack[-1]
+	Sound.menu(&"open")
 	var s := SCREENS[name].instantiate() as Screen
 	s.name = name
 	s.interface = self
@@ -55,6 +56,7 @@ func open(name: String, args := {}) -> Screen:
 func back() -> void:
 	if stack.is_empty() or stack[-1].back() or stack.size() == 1 and stack[0].name == "menu":
 		return
+	Sound.menu(&"back")
 	stack.pop_back().leave()
 	if not stack.is_empty():
 		stack[-1].show()

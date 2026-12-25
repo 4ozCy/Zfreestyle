@@ -6,6 +6,7 @@ var world: World
 var practising: Trick
 var _shown := ""
 var _landed := 0
+var _ticked := 0  ## last of the final seconds that was heard
 
 @onready var _title: Label = $Column/Head/Title
 @onready var _time: Label = $Column/Head/Time
@@ -51,6 +52,9 @@ func _process(_delta: float) -> void:
 		var left := runner.time_left()
 		_time.text = Ui.clock(ceilf(left)) if left >= 10.0 else "%.1f" % left
 		_time.modulate = Ui.BAD if left < 10.0 else Color.WHITE
+		if left < 5.0 and left > 0.0 and ceili(left) != _ticked:
+			_ticked = ceili(left)
+			Sound.play(&"tick")
 	else:
 		_time.text = Ui.clock(runner.clock)
 		_time.modulate = Color.WHITE

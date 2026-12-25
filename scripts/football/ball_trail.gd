@@ -1,0 +1,51 @@
+class_name BallTrail
+extends MeshInstance3D
+## A short ribbon behind hard shots, and in gold behind difficult tricks that were hit well.
+
+const LENGTH := 12
+const GOLD := Color(1.0, 0.76, 0.36)
+
+var _points: PackedVector3Array = []
+var _shine := 0.0
+
+@onready var _ball: Football = get_parent()
+
+
+func _ready() -> void:
+	top_level = true
+	mesh = ImmediateMesh.new()
+	Events.trick_done.connect(func(t: Trick, quality: int) -> void:
+		if quality >= 2 and t.difficulty >= 3:
+			_shine = 0.4 + 0.2 * (quality - 1))
+
+
+func _process(delta: float) -> void:
+	_shine = move_toward(_shine, 0.0, delta * 0.7)
+	var ribbon: ImmediateMesh = mesh
+	ribbon.clear_surfaces()
+	var speed := _ball.linear_velocity.length()
+	var power := maxf(smoothstep(9.0, 17.0, speed) * 0.55, _shine * smoothstep(1.0, 3.0, speed))
+	var camera := get_viewport().get_camera_3d()
+	if power < 0.03 or camera == null or Settings.values.effects_quality == 0:
+		_points.clear()
+		return
+	var at := _ball.get_global_transform_interpolated().origin
+	if not _points.is_empty() and _points[0].distance_to(at) > 2.5:  # the ball was moved, not kicked
+		_points.clear()
+	_points.insert(0, at)
+	if _points.size() > LENGTH:
+		_points.resize(LENGTH)
+	if _points.size() < 3:
+		return
+	var color := Color.WHITE.lerp(GOLD, clampf(_shine * 3.0, 0.0, 1.0))
+	ribbon.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in _points.size():
+		var p := _points[i]
+		var along := _points[maxi(i - 1, 0)] - _points[mini(i + 1, _points.size() - 1)]
+		var side := along.cross(camera.global_position - p).normalized() * Football.RADIUS * 0.8
+		var left := 1.0 - float(i) / (_points.size() - 1)
+		color.a = power * left * left
+		for s: float in [-left, left]:
+			ribbon.surface_set_color(color)
+			ribbon.surface_add_vertex(p + side * s)
+	ribbon.surface_end()
