@@ -11,7 +11,9 @@ const LANES: Array[float] = [0.0, 0.8, -0.8, 1.4, -1.4]  ## metres beside the ro
 const FORESIGHT := 1.8  ## seconds a walker looks ahead for others in the way
 
 var velocity := Vector3.ZERO
-var others: Array[Bystander] = []  ## everyone to keep clear of, themselves included
+var others: Array[Node3D] = []  ## everyone to keep clear of, themselves included
+var look := {}
+var away := false  ## a Partner plays in their place
 
 var _person := {}
 var _along := 0.0  ## where on the route the point they head for is
@@ -58,15 +60,14 @@ func _ready() -> void:
 func enter(person: Dictionary) -> void:
 	_person = person
 	_rng.seed = 100 + int(person.index)
-	avatar.wear(Wardrobe.random_look(_rng))
+	look = Wardrobe.random_look(_rng)
+	avatar.wear(look)
 	_cast_shadow(false)
 	avatar.scale = Vector3.ONE * _rng.randf_range(0.93, 1.05)
 	_watching = 0.0
 	_gesture_in = _rng.randf_range(0.5, 4.0)
 	if person.has("curve"):
-		_along = person.curve.get_closest_offset(person.at) + LEAD
-		_lane = 0.0
-		_blocked = false
+		_rejoin(person.at)
 		_pace = Crowd.PACE * _rng.randf_range(0.85, 1.12)
 		var ahead := _route(0.0)
 		_heading = atan2(ahead.x - person.at.x, ahead.z - person.at.z)
@@ -74,10 +75,45 @@ func enter(person: Dictionary) -> void:
 		_heading = person.yaw
 		_home_yaw = person.yaw
 	global_transform = Transform3D(Basis(Vector3.UP, _heading), _on_ground(person.at) if person.has("curve") else person.at)
+	_appear()
+
+
+func _appear() -> void:
+	_speed = 0.0
 	reset_physics_interpolation()
 	show()
 	process_mode = Node.PROCESS_MODE_INHERIT
 	collision_layer = 8
+
+
+func _rejoin(at: Vector3) -> void:
+	_along = _person.curve.get_closest_offset(Vector3(at.x, _person.curve.get_point_position(0).y, at.z)) + LEAD
+	_lane = 0.0
+	_blocked = false
+
+
+## Leaves the stage to a Partner who looks the same.
+func step_out() -> void:
+	leave()
+	away = true
+
+
+func step_back(at: Vector3, heading: float) -> void:
+	away = false
+	_heading = heading
+	_floor = at.y
+	if _person.has("curve"):
+		_rejoin(at)
+	global_transform = Transform3D(Basis(Vector3.UP, heading), at)
+	_appear()
+
+
+## Where they belong, seen from there: their spot, or the closest point of their route.
+func home(from: Vector3) -> Vector3:
+	if not _person.has("curve"):
+		return _person.at
+	var curve: Curve3D = _person.curve
+	return curve.get_closest_point(Vector3(from.x, curve.get_point_position(0).y, from.z))
 
 
 ## Only people close to the camera cast shadows and move at the full rate.

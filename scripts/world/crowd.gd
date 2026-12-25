@@ -12,6 +12,8 @@ const BYSTANDER := preload("res://scenes/world/bystander.tscn")
 @export var walks: Array = []  ## closed loops of [x, z]
 @export var walkers_per_loop := 3
 
+var avoid: Array[Node3D] = []  ## everybody walkers keep clear of
+
 var _people: Array[Dictionary] = []
 var _bodies: Array[Bystander] = []
 var _clock := 0.0
@@ -38,7 +40,12 @@ func _ready() -> void:
 		add_child(b)
 		b.leave()
 		_bodies.append(b)
-		b.others = _bodies
+		b.others = avoid
+		avoid.append(b)
+
+
+func bodies() -> Array[Bystander]:
+	return _bodies
 
 
 ## Clapping, as loud as there are people close enough to watch.
@@ -71,7 +78,7 @@ func _physics_process(delta: float) -> void:
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.far < b.far)
 	near.resize(mini(near.size(), BODIES[Settings.values.effects_quality]))
 	for p in _people:
-		if p.body and not p in near:
+		if p.body and not p in near and not p.body.away:
 			if p.has("curve"):
 				p.start = p.body.progress() - _clock * PACE
 			p.body.leave()
@@ -81,7 +88,7 @@ func _physics_process(delta: float) -> void:
 			p.body.set_distance(p.far)
 		if p.body == null and p.far > 9.0 or p.body == null and _clock < 1.0:  # nobody pops up right beside the player
 			for b in _bodies:
-				if not b.visible:
+				if not b.visible and not b.away:
 					p.body = b
 					b.enter(p)
 					b.set_distance(p.far)

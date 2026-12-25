@@ -15,6 +15,8 @@ var world: World:
 		value.runner.stage_cleared.connect(func(text: String) -> void:
 			Sound.play(&"stage")
 			_show_pop("Next part", text, Ui.GOOD, 1.6))
+		value.partner.rally_ended.connect(func(passes: int, best: bool) -> void:
+			_show_pop("%d passes" % passes, "Your longest yet" if best else "Longest %d" % Progress.data.stats.best_rally, Ui.GOOD if best else Ui.TEXT, 1.6))
 		value.runner.stumbled.connect(func(text: String) -> void:
 			Sound.play(&"drop", 0.8, 1.0, 0.5)
 			_show_pop("Dropped", text, Ui.BAD, 1.6))
@@ -163,6 +165,8 @@ func _process(delta: float) -> void:
 
 
 func _state(play: Freestyle) -> String:
+	if world.partner.together:
+		return "%d passes" % world.partner.rally if world.partner.rally > 1 else ""
 	match play.mode:
 		Freestyle.Mode.AIR:
 			return "%d in the air" % Progress.juggle if Progress.juggle > 1 else ""
@@ -195,7 +199,7 @@ func _update_hints(play: Freestyle) -> void:
 			Freestyle.Mode.GROUND:
 				lines = [[["jump"], play.preview("jump", false, way)], [["trick"], trick], [["touch"], "Strike, hold for power"]]
 			Freestyle.Mode.AIR:
-				lines = [[["touch"], "Keep up"], [["trick"], trick], [["control", "touch"], "Stall"]]
+				lines = [[["touch"], "Pass it over" if play.mate else "Keep up"], [["trick"], trick], [["control", "touch"], "Stall"]]
 			Freestyle.Mode.STALL:
 				if play.stall_part == &"foot":
 					lines = [[["touch"], "Pop up"], [["trick"], trick], [["control", "touch"], "Set down"]]

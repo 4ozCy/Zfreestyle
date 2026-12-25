@@ -143,9 +143,10 @@ func _step_up(delta: float) -> void:
 ## A loose ball bounces off the body; one that is being played passes freely between the limbs.
 func _block_ball() -> void:
 	var loose := play.mode == Freestyle.Mode.FREE
-	if loose and not ball.get_collision_mask_value(2) and play.ball_distance() < 0.55 and ball.global_position.y < global_position.y + 1.9:
+	var bit := 4 if get_collision_layer_value(4) else 2  # people of the crowd have a layer of their own
+	if loose and not ball.get_collision_mask_value(bit) and play.ball_distance() < 0.55 and ball.global_position.y < global_position.y + 1.9:
 		return  # still leaving the body
-	ball.set_collision_mask_value(2, loose)
+	ball.set_collision_mask_value(bit, loose)
 
 
 func _read_floor() -> void:

@@ -203,6 +203,11 @@ func interact() -> void:
 			open("card", {"challenge": ChallengeLibrary.find(world.near.id)})
 		"rest":
 			through_dark(world.rest)
+		"person":
+			world.partner.ask(world.near.id)
+			Events.notice.emit("Flick it up, then %s sends it over" % Ui.key("touch"))
+		"partner":
+			world.partner.leave()
 
 
 func _notification(what: int) -> void:

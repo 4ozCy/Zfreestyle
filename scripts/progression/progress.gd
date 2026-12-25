@@ -12,7 +12,7 @@ const DEFAULTS := {
 	"version": VERSION, "started": false, "xp": 0, "coins": 60, "position": [], "clock": 0.0,
 	"challenges": {}, "tricks": {}, "favourites": [], "items": [], "places": ["plaza"], "pickups": [],
 	"look": {}, "ball": "classic", "daily": {"date": "", "days": 0}, "tutorial": 0,
-	"stats": {"tricks": 0, "touches": 0, "stall_time": 0.0, "best_combo": 0, "best_tricks": 0, "best_juggle": 0, "best_multiplier": 1.0, "combos": 0, "play_time": 0.0, "distance": 0.0},
+	"stats": {"tricks": 0, "touches": 0, "stall_time": 0.0, "best_combo": 0, "best_tricks": 0, "best_juggle": 0, "best_rally": 0, "best_multiplier": 1.0, "combos": 0, "play_time": 0.0, "distance": 0.0},
 }
 
 const NEW_TRICK := {"landed": 0, "points": 0}
@@ -58,6 +58,15 @@ static func _repair(entries: Dictionary, fresh: Dictionary) -> void:
 			entries[id] = SaveFile.conform(fresh, entries[id])
 		else:
 			entries.erase(id)
+
+
+## The ball went over that many times between the player and somebody else. True for a new record.
+func rallied(passes: int) -> bool:
+	if passes <= data.stats.best_rally:
+		return false
+	data.stats.best_rally = passes
+	_dirty = true
+	return true
 
 
 func save() -> void:

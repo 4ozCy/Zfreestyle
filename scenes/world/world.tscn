@@ -14,6 +14,9 @@
 
 [ext_resource type="Script" path="res://scripts/world/feel.gd" id="12"]
 [ext_resource type="Script" path="res://scripts/world/auto_quality.gd" id="13"]
+[ext_resource type="Script" path="res://scripts/world/partner.gd" id="14"]
+[ext_resource type="PackedScene" path="res://scenes/player/freestyler.tscn" id="15"]
+[ext_resource type="Script" path="res://scripts/freestyle/bot.gd" id="16"]
 
 [sub_resource type="PlaneMesh" id="sea"]
 size = Vector2(1400, 700)
@@ -63,6 +66,20 @@ world = NodePath("..")
 
 [node name="Ambience" parent="." node_paths=PackedStringArray("world") instance=ExtResource("11")]
 world = NodePath("..")
+
+[node name="Partner" type="Node" parent="."]
+script = ExtResource("14")
+
+[node name="Body" parent="Partner" instance=ExtResource("15")]
+collision_layer = 8
+collision_mask = 75
+
+[node name="Bot" type="Node" parent="Partner" node_paths=PackedStringArray("body")]
+script = ExtResource("16")
+body = NodePath("../Body")
+loop = false
+sloppiness = 0.03
+stall_for = 0.7
 
 [node name="Feel" type="Node" parent="."]
 script = ExtResource("12")

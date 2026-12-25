@@ -82,12 +82,20 @@ func _physics_process(_delta: float) -> void:
 	_clear = maxf(hit[0] * FAR - 0.05, 0.6)
 
 
+## Metres free for the camera on one side of the body.
+func _room(side: float) -> float:
+	_query.transform = Transform3D(Basis.IDENTITY, body.global_position + Vector3.UP * 0.8)
+	_query.motion = Basis(Vector3.UP, body.heading + PI + side * SIDE_VIEW).z * FAR
+	return get_world_3d().direct_space_state.cast_motion(_query)[0] * FAR
+
+
 func _process(delta: float) -> void:
 	_clock += delta
 	_idle += delta
 	var play := body.play
+	var speed := body.velocity.slide(Vector3.UP).length()
 	var here := body.get_global_transform_interpolated().origin
-	var juggling: bool = body.ball != null and play.mode in [Freestyle.Mode.AIR, Freestyle.Mode.STALL] and Settings.values.ball_camera
+	var juggling: bool = body.ball != null and (play.mode in [Freestyle.Mode.AIR, Freestyle.Mode.STALL] or play.mate != null and speed < 1.0) and Settings.values.ball_camera
 	_framing = move_toward(_framing, 1.0 if juggling else 0.0, delta * 1.6)
 	var k := smoothstep(0.0, 1.0, _framing)
 
@@ -95,17 +103,21 @@ func _process(delta: float) -> void:
 	if body.ball:
 		var ball := body.ball.get_global_transform_interpolated().origin
 		var up := clampf(ball.y - here.y, 0.4, 2.6)
-		target = target.lerp(here.lerp(Vector3(ball.x, here.y, ball.z), 0.35) + Vector3.UP * (0.85 + up * 0.18), k)
+		var middle := here.lerp(Vector3(ball.x, here.y, ball.z), 0.35)
+		if play.mate:  # both in the picture
+			middle = here.lerp(play.mate.body.get_global_transform_interpolated().origin, 0.45)
+		target = target.lerp(middle + Vector3.UP * (0.85 + up * 0.18), k)
 	# vertical motion is filtered harder so steps and hops do not bob the view
 	var ease := 1.0 - exp(-14.0 * delta)
 	_focus.x = lerpf(_focus.x, target.x, ease)
 	_focus.z = lerpf(_focus.z, target.z, ease)
 	_focus.y = lerpf(_focus.y, target.y, 1.0 - exp((-5.0 if body.is_on_floor() else -9.0) * delta))
 
-	var speed := body.velocity.slide(Vector3.UP).length()
 	var behind := angle_difference(yaw, body.heading + PI)
-	if juggling and _framing < 0.05 and _idle > 0.4:
+	if juggling and _side == 0.0 and _idle > 0.4 and (_framing < 0.05 or play.mate):
 		_side = 1.0 if behind < 0.0 else -1.0
+		if play.mate and _room(-_side) > _room(_side) + 0.5:
+			_side = -_side
 	elif not juggling:
 		_side = 0.0
 	if _side != 0.0 and absf(behind) < SIDE_VIEW:
@@ -118,7 +130,7 @@ func _process(delta: float) -> void:
 		if absf(behind) < 2.4:  # running toward the camera should not spin it around
 			yaw += behind * delta * 0.7
 	var p := pitch
-	var want := lerpf(distance, clampf(distance, 2.8, 3.6), k)
+	var want := lerpf(distance, clampf(distance, 2.8, 3.6) if play.mate == null else maxf(distance, 4.4), k)
 	var view_yaw := yaw
 	if not _shot.is_empty():
 		_shot_time += delta

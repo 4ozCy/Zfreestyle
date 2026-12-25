@@ -201,6 +201,8 @@ func caption(name: String) -> String:
 	if name == "touch":
 		if play.mode == Freestyle.Mode.GROUND:
 			return "Strike"
+		if play.mate and play.mode == Freestyle.Mode.AIR and not _on.has("control"):
+			return "Pass over"
 		if play.mode == Freestyle.Mode.STALL:
 			return "Set down" if _on.has("control") and play.stall_part == &"foot" else "Pop up"
 	var trick := play.preview(name, _on.has("control"), PlayerInput.direction())

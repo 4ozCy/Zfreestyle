@@ -11,10 +11,11 @@ enum Mode { MENU, PLAY }
 const SPOT := preload("res://scenes/world/challenge_spot.tscn")
 const PICKUP := preload("res://scenes/world/pickup.tscn")
 const REACH := 1.9
+const TALK := 2.5  ## metres at which a person can be asked
 const DEMO: Array[StringName] = [&"toe_flick", &"around_the_world", &"crossover", &"thigh_juggle", &"hop_the_world", &"head_juggle", &"air_elastico", &"foot_stall", &"elastico", &"roulette"]
 
 var mode := Mode.MENU
-var near := {}  ## {"kind": "challenge" | "rest", "id", "title", "hint"}
+var near := {}  ## {"kind": "challenge" | "rest" | "person" | "partner", "id", "title", "hint"}
 var district: StringName = &""
 var place := ""
 var _look_around := 0.0
@@ -27,6 +28,7 @@ var _demo: Bot
 @onready var camera: FollowCamera = $Player/Camera
 @onready var control: PlayerInput = $Player/Input
 @onready var runner: ChallengeRunner = $Runner
+@onready var partner: Partner = $Partner
 @onready var daylight: Daylight = $Daylight
 @onready var menu_camera: Camera3D = $MenuCamera
 
@@ -166,6 +168,8 @@ func _explore() -> void:
 
 
 func _closest(at: Vector3) -> Dictionary:
+	if partner.together:
+		return {"kind": "partner", "title": "Stop playing", "hint": "Keepy uppy"}
 	var best := {}
 	var reach := REACH
 	for s: ChallengeSpot in $Spots.get_children():
@@ -178,6 +182,10 @@ func _closest(at: Vector3) -> Dictionary:
 		if far < reach:
 			reach = far
 			best = {"kind": "rest", "id": id, "title": "Take a break", "hint": "Moves the day on"}
+	if best.is_empty():
+		var b := partner.candidate(at, TALK)
+		if b:
+			best = {"kind": "person", "id": b, "title": "Play keepy uppy", "hint": "Ask them to join in"}
 	return best
 
 

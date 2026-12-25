@@ -18,6 +18,17 @@ var _error := 0.0
 var _home := Vector3.INF
 
 
+## Plays something else from here, once.
+func start(tricks: Array[StringName]) -> void:
+	routine = tricks
+	loop = false
+	index = 0
+	_touches = 0
+	_wait = 0.0
+	_home = Vector3.INF
+	set_physics_process(true)
+
+
 func _physics_process(delta: float) -> void:
 	var play := body.play
 	if body.ball == null or routine.is_empty():
@@ -45,6 +56,7 @@ func _balance(play: Freestyle) -> void:
 	if play.stall_part == &"sole":
 		body.wish = Vector3.ZERO
 	if play.stall_time > stall_for:
+		body.wish = Vector3.ZERO  # a held direction would carry the ball away
 		var next := _next()
 		if next and next.ball == Trick.Ball.GROUND and not next.stall:  # set it down for the next ground trick
 			play.press("touch", true)

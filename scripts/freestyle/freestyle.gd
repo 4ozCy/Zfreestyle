@@ -13,6 +13,7 @@ signal ball_grounded
 signal combo_changed(combo: Combo)
 signal combo_banked(combo: Combo, points: int, clean: bool)
 signal locked_trick(trick: Trick)
+signal passed  ## a touch has sent the ball over to the mate
 
 enum Mode { FREE, GROUND, AIR, STALL }
 
@@ -26,6 +27,7 @@ const STEP_SPEED: Array[float] = [3.0, 2.5, 1.9]
 const BALANCE_SCALE: Array[float] = [0.6, 1.0, 1.4]
 const SIDE: Array[float] = [1.0, -1.0]
 const HELD_BONUS := 0.74  ## extra apex while the touch button is held
+const APART := 2.7  ## metres between two who keep it up together
 const DRIFT := 0.75  ## metres a held direction moves the next landing point
 ## part -> [instability, reach of the offset in metres, pop-up apex above the ball]
 const STALLS := {
@@ -61,6 +63,8 @@ var root_accel := 24.0
 var assist := 1
 var tier := 4  ## highest unlocked progression tier
 var dribble := Dribble.new()
+var mate: Freestyle  ## plain touches in the air go over to them
+var hands_off := false  ## leaves a ball that comes near to the others
 var rng := RandomNumberGenerator.new()
 
 var _request: Request
@@ -79,6 +83,7 @@ var _lowering := false
 var _balance_v := Vector2.ZERO
 var _power := 0.0
 var _follow := 0.0
+var _sent := false
 
 @onready var body: Freestyler = owner
 
@@ -123,6 +128,20 @@ func cancel() -> void:
 	mode = Mode.FREE
 
 
+## Ends the combo on a good note.
+func finish() -> void:
+	_land_pending()
+	_bank(true)
+
+
+## The ball is on its way over from the mate: get under it.
+func receive() -> void:
+	mode = Mode.AIR
+	since_previous = 99.0
+	_bounces = 0
+	_lowering = false
+
+
 func allowed(trick: Trick) -> bool:
 	return trick.tier <= tier
 
@@ -152,6 +171,9 @@ func step(delta: float) -> void:
 		combo.duration += delta
 	if charge >= 0.0:
 		charge += delta
+	if mate and cur == null and (mode == Mode.AIR or mode == Mode.FREE and body.wish == Vector3.ZERO):
+		var over := mate.body.global_position - body.global_position
+		body.heading = rotate_toward(body.heading, atan2(over.x, over.z), 5.0 * delta)
 	_track(delta)
 	if _request:
 		_request.age += delta
@@ -184,7 +206,7 @@ func _track(delta: float) -> void:
 	match mode:
 		Mode.FREE:
 			var closing := (ball.linear_velocity - body.velocity).length()
-			if distance < 1.1 and ball.height() < 0.35 and closing < 6.5 and body.is_on_floor():
+			if cur == null and not hands_off and distance < 1.1 and ball.height() < 0.35 and closing < 6.5 and body.is_on_floor():
 				mode = Mode.GROUND
 		Mode.GROUND:
 			if cur == null and (distance > 2.6 or ball.height() > 1.0):
@@ -445,6 +467,12 @@ func _fire(e: Dictionary, i: int) -> void:
 			_launch(e.apex, e.to)
 			if cur.ball == Trick.Ball.AIR and i <= 1 and t < 0.05:
 				_register_touch()
+			if _sent:
+				_sent = false
+				mode = Mode.FREE
+				finish()
+				mate.receive()
+				passed.emit()
 		"push":
 			var v := _mirror(e.v) * ball.touch_strength + body.velocity.slide(Vector3.UP) * 0.35
 			ball.kick(v, &"foot", Vector3.UP.cross(v) / Football.RADIUS)
@@ -472,7 +500,13 @@ func _launch(apex: float, to: Vector3) -> void:
 	var ball := body.ball
 	var goal := body.global_position + body.global_basis * (to * Vector3(SIDE[side], 1, 1))
 	goal.y = body.floor_y + to.y
-	if cur == null or cur.button != "trick":
+	_sent = mate != null and cur != null and cur.is_basic() and cur.button == "touch"
+	if _sent:
+		var way := (mate.body.global_position - body.global_position).slide(Vector3.UP)
+		goal = body.global_position + way.normalized() * (clampf(APART, way.length() - 0.3, way.length() + 0.3) - Tricks.FOOT.z)
+		goal.y = mate.body.floor_y + Tricks.FOOT.y
+		apex = maxf(1.75 - ball.height(), 0.25)
+	elif cur == null or cur.button != "trick":
 		goal += body.wish * DRIFT
 		if cur and cur.is_basic() and cur.button == "touch" and _held.get("touch", false):
 			apex += HELD_BONUS

@@ -34,6 +34,7 @@ func setup(_args: Dictionary) -> void:
 	right.add_child(grid)
 	_figure(grid, "Best combo", Ui.number(s.best_combo))
 	_figure(grid, "Longest juggle", "%s touches" % Ui.number(s.best_juggle))
+	_figure(grid, "Longest rally", "%s passes" % Ui.number(s.best_rally))
 	_figure(grid, "Best multiplier", "×%.1f" % s.best_multiplier)
 	_figure(grid, "Tricks landed", Ui.number(s.tricks))
 	_figure(grid, "Tricks mastered", "%d of %d" % [Progress.mastered_count(), Tricks.all.size()])
