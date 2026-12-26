@@ -158,8 +158,9 @@ static func _join(mesh: ArrayMesh, parts: Array[String]) -> void:
 
 ## A believable random outfit for the people at the side.
 static func random_look(rng: RandomNumberGenerator) -> Dictionary:
-	var cloth: Array[Color] = [Color("e7dccb"), Color("d96f4e"), Color("2f5d73"), Color("f0b65a"), Color("6f8f6b"), Color("3a3f4b"),
-		Color("c9d3d6"), Color("8f4a4a"), Color("e9e6df"), Color("4c6a92")]
+	# none of the shirts of the rivals, or people look like their twins
+	var cloth: Array[Color] = [Color("e7dccb"), Color("d9785f"), Color("2f5d73"), Color("b9b3a4"), Color("7c93a6"), Color("4a5060"),
+		Color("c9d3d6"), Color("a98467"), Color("e9e6df"), Color("4c6a92")]
 	var pick := func(a: Array) -> Variant: return a[rng.randi() % a.size()]
 	var tailor := RandomNumberGenerator.new()  # few cuts in many colours
 	tailor.seed = rng.randi() % SHAPES
