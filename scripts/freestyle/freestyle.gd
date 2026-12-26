@@ -203,10 +203,10 @@ func step(delta: float) -> void:
 		combo.duration += delta
 	if charge >= 0.0:
 		charge += delta
-		if _request and cur:  # any other button while winding up makes it a fake
+		if _request and cur and cur.id == &"strike":  # any other button while winding up makes it a fake
 			cur = null
 			charge = -1.0
-		elif charge > TAP and cur == null and mode == Mode.GROUND and body.wish == Vector3.ZERO:
+		elif charge > TAP and cur == null and stunned <= 0.0 and mode == Mode.GROUND and body.wish == Vector3.ZERO and ball_distance() < 1.4:
 			var shot_ := Tricks.get_trick(&"strike")
 			_begin(shot_, shot_.keys.foot[0][0], _pick_side(shot_, Request.new()))
 	if mate and cur == null and (mode == Mode.AIR or mode == Mode.FREE and body.wish == Vector3.ZERO):
@@ -456,7 +456,7 @@ func _run(delta: float) -> void:
 	var trick := cur
 	t += delta
 	if trick.id in KICKS:
-		if charge >= 0.0:
+		if charge >= 0.0 and t <= delta and trick.id == &"strike":  # once it swings, it swings
 			t = minf(t, float(trick.keys.foot[0][0]) * (1.0 - clampf((charge - TAP) / (FULL - TAP), 0.0, 1.0)) ** 2)  # the harder, the further back
 			if body.wish != Vector3.ZERO or ball_distance() > 1.7:  # off again, still charging
 				cur = null

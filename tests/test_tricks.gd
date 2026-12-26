@@ -229,6 +229,30 @@ func test_a_wind_up_can_be_a_fake() -> void:
 	check(p.play.cur == null and p.play.charge > 0.0, "running off keeps the power")
 
 
+func test_touch_again_during_a_kick_or_a_trick() -> void:
+	floor_box()
+	var p := new_player()
+	await seconds(1.0)
+	p.play.press("touch")
+	await seconds(0.5)
+	p.play.release("touch")
+	await until(func() -> bool: return p.play.t > 0.05, 0.5)
+	p.play.press("touch")
+	await seconds(0.1)
+	check(p.play.cur.id == &"strike" and p.play.t > 0.1, "the swing goes on (%.2f)" % p.play.t)
+	p.play.release("touch")
+	await seconds(1.0)
+	p.ball.place(p.global_position + Vector3(0, 0.11, 0.4))
+	await seconds(0.5)
+	p.play.press("trick")
+	await seconds(0.2)
+	var move := p.play.cur
+	p.play.press("touch")
+	p.play.press("trick")
+	await seconds(0.05)
+	check(move != null and p.play.cur == move, "a second press does not cut the running trick")
+
+
 func test_full_power_stays_under_the_bar() -> void:
 	floor_box()
 	var p := new_player()

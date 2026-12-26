@@ -86,13 +86,13 @@ godot --headless --fixed-fps 60 -s tests/run_tests.gd               # everything
 godot --headless --fixed-fps 60 -s tests/run_tests.gd -- tricks save   # some suites
 ```
 
-Last full run: 1769 checks, 0 failed.
+Last full run: 1771 checks, 0 failed.
 
 | Suites | Checks | What they look at |
 |---|---|---|
 | ball, player, combo | 61 | bounce, roll, spin and flight; no tunnelling through walls; movement, recovery; scoring rules |
 | motion | 60 | the animated body frame by frame through all tricks and dribbling: no joint flips over, standing feet stay where they are |
-| tricks | 287 | every trick is started by its own input, flows into a follow-up, hits the ball where the foot is, ends safely, and fails when mistimed; shots meet the ball standing and running, and stay under the bar |
+| tricks | 289 | every trick is started by its own input, flows into a follow-up, hits the ball where the foot is, ends safely, and fails when mistimed; shots meet the ball standing and running, and stay under the bar |
 | challenges | 346 | valid data, no reward for just standing there, timers, drops, areas, restarts, rewards paid once, battles and duels |
 | runs | 45 | a bot plays every challenge to the end with the real ball, including all daily ones |
 | people, replay | 77 | passes come back; keepy uppy together; shows, tips; the replay shows what happened |
