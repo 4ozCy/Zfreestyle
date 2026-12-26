@@ -7,7 +7,7 @@ const SCREENS := {
 	"trickbook": preload("res://scenes/ui/trickbook.tscn"), "challenges": preload("res://scenes/ui/challenges.tscn"), "card": preload("res://scenes/ui/challenge_card.tscn"),
 	"result": preload("res://scenes/ui/challenge_result.tscn"), "wardrobe": preload("res://scenes/ui/wardrobe.tscn"),
 	"stats": preload("res://scenes/ui/statistics.tscn"), "settings": preload("res://scenes/ui/settings.tscn"), "speed": preload("res://scenes/ui/speed_test.tscn"),
-	"replay": preload("res://scenes/ui/replay.tscn"),
+	"replay": preload("res://scenes/ui/replay.tscn"), "lineup": preload("res://scenes/ui/lineup.tscn"), "highlight": preload("res://scenes/ui/highlight.tscn"),
 }
 
 @export var world: World
@@ -29,6 +29,9 @@ func _ready() -> void:
 	_fit()
 	Settings.device_changed.connect(_update)
 	Events.challenge_finished.connect(_on_challenge_finished)
+	world.runner.moment.connect(_on_moment)
+	world.runner.closed.connect(_update)
+	Events.challenge_started.connect(func(_c: Challenge) -> void: _update())
 	$Touch.edit_finished.connect(finish_touch_edit)
 	_title()
 	_wipe.to(2.0, 0.8)
@@ -103,9 +106,10 @@ func _update() -> void:
 	# demonstrations inside screens have a physics space of their own, which must keep running
 	PhysicsServer3D.set_active(true)
 	PhysicsServer3D.space_set_active(world.get_world_3d().space, not paused)
-	world.control.enabled = playing() and free
+	var over := world.runner.state == ChallengeRunner.State.DONE  # nobody runs off while it is celebrated
+	world.control.enabled = playing() and free and not over
 	hud.visible = playing() and (free or stack[-1].shows_hud)
-	$Touch.visible = $Touch.editing or playing() and free and Settings.use_touch()
+	$Touch.visible = $Touch.editing or playing() and free and not over and Settings.use_touch()
 	get_viewport().disable_3d = false
 	$Corner/Toasts.position.y = 112 if $Touch.visible else 34  # below the round buttons
 
@@ -133,9 +137,14 @@ func finish_touch_edit() -> void:
 # --- moving between menu and play ---------------------------------------------------------------------
 ## Runs the change while a wipe hides the picture.
 func through_dark(change: Callable) -> void:
+	if _wipe.waiting.is_valid():  # two at once: the first one still counts
+		_wipe.waiting.call()
 	_wipe.at = 0.0
+	_wipe.waiting = change
 	var t := _wipe.to(1.0, 0.26)
-	t.tween_callback(change)
+	t.tween_callback(func() -> void:
+		_wipe.waiting = Callable()
+		change.call())
 	t.tween_interval(0.07)
 	t.tween_property(_wipe, "at", 2.0, 0.34).set_ease(Tween.EASE_OUT)
 
@@ -150,6 +159,11 @@ func play() -> void:
 
 
 func start(c: Challenge) -> void:
+	if c.rival and not (stack and stack[-1].name == "lineup"):
+		through_dark(func() -> void:
+			close_all()
+			open("lineup", {"challenge": c}))
+		return
 	through_dark(func() -> void:
 		if not playing():
 			world.enter()
@@ -167,9 +181,37 @@ func to_menu() -> void:
 
 
 func _on_challenge_finished(c: Challenge, passed: bool, result: Dictionary) -> void:
-	await get_tree().create_timer(1.3 if passed else 0.7).timeout
-	if playing() and world.runner.state == ChallengeRunner.State.DONE and stack.is_empty():
-		open("result", {"challenge": c, "passed": passed, "result": result})
+	_update()
+	await get_tree().create_timer(1.6 if passed else 0.7).timeout
+	if not (playing() and world.runner.state == ChallengeRunner.State.DONE and stack.is_empty()):
+		return
+	var show_result := func() -> void: open("result", {"challenge": c, "passed": passed, "result": result})
+	if passed and world.runner.objective is Duel and world.replay.highlight() > 0.0:
+		_show_again(func() -> void:
+			close_all()
+			world.celebrate(6.0)
+			show_result.call())
+	else:
+		show_result.call()
+
+
+## The player's goals in a duel are shown once more before the next kick-off.
+func _on_moment(mine: bool) -> void:
+	if not mine:
+		return
+	await get_tree().create_timer(0.9, false).timeout
+	var duel := world.runner.objective as Duel
+	if playing() and stack.is_empty() and duel and world.runner.running() and duel.resting():
+		_show_again(func() -> void:
+			close_all()
+			duel.kick_off())
+
+
+func _show_again(then: Callable) -> void:
+	var duel: Duel = world.runner.objective
+	through_dark(func() -> void:
+		if stack.is_empty() and world.runner.objective == duel:  # nobody has paused or left meanwhile
+			open("highlight", {"at": world.replay.highlight(), "post": duel.post(), "then": then}))
 
 
 # --- input ----------------------------------------------------------------------------------------------

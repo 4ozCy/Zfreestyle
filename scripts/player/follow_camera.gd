@@ -35,6 +35,7 @@ var _side := 0.0  ## +1 or -1 once a side view has been chosen for this juggle
 var _idle := 0.0
 var _recenter := 0.0
 var _shot := {}
+var _arriving := 0.0  ## 1 = far up in the hall, 0 = behind the player
 var _shot_time := 0.0
 var _noise := FastNoiseLite.new()
 var _clock := 0.0
@@ -77,6 +78,12 @@ func snap() -> void:
 	yaw = body.heading + PI
 	_focus = body.global_position + Vector3.UP * 1.35
 	_clear = distance
+
+
+## Comes down from the roof to the player.
+func arrive() -> void:
+	_arriving = 1.0
+	global_position = _focus + basis.z * FAR
 
 
 ## Slow orbit around the player for a few seconds, e.g. after a completed challenge.
@@ -164,6 +171,12 @@ func _process(delta: float) -> void:
 		want = lerpf(want, 2.9, arc)
 		if s >= 1.0 or Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() > 0.3 and s > 0.35:
 			_shot = {}
+	if _arriving > 0.0:
+		_arriving = maxf(_arriving - delta / 1.3, 0.0)
+		var far := smoothstep(0.0, 1.0, _arriving)
+		view_yaw += far * 0.7
+		p = lerpf(p, 0.75, far)
+		want = lerpf(want, FAR, far)
 	basis = Basis(Vector3.UP, view_yaw) * Basis(Vector3.RIGHT, -p)
 	var d := minf(want, _clear)
 	var current := (global_position - _focus).dot(basis.z)

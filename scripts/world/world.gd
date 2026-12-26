@@ -37,14 +37,12 @@ func _ready() -> void:
 	ball.lost.connect(_on_ball_lost)
 	$Crowd.applauded.connect($Pitch.cheer)
 	runner.shown.connect($Pitch.announce)
-	Events.challenge_started.connect(func(_c: Challenge) -> void: _set_near({}))
+	Events.challenge_started.connect(func(_c: Challenge) -> void:
+		_set_near({})
+		camera.arrive())
 	Events.challenge_finished.connect(func(_c: Challenge, passed: bool, _r: Dictionary) -> void:
 		if passed:
-			$Pitch.announce(&"winner")
-			camera.cinematic(3.2)
-			if not player.play.ball_in_air():
-				player.avatar.gesture(&"cheer")
-				get_tree().create_timer(2.4, false).timeout.connect(player.avatar.stop_gesture))
+			celebrate(3.2))
 	Events.progress_changed.connect(_on_progress)
 	Settings.changed.connect(func(_key: String) -> void: player.play.assist = Settings.values.assist)
 	player.play.assist = Settings.values.assist
@@ -72,6 +70,17 @@ func _relay() -> void:
 	play.combo_banked.connect(func(c: Combo, points: int, clean: bool) -> void: live.call(Events.combo_banked, [c, points, clean]))
 	play.locked_trick.connect(func(t: Trick) -> void:
 		live.call(Events.notice, ["%s opens at %s" % [t.title, Progress.TIERS[t.tier]]]))
+
+
+## The hall is the winner's for a moment.
+func celebrate(seconds: float) -> void:
+	$Pitch.announce(&"winner")
+	if runner.challenge.rival:
+		$Confetti.burst(player.global_position)
+	camera.cinematic(seconds)
+	if not player.play.ball_in_air():
+		player.avatar.gesture(&"cheer")
+		get_tree().create_timer(2.4, false).timeout.connect(player.avatar.stop_gesture)
 
 
 # --- menu and play ---------------------------------------------------------------------------------
@@ -106,6 +115,7 @@ func enter(at := Transform3D(Basis(Vector3.UP, PI), Pitch.HOME)) -> void:
 	control.enabled = true
 	camera.current = true
 	camera.snap()
+	camera.arrive()
 	mode_changed.emit()
 
 

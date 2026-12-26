@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scripts/ui/shout.gd" id="shout"]
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/ui/ball_guide.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/ui/challenge_panel.gd" id="4"]
@@ -88,6 +89,16 @@ offset_top = 18.0
 offset_right = 260.0
 grow_horizontal = 2
 script = ExtResource("7")
+
+[node name="Shout" type="Control" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -90.0
+offset_right = 90.0
+mouse_filter = 2
+script = ExtResource("shout")
 
 [node name="Pop" type="VBoxContainer" parent="."]
 anchor_left = 0.5

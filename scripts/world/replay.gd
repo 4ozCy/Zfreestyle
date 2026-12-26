@@ -69,6 +69,7 @@ var view := 0:  ## index of VIEWS
 	set(value):
 		view = value
 		_shot = Vector2.INF
+var post := Vector3.INF  ## where a camera stands that follows the ball, instead of a view
 var offer := 0.0  ## seconds the player is still told that there is something to see
 var marks: Array[float] = []  ## the best moments, in the same time as `time`
 
@@ -208,6 +209,17 @@ func length() -> float:
 	return _me.samples[-1][0] - _me.samples[0][0] if _me.samples.size() > 1 else 0.0
 
 
+## The time of the recorder at which the recording starts.
+func start() -> float:
+	return _me.samples[0][0]
+
+
+## When the player last did something as good as a goal, -1 if that is too long ago.
+func highlight() -> float:
+	var great := _moments.filter(func(m: Vector2) -> bool: return m.y >= 100.0)
+	return great[-1].x if great else -1.0
+
+
 func ready_to_show() -> bool:
 	return length() > 2.0
 
@@ -245,6 +257,7 @@ func end() -> void:
 	if not running:
 		return
 	running = false
+	post = Vector3.INF
 	for t in _tracks:
 		if t.present.is_empty():
 			continue
@@ -353,6 +366,13 @@ func _middle(at: float, feet := false) -> Vector3:
 
 func _aim(delta: float) -> void:
 	var now := _first + time
+	if post != Vector3.INF:
+		_balls.seek(now)
+		_focus = _middle(now).lerp(_balls.place().origin, 0.5)
+		_camera.global_position = post
+		_camera.look_at(_focus)
+		_camera.fov = 48.0
+		return
 	var wanted := view
 	if view == 0:
 		wanted = DIRECTOR[marks.filter(func(m: float) -> bool: return m - 0.9 <= time).size() % DIRECTOR.size()]

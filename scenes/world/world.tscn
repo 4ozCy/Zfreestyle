@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scripts/world/confetti.gd" id="confetti"]
 [ext_resource type="Script" path="res://scripts/world/world.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/world/pitch.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/world/crowd.gd" id="3"]
@@ -121,6 +122,9 @@ script = ExtResource("20")
 physics_interpolation_mode = 2
 near = 0.1
 far = 120.0
+
+[node name="Confetti" type="GPUParticles3D" parent="." groups=["not_in_replay"]]
+script = ExtResource("confetti")
 
 [node name="Feel" type="Node" parent="."]
 script = ExtResource("12")

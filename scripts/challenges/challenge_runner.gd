@@ -6,6 +6,7 @@ signal stage_cleared(text: String)
 signal stumbled(text: String)  ## a drop that did not end the run
 signal announced(title: String, line: String, color: Color)
 signal shown(what: StringName)  ## for the boards round the pitch, one of Pitch.SHOWS
+signal closed  ## back to free play
 signal moment(mine: bool)  ## something worth seeing again
 
 enum State { IDLE, READY, RUNNING, DONE }
@@ -99,6 +100,7 @@ func close() -> void:
 	state = State.IDLE
 	_leave()
 	course.clear()
+	closed.emit()
 
 
 ## The rival goes back to their spot and the audience to its own business.

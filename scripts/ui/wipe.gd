@@ -7,12 +7,16 @@ var at := 1.0:
 		at = value
 		visible = at > 0.0 and at < 2.0
 		queue_redraw()
+var waiting := Callable()  ## what is to happen when nothing can be seen
+var _run: Tween
 
 
 func to(value: float, seconds: float) -> Tween:
-	var t := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN if value < 2.0 else Tween.EASE_OUT)
-	t.tween_property(self, "at", value, seconds)
-	return t
+	if _run:
+		_run.kill()
+	_run = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN if value < 2.0 else Tween.EASE_OUT)
+	_run.tween_property(self, "at", value, seconds)
+	return _run
 
 
 func _draw() -> void:

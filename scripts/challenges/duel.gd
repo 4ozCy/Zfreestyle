@@ -158,6 +158,21 @@ func _stop(who: int) -> void:
 	_have(-1)
 
 
+## After a goal, before the next kick-off.
+func resting() -> bool:
+	return _pause > 0.0 and _pause != INF
+
+
+## Behind the rival's goal, where the player's shots come from the front.
+func post() -> Vector3:
+	return place * Vector3(1.2, 1.7, Court.SIZE.y / 2.0 + 2.4)
+
+
+func kick_off() -> void:
+	if resting():
+		_line_up()
+
+
 func _line_up() -> void:
 	if _wires.is_empty():  # left while the picture was dark
 		return
@@ -222,7 +237,7 @@ func _goal(who: int) -> void:
 		_add(who, 2, "In, through the legs!")
 	else:
 		_runner.shown.emit(&"goal")
-		_add(who, 1, "Goal" if who == 0 else "%s scores" % name)
+		_add(who, 1, "You score" if who == 0 else "%s scores" % name)
 	if not done() and not _verdict:
 		bodies[who].avatar.gesture(&"cheer")
 		_stop(1 - who)

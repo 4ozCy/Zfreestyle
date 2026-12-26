@@ -32,7 +32,7 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
 	var frame := (now - _last) / 1e6
 	_last = now
-	if not Settings.values.auto_quality or world.mode != World.Mode.PLAY or frame > 0.5:  # menus, loading, back from another app
+	if not Settings.values.auto_quality or world.mode != World.Mode.PLAY or get_viewport().disable_3d or frame > 0.5:  # menus, loading, back from another app
 		_frames.clear()
 		_sum = -2.0  # let things settle first
 		return

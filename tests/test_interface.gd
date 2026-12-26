@@ -587,4 +587,29 @@ func test_screens_of_a_duel() -> void:
 	check(await _press("Continue"), "and closes")
 	await seconds(1.0)
 	check(ui.stack.is_empty() and not world.runner.active() and world.player.play.foe == null, "back to free play")
+	check(touch.visible and world.control.enabled, "with the buttons back")
 	check(Progress.owns(Closet.find("ball", "tess")), "the ball is the player's now")
+
+
+## The two are introduced, the player's goals are shown once more, and then it goes on.
+func test_a_duel_is_presented() -> void:
+	Progress.reset()
+	await _open()
+	ui.start(ChallengeLibrary.find(&"tess"))
+	await seconds(0.6)
+	check(ui.stack.size() == 1 and ui.stack[0].name == "lineup" and not world.runner.active(), "first the two are shown")
+	ui.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await seconds(0.6)
+	check(ui.stack.is_empty() and world.runner.active() and ui.playing(), "the back button goes on to the duel")
+	await seconds(1.5)
+	var o: Duel = world.runner.objective
+	o.brains[1] = null
+	o._give(0)
+	world.rival.body.recover(o.place * Transform3D(Basis.IDENTITY, Vector3(3, 0, 3)))
+	world.ball.kick(o._shot(0.6, true, 0), &"strike")
+	check(await until(func() -> bool: return o.points[0] == 1, 3.0), "a goal")
+	check(await until(func() -> bool: return not ui.stack.is_empty(), 3.0) and ui.stack[0].name == "highlight" and world.replay.running and get_tree().paused, "is shown again while the game waits")
+	check(await until(func() -> bool: return ui.stack.is_empty(), 8.0), "ends by itself")
+	await seconds(0.3)
+	check(not world.replay.running and not get_tree().paused and o.owner == 1 and world.runner.running(), "and the other one kicks off")
+	check(get_viewport().get_camera_3d() == world.camera, "seen by the player's camera")

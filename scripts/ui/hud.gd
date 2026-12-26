@@ -21,12 +21,16 @@ var world: World:
 		value.street_show.changed.connect(_on_show)
 		value.scored.connect(func(metres: float) -> void:
 			Sound.play(&"bank")
-			_show_pop("Goal", "From %d metres" % roundi(metres), Ui.GOLD, 1.8))
+			$Shout.say("Goal", Ui.ACCENT)
+			_show_pop("From %d metres" % roundi(metres), "", Ui.GOLD, 1.8))
+		value.runner.shown.connect(func(what: StringName) -> void: _shown_last = what)
+		value.runner.moment.connect(func(mine: bool) -> void: $Shout.say(String(_shown_last), Ui.ACCENT if mine else Ui.MUTED))
 		value.runner.announced.connect(func(title: String, line: String, color: Color) -> void: _show_pop(title, line, color, 1.3))
 		value.runner.stumbled.connect(func(text: String) -> void:
 			Sound.play(&"drop", 0.8, 1.0, 0.5)
 			_show_pop("Dropped", text, Ui.BAD, 1.6))
 var _hint_key := ""
+var _shown_last := &"goal"
 var _next_milestone := 0
 var _combo_fade: Tween
 var _pop_fade: Tween
@@ -58,7 +62,7 @@ func _ready() -> void:
 	Events.trick_failed.connect(func(t: Trick, why: String) -> void: _show_pop(t.title, why, Ui.BAD))
 	Events.challenge_started.connect(func(c: Challenge) -> void: _show_pop(c.title, "Get ready", Ui.ACCENT, 1.2))
 	Events.challenge_finished.connect(func(c: Challenge, passed: bool, r: Dictionary) -> void:
-		_show_pop("%s passed" % c.title if passed else "Not this time", "" if passed else r.reason, Ui.BAD, 1.3)
+		_show_pop(("You beat %s" if c.rival else "%s passed") % c.title if passed else "Not this time", "" if passed else r.reason, Ui.BAD, 1.3)
 		if passed:
 			Ui.pop(_pop, 1.5))
 	Settings.changed.connect(func(_key: String) -> void: _arrange())
