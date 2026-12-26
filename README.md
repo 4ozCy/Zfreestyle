@@ -12,8 +12,16 @@ Open-world football freestyle for Android: one ball, a small city by the sea, no
 
 ```
 godot --headless --import
+rm -rf .godot/exported
 mkdir -p build/android
 godot --headless --export-release Android build/android/zfreestyle.apk
+```
+
+`.godot/exported` keeps converted copies and may hold outdated ones: until 0.5.1 every tall house was black on phones because of that. To check the packed game:
+
+```
+godot --headless --export-pack Android build/game.zip
+cd build && godot --headless --main-pack game.zip -s "$PWD/../tests/check_pack.gd"
 ```
 
 **Try changes quickly:** open `project.godot` in Godot and press F5. The mouse acts as one finger.
@@ -49,7 +57,7 @@ A trick is a button, a direction and what the ball is doing: Trick with the ball
 - **Progress**: five tiers from Rookie to Legend, trick mastery, records, coins, 27 pieces of clothing, hair and ball designs. Nothing costs real money.
 - **Sound**: three layered songs that follow your play, effects per surface and body part, city, sea, birds and crowd.
 - **Feel**: vibration on contact, a ring that shows how clean the touch was, camera kicks, a beat of slow motion on perfect hard tricks. Vibration and camera motion can be switched off.
-- **Settings**: stick and button layout, sensitivity, vibration, interface size, shadows, effects, automatic or fixed 3D resolution, volumes, gamepad buttons, cheat.
+- **Settings**: stick and button layout, sensitivity, vibration, interface size, effects, automatic or fixed resolution, a speed test that finds the faster graphics driver, volumes, gamepad buttons, cheat.
 
 ## Where things are
 

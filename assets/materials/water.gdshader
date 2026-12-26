@@ -32,7 +32,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(bump, 0.0)).xyz);
 	float edge = smoothstep(0.0, 0.25, run) * (1.0 - smoothstep(0.25, 1.5 + n2 * 1.4, run));
 	float line = fract(run * 0.075 - TIME * 0.045);
-	float roll = smoothstep(0.90, 0.97, line) * smoothstep(1.0, 0.97, line) * smoothstep(0.38, 0.62, n2) * (1.0 - smoothstep(4.0, 26.0, run));
+	float roll = smoothstep(0.90, 0.97, line) * (1.0 - smoothstep(0.97, 1.0, line)) * smoothstep(0.38, 0.62, n2) * (1.0 - smoothstep(4.0, 26.0, run));
 	float foam = clamp(edge + roll, 0.0, 1.0);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	c = mix(c, sky_color.rgb, 0.08 + 0.30 * fres); // no real reflections, phones pay too much for them

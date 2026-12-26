@@ -27,7 +27,7 @@ void fragment() {
 	vec3 d = normalize(dir);
 	float h = max(d.y, 0.0);
 	vec3 c = mix(horizon, top, 1.0 - exp(-h * 4.2));
-	c = mix(c, ground, smoothstep(0.0, -0.12, d.y));
+	c = mix(c, ground, 1.0 - smoothstep(-0.12, 0.0, d.y));
 	float to_sun = max(dot(d, sun_direction), 0.0);
 	c += sun_tint * (pow(to_sun, 6.0) * 0.18 + pow(to_sun, 48.0) * 0.30) * (1.0 - night * 0.8);
 	c += sun_disc * smoothstep(0.99955, 0.99975, to_sun) * 6.0 * step(0.0, d.y);
@@ -42,7 +42,7 @@ void fragment() {
 		c = mix(c, cc, cloud * 0.88);
 		if (night > 0.3) {
 			vec2 s = d.xz / (d.y + 0.4) * 60.0;
-			float star = step(0.985, fract(sin(dot(floor(s), vec2(12.9898, 78.233))) * 43758.5453)) * smoothstep(0.32, 0.0, length(fract(s) - 0.5));
+			float star = step(0.985, fract(sin(dot(floor(s), vec2(12.9898, 78.233))) * 43758.5453)) * (1.0 - smoothstep(0.0, 0.32, length(fract(s) - 0.5)));
 			c += vec3(0.8, 0.85, 1.0) * star * (night - 0.3) * (1.0 - cloud) * smoothstep(0.05, 0.4, d.y);
 		}
 	}
