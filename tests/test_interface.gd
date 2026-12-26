@@ -234,8 +234,9 @@ func test_drawing_on_a_button() -> void:
 	world.player.play.perform(&"toe_flick")
 	await seconds(0.7)
 	await _circle(touch, "trick")
-	await seconds(0.3)
-	world.player.play.perform(&"instep_juggle")  # it counts once the next touch has the ball again
+	var play := world.player.play
+	await until(func() -> bool: return play.cur != null and play.cur.category == Trick.Category.AERIAL and play.t > 0.1, 2.0)
+	play.perform(&"instep_juggle")  # it counts once the next touch has the ball again
 	await seconds(1.0)
 	check(done.any(func(id: StringName) -> bool: return id in [&"around_the_world", &"reverse_around_the_world"]), "a circle in the air: %s" % [done])
 	check(wrong.is_empty(), "the press that begins a drawing is not judged: %s" % [wrong])
@@ -244,9 +245,9 @@ func test_drawing_on_a_button() -> void:
 func _circle(touch: TouchControls, name: String) -> void:
 	var from := touch.get_global_transform() * touch.center(name)
 	await _finger(0, from, true)
-	for i in 9:
-		var to := from + Vector2(0, -50) + Vector2.from_angle(PI / 2.0 + TAU * i / 8.0) * 50.0
-		await _slide(0, to, Vector2.ZERO)
+	for i in 9:  # all in one frame, the way they come when a phone stutters
+		_slide(0, from + Vector2(0, -50) + Vector2.from_angle(PI / 2.0 + TAU * i / 8.0) * 50.0, Vector2.ZERO)
+	await get_tree().process_frame
 	await _finger(0, from, false)
 
 

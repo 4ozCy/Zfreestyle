@@ -44,6 +44,7 @@ var _ink: Control
 
 func _ready() -> void:
 	visibility_changed.connect(_release_all)
+	Input.use_accumulated_input = false  # one point per frame would cut the corners off what is drawn, or all of it when a phone stutters
 	for name: String in BUTTONS:
 		_faces[name] = _face(self, _paint.bind(name))
 	_ink = _face(self, _paint_trail)
