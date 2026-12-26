@@ -185,7 +185,7 @@ TAKES = {ANY: """
 CLIPS = {"idle": ("77_02", .1, 7.7), "stretch": ("42_01", 1.9, 9.3), "hands_hips": ("40_10", 22.6, 27.0), "talk": ("19_08", 1.0, 15.0),
          "listen": ("18_08", 2.0, 9.8), "cheer": ("13_41", .75, 2.75), "sit": ("13_04", 4.6, 8.9),
          # celebrations: these takes were recorded at 60 frames a second, not at the 120 their files say
-         "backflip": ("88_01", .2, 2.9, 2), "toprock": ("85_03", 8.5, 16.6, 2), "cossack": ("90_30", 7.6, 19.6, 2)}
+         "backflip": ("88_01", .2, 2.9, 2), "toprock": ("85_03", 4.25, 8.3, 1), "cossack": ("90_30", 7.6, 19.6, 2)}
 # Moves done while the ball is high up. The rate of each take was checked with gravity: a body in the air falls at 9.8 m/s2.
 MOVES = {"jump_spin": ("75_09", 2.62, 3.55, 2), "cartwheel": ("90_11", 0, 1.0, 2), "side_flip": ("90_08", 2.38, 3.4, 1.55), "tornado_kick": ("90_06", 3.08, 4.2, 1),
          "butterfly": ("87_01", 1.5, 2.95, 1), "b_twist": ("85_02", 4.0, 5.7, 1), "high_backflip": ("88_01", .5, 1.85, 2), "handspring": ("90_14", 4.72, 6.3, 1.3),

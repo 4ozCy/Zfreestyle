@@ -222,9 +222,9 @@ func _show() -> Array:
 		[&"tornado_kick", "Tornado Kick", 3, 240, 0, "BS", false, "down and to the side", "Jump off one leg, spin, and the other one cuts through the air."],
 		[&"l_kick", "L-Kick", 3, 220, 0, "B", false, "down", "Down on one hand, legs up, back on your feet. Straight from breaking."],
 		[&"pirouette", "Pirouette", 1, 90, 0, "O", true, "a circle", "A turn on the ball of the foot. The easiest way to look busy under a high ball."],
-		[&"handspring", "Handspring", 4, 330, 2, "F", true, "up", "Hands down, legs over, forward under the ball."],
+		[&"handspring", "Headspring", 4, 330, 2, "F", true, "up", "Hands and head down, legs over, forward under the ball."],
 		[&"cartwheel", "Cartwheel", 3, 230, 1, "S", true, "left or right", "Over on the hands while the ball is up."],
-		[&"b_twist", "Butterfly Twist", 5, 450, 3, "FS", true, "up and to the side", "A butterfly with a full twist in it."],
+		[&"b_twist", "Jump Twist", 5, 450, 3, "FS", true, "up and to the side", "Kick up, turn over in the air, land low and spin out of it."],
 		[&"split_leap", "Split Leap", 2, 160, 0, "BS", true, "down and to the side", "One long jump with the legs apart."],
 		[&"roll", "Forward Roll", 3, 200, 1, "B", true, "down", "Over the shoulders and up again before the ball lands."],
 	]:

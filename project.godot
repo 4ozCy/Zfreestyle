@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Zfreestyle"
 config/description="Football freestyle in a futsal hall"
-config/version="0.8.0"
+config/version="0.9.0"
 run/main_scene="res://scenes/ui/boot.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
