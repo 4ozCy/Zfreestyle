@@ -12,7 +12,7 @@ extends Node
 const O := Vector3.ZERO
 const FOOT := Vector3(0.04, 0.33, 0.56)  ## comfortable instep contact, far enough in front that the knee stays behind the ball
 ## Directions to try when an input has no trick of its own.
-const FALLBACK := {"FS": ["FS", "F", "S", "N"], "BS": ["BS", "B", "S", "N"], "F": ["F", "N"], "B": ["B", "N"], "S": ["S", "N"], "N": ["N"]}
+const FALLBACK := {"FS": ["FS", "F", "S", "N"], "BS": ["BS", "B", "S", "N"], "F": ["F", "N"], "B": ["B", "N"], "S": ["S", "N"], "N": ["N"], "O": ["O"]}
 const FOOT_UP := {"t": 0.0, "do": "launch", "apex": 0.62, "to": Vector3(-0.05, FOOT.y, FOOT.z)}
 
 ## Passing, shooting and tackling use the same runner but are no tricks.
@@ -44,29 +44,49 @@ var by_id := {}
 
 
 func _ready() -> void:
-	for t in _juggling() + _aerial() + _body() + _flicks() + _ground() + [STRIKE, PASS, POKE]:
-		var trick := Trick.new()
-		for k: String in t:
-			assert(k in trick, "unknown trick field " + k)
-			if trick[k] is Array:
-				trick[k].assign(t[k])
-			else:
-				trick[k] = t[k]
-		by_id[trick.id] = trick
+	for t in _juggling() + _aerial() + _body() + _show() + _flicks() + _ground() + [STRIKE, PASS, POKE]:
+		var trick := _make(t)
 		if not t in [STRIKE, PASS, POKE]:
 			all.append(trick)
+
+
+func _make(t: Dictionary) -> Trick:
+	var trick := Trick.new()
+	for k: String in t:
+		assert(k in trick, "unknown trick field " + k)
+		if trick[k] is Array:
+			trick[k].assign(t[k])
+		else:
+			trick[k] = t[k]
+	if not by_id.has(trick.id):
+		by_id[trick.id] = trick
+	return trick
 
 
 func get_trick(id: StringName) -> Trick:
 	return by_id[id]
 
 
+## The trick for a drawn line, see Lines. Late or loose ones have keys of their own but count as the same trick.
+func line(code: String, starts := {}, loose := false) -> Trick:
+	if not loose and starts.is_empty():
+		if Lines.KNOWN.has(code):
+			return by_id[Lines.KNOWN[code]]
+		var id := StringName("line_" + code)
+		return by_id[id] if by_id.has(id) else _make(Lines.build(code))
+	var trick := _make(Lines.build(code, starts, loose))
+	var plain := line(code)
+	for k: String in ["id", "title", "points", "difficulty"]:
+		trick[k] = plain[k]
+	return trick
+
+
 ## Tricks for exactly this input; a chained follow-up wins over everything else.
-func matching(button: String, control: bool, direction: String, ball: Trick.Ball, previous: StringName) -> Array[Trick]:
+func matching(button: String, control: bool, direction: String, ball: Trick.Ball, previous: StringName, drawn := false) -> Array[Trick]:
 	var out: Array[Trick] = []
 	var chained: Array[Trick] = []
 	for t in all:
-		if t.button == button and t.control == control and t.ball == ball and t.direction in [direction, "*"]:
+		if t.button == button and t.control == control and t.ball == ball and t.drawn == drawn and t.direction in [direction, "*"]:
 			if t.follows.is_empty():
 				out.append(t)
 			elif previous in t.follows:
@@ -190,6 +210,36 @@ func _aerial() -> Array:
 	]
 
 
+# --- under the ball: captured movement of the whole body ------------------------------------------------
+## Kicked up high, the body does something else, and the ball comes down in front of wherever that ends.
+func _show() -> Array:
+	var out := []
+	for t: Array in [
+		[&"jump_spin", "Jump 360", 2, 150, 0, "O", false, "a circle", "Jump and turn once round before the ball is back."],
+		[&"high_backflip", "Back Flip", 5, 420, 3, "F", false, "up", "The one everybody films. Kick it straight up, tuck, and look for the ball as you land."],
+		[&"side_flip", "Side Flip", 5, 380, 2, "S", false, "left or right", "Over the shoulder to the side you draw."],
+		[&"butterfly", "Butterfly", 4, 300, 1, "FS", false, "up and to the side", "Flat in the air, both legs sweeping round behind you."],
+		[&"tornado_kick", "Tornado Kick", 3, 240, 0, "BS", false, "down and to the side", "Jump off one leg, spin, and the other one cuts through the air."],
+		[&"l_kick", "L-Kick", 3, 220, 0, "B", false, "down", "Down on one hand, legs up, back on your feet. Straight from breaking."],
+		[&"pirouette", "Pirouette", 1, 90, 0, "O", true, "a circle", "A turn on the ball of the foot. The easiest way to look busy under a high ball."],
+		[&"handspring", "Handspring", 4, 330, 2, "F", true, "up", "Hands down, legs over, forward under the ball."],
+		[&"cartwheel", "Cartwheel", 3, 230, 1, "S", true, "left or right", "Over on the hands while the ball is up."],
+		[&"b_twist", "Butterfly Twist", 5, 450, 3, "FS", true, "up and to the side", "A butterfly with a full twist in it."],
+		[&"split_leap", "Split Leap", 2, 160, 0, "BS", true, "down and to the side", "One long jump with the legs apart."],
+		[&"roll", "Forward Roll", 3, 200, 1, "B", true, "down", "Over the shoulders and up again before the ball lands."],
+	]:
+		var lib := MotionPlayer.LIBRARY
+		var span: PackedInt32Array = lib.clips[t[0]]
+		var way := lib.path(t[0])
+		var lasts := Trick.CLIP_START + (span[1] - 1) / MotionLibrary.FPS
+		var to := Vector3(way.x, 0, way.y) + Basis(Vector3.UP, way.z) * Vector3(0.0, FOOT.y, FOOT.z)
+		out.append({"id": t[0], "clip": t[0], "title": t[1], "category": Trick.Category.SHOW, "difficulty": t[2], "points": t[3], "tier": t[4], "direction": t[5], "control": t[6], "draw": "Draw %s" % t[7], "tip": t[8],
+			"button": "jump", "drawn": true, "ball": Trick.Ball.AIR, "meet": FOOT, "duration": lasts, "recover": lasts - 0.10,
+			"events": [{"t": 0.0, "do": "launch", "apex": 9.81 * (lasts + 0.16) ** 2 / 8.0, "to": to}],
+			"keys": {"foot": _strike() + [[0.10, "c", Vector3(0, 0.10, 0.03), Vector3(0.40, 0, 0)], [0.22, "r", Vector3(0.0, 0.12, 0.30), Vector3(0.1, 0, 0)]], "chest": [[-0.2, O], [0.0, Vector3(0.10, 0, 0)], [0.12, O]]}})
+	return out
+
+
 # --- category E: body freestyle ------------------------------------------------------------------
 func _body() -> Array:
 	var arms_out := [[-0.2, Vector3(0.30, -0.34, 0.10)], [0.0, Vector3(0.39, -0.16, -0.02)], [0.4, Vector3(0.30, -0.34, 0.10)]]
@@ -310,6 +360,16 @@ func _flicks() -> Array:
 # --- category A: ground tricks ----------------------------------------------------------------------------
 func _ground() -> Array:
 	return [
+		{"id": &"quick_stepover", "title": "Quick Stepover", "points": 30, "direction": "O", "drawn": true, "draw": "Draw a circle", "events": [], "duration": 0.37, "recover": 0.26,
+			"keys": {"foot": [[0.0, "s"], [0.06, "b", Vector3(0.20, -0.02, 0.02), Vector3(0, 0.1, 0)], [0.13, "b", Vector3(0.03, 0.05, 0.24), Vector3(0, -0.2, 0)], [0.20, "b", Vector3(-0.20, -0.01, 0.10), Vector3(0, -0.1, 0)], [0.28, "r", Vector3(0.02, 0.02, 0.10), O], [0.37, "h"]],
+				"pelvis": [[0.0, O, O], [0.18, Vector3(-0.09, -0.07, 0), Vector3(0.05, -0.18, -0.10)], [0.37, O, O]],
+				"chest": [[0.0, O], [0.18, Vector3(0.12, -0.22, -0.16)], [0.37, O]]},
+			"tip": "One circle, one stepover, and the ball stays where it is. Draw as many as you like, then swipe the way out."},
+		{"id": &"quick_scissors", "title": "Quick Scissors", "points": 30, "direction": "O", "drawn": true, "draw": "Draw a circle the other way round", "events": [], "duration": 0.38, "recover": 0.27,
+			"keys": {"foot": [[0.0, "s"], [0.06, "b", Vector3(-0.05, 0.02, -0.20), Vector3(0, -0.2, 0)], [0.12, "b", Vector3(-0.19, 0.04, 0.05), Vector3(0, -0.1, 0)], [0.18, "b", Vector3(0.0, 0.06, 0.25), Vector3(0, 0.2, 0)], [0.24, "b", Vector3(0.21, 0.0, 0.08), Vector3(0, 0.3, 0)], [0.30, "r", Vector3(0.20, 0.02, 0.10), Vector3(0, 0.2, 0)], [0.38, "h"]],
+				"pelvis": [[0.0, O, O], [0.21, Vector3(0.09, -0.07, 0), Vector3(0.05, 0.18, 0.12)], [0.38, O, O]],
+				"chest": [[0.0, O], [0.21, Vector3(0.12, 0.22, 0.14)], [0.38, O]]},
+			"tip": "The same from the inside out. The feet take turns by themselves."},
 		{"id": &"stepover", "title": "Stepover", "points": 45, "direction": "N", "events": [{"t": 0.46, "do": "push", "v": Vector3(1.7, 0, 1.0)}], "duration": 0.62, "recover": 0.48,
 			"keys": {"foot": [[0.0, "s"], [0.09, "b", Vector3(0.20, -0.02, 0.02), Vector3(0, 0.1, 0)], [0.17, "b", Vector3(0.03, 0.05, 0.24), Vector3(0, -0.2, 0)], [0.25, "b", Vector3(-0.20, -0.02, 0.08), Vector3(0, -0.1, 0)], [0.33, "r", Vector3(-0.30, 0.0, 0.30), O], [0.40, "b", Vector3(-0.15, -0.02, -0.04), Vector3(0, -0.2, 0), &"outside"], [0.46, "b", Vector3(-0.112, -0.02, -0.03), Vector3(0, -0.2, 0), &"outside"], [0.62, "h"]],
 				"pelvis": [[0.0, O, O], [0.28, Vector3(-0.10, -0.08, 0), Vector3(0.05, -0.2, -0.12)], [0.46, Vector3(0.05, -0.05, 0), O], [0.62, O, O]],

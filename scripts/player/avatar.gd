@@ -5,7 +5,7 @@ extends Node3D
 signal footstep(foot: int)
 signal posed  ## the captured pose of this frame is on the skeleton, the rig comes after it
 
-const LOOPS: Array[StringName] = [&"hands_hips", &"talk", &"listen", &"cheer", &"sit", &"toprock", &"cossack", &"trophy"]
+const LOOPS: Array[StringName] = [&"hands_hips", &"talk", &"listen", &"cheer", &"sit", &"toprock", &"cossack", &"trophy", &"balance"]
 
 @onready var model: Node3D = $Freestyler
 @onready var rig: BodyRig = $Freestyler/Freestyler/Skeleton3D/BodyRig
@@ -117,9 +117,9 @@ func _place_arms(delta: float) -> void:
 
 
 ## Plays a captured scene once, or over and over until stop_gesture, instead of the movement.
-func gesture(clip: StringName) -> void:
+func gesture(clip: StringName, mirrored := false) -> void:
 	_arms = clip
-	motion.gesture(&"idle" if clip in [&"hands_hips", &"trophy"] else clip, clip in LOOPS)
+	motion.gesture(&"idle" if clip in [&"hands_hips", &"trophy"] else clip, clip in LOOPS, mirrored)
 	if clip == &"trophy" and _trophy == null:
 		_trophy = Trophy.new()
 		rig.get_skeleton().add_child(_trophy)

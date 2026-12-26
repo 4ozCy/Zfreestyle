@@ -19,6 +19,7 @@ const JUMP_TOES: Array[Vector2] = [Vector2(-0.45, -0.85), Vector2(-0.25, -0.75),
 
 var _playing := 0.0  ## torso and arms: 0 = clip, 1 = pose
 var _planted := 0.0
+var _stride := 0.0  ## keeping it up on the move: the captured walk and run under the touches
 var _flying := 0.0
 var _look := 0.0
 var _driven: Array[int] = [Foot.STAND, Foot.STAND]
@@ -50,6 +51,7 @@ func _ready() -> void:
 	for h in _hands:
 		h.value = READY
 	play.trick_started.connect(func(_t: Trick) -> void: _tricks += 1)
+	play.line_changed.connect(func() -> void: _tricks += 1)
 	body.landed.connect(func(strength: float) -> void: _bob.speed.y -= strength * 6.5)
 
 
@@ -65,16 +67,20 @@ func _process(delta: float) -> void:
 	var cur := play.cur
 	var t := play.t - (1.0 - Engine.get_physics_interpolation_fraction()) / Engine.physics_ticks_per_second
 	var speed := body.velocity.slide(Vector3.UP).length()
-	var active := play.mode in [Freestyle.Mode.AIR, Freestyle.Mode.STALL] and speed < 3.6 or cur != null
+	var captured := cur != null and cur.clip != &"" and t > Trick.CLIP_START  # the recording has the whole body
+	var active := (play.mode in [Freestyle.Mode.AIR, Freestyle.Mode.STALL] and speed < 3.6 or cur != null) and not captured
+	var on_the_run := active and play.mode == Freestyle.Mode.AIR and body.wish != Vector3.ZERO and speed > (0.9 if _stride > 0.0 else 1.3) and (cur == null or cur.is_basic())
+	_stride = move_toward(_stride, 1.0 if on_the_run else 0.0, delta / 0.18)
 	var grounded := body.is_on_floor()
 	_air_time = 0.0 if grounded or active else _air_time + delta
 	var flying := _air_time > 0.05 and body.floor_y < body.global_position.y + 0.5
 	var standing := grounded and speed < 0.4 and body.avatar.motion.resting()
-	_playing = move_toward(_playing, 1.0 if active else 0.0, delta / (0.14 if active else 0.26))
-	if _planted == 0.0 and (active or standing):
+	var planted := (active or standing) and not on_the_run
+	_playing = move_toward(_playing, 1.0 if active else 0.0, delta / (0.14 if active else 0.12 if captured else 0.26))
+	if _planted == 0.0 and planted:
 		rig.plant_foot(0, root)
 		rig.plant_foot(1, root)
-	_planted = move_toward(_planted, 1.0 if active or standing else 0.0, delta / (0.10 if active else 0.16))
+	_planted = move_toward(_planted, 1.0 if planted else 0.0, delta / (0.10 if active else 0.16))
 	_flying = move_toward(_flying, 1.0 if flying else 0.0, delta / (0.10 if flying else 0.22))
 	var resting: bool = standing and not active and play.mode == Freestyle.Mode.GROUND and body.ball.linear_velocity.length() < 0.2
 	_still = _still + delta if resting else 0.0
@@ -82,15 +88,15 @@ func _process(delta: float) -> void:
 
 	var p := rig.pose
 	p.stance = smoothstep(0.0, 1.0, _planted)
-	p.body = smoothstep(0.0, 1.0, maxf(_playing, _flying))
-	p.arms = p.body
+	p.body = smoothstep(0.0, 1.0, maxf(_playing, _flying)) * (1.0 - 0.75 * _stride)
+	p.arms = smoothstep(0.0, 1.0, maxf(_playing, _flying)) * (1.0 - 0.6 * _stride)
 	var contact := inv * play.contact if cur and cur.ball == Trick.Ball.AIR else ball
 	for i in 2:
 		_foot(i, cur, t, flying, ball, contact, root, delta, p)
 	_weight(cur, t, inv, delta, p)
 	_torso(cur, t, inv, delta, p)
 	var near := clampf(remap(ball.length(), 3.5, 6.0, 1.0, 0.0), 0.0, 1.0)
-	var want := near * (0.9 if active else 0.55 if play.mode == Freestyle.Mode.GROUND else 0.35) if ball.z > -0.4 and not flying and not body.avatar.gesturing() else 0.0
+	var want := near * (0.9 if active else 0.55 if play.mode == Freestyle.Mode.GROUND else 0.35) if ball.z > -0.4 and not flying and not captured and (play.mode == Freestyle.Mode.STALL or not body.avatar.gesturing()) else 0.0
 	_look = move_toward(_look, want, delta * 3.0)
 	p.look = smoothstep(0.0, 1.0, _look)
 	p.look_at = ball_world

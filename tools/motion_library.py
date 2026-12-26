@@ -186,6 +186,11 @@ CLIPS = {"idle": ("77_02", .1, 7.7), "stretch": ("42_01", 1.9, 9.3), "hands_hips
          "listen": ("18_08", 2.0, 9.8), "cheer": ("13_41", .75, 2.75), "sit": ("13_04", 4.6, 8.9),
          # celebrations: these takes were recorded at 60 frames a second, not at the 120 their files say
          "backflip": ("88_01", .2, 2.9, 2), "toprock": ("85_03", 8.5, 16.6, 2), "cossack": ("90_30", 7.6, 19.6, 2)}
+# Moves done while the ball is high up. The rate of each take was checked with gravity: a body in the air falls at 9.8 m/s2.
+MOVES = {"jump_spin": ("75_09", 2.62, 3.55, 2), "cartwheel": ("90_11", 0, 1.0, 2), "side_flip": ("90_08", 2.38, 3.4, 1.55), "tornado_kick": ("90_06", 3.08, 4.2, 1),
+         "butterfly": ("87_01", 1.5, 2.95, 1), "b_twist": ("85_02", 4.0, 5.7, 1), "high_backflip": ("88_01", .5, 1.85, 2), "handspring": ("90_14", 4.72, 6.3, 1.3),
+         "pirouette": ("88_10", 4.15, 5.3, 2), "l_kick": ("85_14", 10.12, 11.3, 1), "roll": ("90_34", 1.95, 3.5, .8), "split_leap": ("05_08", 2.3, 3.2, 1)}
+CLIPS |= {"balance": ("49_18", 2.0, 8.0)} | MOVES
 
 
 def build(cmu, xsens, out):
@@ -204,10 +209,13 @@ def build(cmu, xsens, out):
     for name, path, t0, t1, pace, use, parts in takes:
         rot, hips = load(path, t0, t1, pace)
         sole = soles(rot, hips)
-        low = floor_height(sole[..., 1].min((1, 2)))
+        low = floor_height((soles(*load(path, pace=pace)) if name in MOVES else sole)[..., 1].min((1, 2)))
         sole[..., 1] -= low
         hips = hips - [0, low, 0]
         at, yaw = root_path(rot, hips, name == "backflip")
+        if name in MOVES:  # upside down there is no way it faces: turns evenly from the first to the last frame
+            a, b = np.arctan2(rot[[0, -1], 0, 0, 2], rot[[0, -1], 0, 2, 2])
+            yaw = a + ((b - a + np.pi) % (2 * np.pi) - np.pi) * np.linspace(0, 1, len(rot))
         c, s_ = np.cos(-yaw), np.sin(-yaw)
         facing = np.zeros((len(yaw), 3, 3))
         facing[:, 0, 0], facing[:, 0, 2], facing[:, 1, 1], facing[:, 2, 0], facing[:, 2, 2] = c, s_, 1, -s_, c

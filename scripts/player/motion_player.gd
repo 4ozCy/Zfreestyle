@@ -7,7 +7,8 @@ const LIBRARY: MotionLibrary = preload("res://assets/characters/motion.res")
 const EVERY := 0.12  ## seconds between two looks
 const WORTH := 0.5  ## how much better another moment has to be
 const WARP := Vector2(0.75, 1.3)  ## a take is slowed down or sped up this much to match the speed of the body
-const TRAVELS: Array[StringName] = [&"backflip", &"toprock", &"cossack"]  ## gestures that move the body as it was recorded
+const TRAVELS: Array[StringName] = [&"backflip", &"toprock", &"cossack", &"jump_spin", &"high_backflip", &"side_flip", &"butterfly", &"tornado_kick", &"l_kick",
+	&"pirouette", &"handspring", &"cartwheel", &"b_twist", &"split_leap", &"roll"]  ## gestures that move the body as it was recorded
 const SOFT := 14.0  ## how fast what is left of the old motion dies away, per second
 
 var frame := 0.0
@@ -56,13 +57,13 @@ func resting() -> bool:
 
 ## The speed of the recorded body, x = left and y = forward, and how fast it turned; zero unless it is one of TRAVELS.
 func travel() -> Vector3:
-	return LIBRARY.speeds[int(frame)] if clip in TRAVELS else Vector3.ZERO
+	return LIBRARY.speeds[int(frame)] * (Vector3(-1, 1, -1) if mirrored else Vector3.ONE) if clip in TRAVELS else Vector3.ZERO
 
 
-func gesture(id: StringName, loop: bool) -> void:
+func gesture(id: StringName, loop: bool, flip := false) -> void:
 	clip = id
 	loops = loop
-	_switch(LIBRARY.clips[id][0], false)
+	_switch(LIBRARY.clips[id][0], flip)
 
 
 func stop_gesture() -> void:
@@ -80,7 +81,7 @@ func advance(delta: float) -> void:
 	if clip != &"":
 		if lib.left[i] == 0:
 			if loops:
-				_switch(lib.clips[clip][0], false)
+				_switch(lib.clips[clip][0], mirrored)
 			else:
 				stop_gesture()
 	if clip == &"" and (_wait <= 0.0 or lib.left[i] < 3 or _changed()):

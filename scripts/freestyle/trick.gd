@@ -5,10 +5,11 @@ extends Resource
 ## Coordinates are in the player's root space: x = towards the working foot's outside, y = up, z = forward.
 ## Time 0 is the first ball contact for aerial tricks and the start of the movement for ground tricks.
 
-enum Category { GROUND, JUGGLING, AERIAL, FLICK, BODY }
+enum Category { GROUND, JUGGLING, AERIAL, FLICK, BODY, SHOW }
 enum Ball { GROUND, AIR }
 
-const CATEGORY_NAMES: Array[String] = ["Ground", "Juggling", "Aerial", "Flick-ups", "Body & stalls"]
+const CATEGORY_NAMES: Array[String] = ["Ground", "Juggling", "Aerial", "Flick-ups", "Body & stalls", "Acrobatics"]
+const CLIP_START := 0.07  ## seconds after the kick when the captured movement takes over
 
 @export var id: StringName
 @export var title := ""
@@ -21,7 +22,9 @@ const CATEGORY_NAMES: Array[String] = ["Ground", "Juggling", "Aerial", "Flick-up
 @export_group("Input")
 @export_enum("touch", "trick", "jump") var button := "trick"
 @export var control := false  ## control modifier held
-@export_enum("N", "F", "B", "S", "FS", "BS", "*") var direction := "N"
+@export_enum("N", "F", "B", "S", "FS", "BS", "O", "*") var direction := "N"  ## "O" = a drawn circle
+@export var drawn := false  ## only by drawing on the button, not with the stick
+@export var draw := ""  ## what the thumb draws for it, in words, where that is how it is done
 @export var follows: Array[StringName] = []  ## only as a chain straight after one of these
 
 @export_group("Conditions")
@@ -38,6 +41,7 @@ const CATEGORY_NAMES: Array[String] = ["Ground", "Juggling", "Aerial", "Flick-up
 @export var duration := 0.35
 @export var recover := 0.25  ## from here the next action may start
 @export var stall := false  ## ends holding the ball on the body part
+@export var clip: StringName = &""  ## captured movement the whole body does while the ball is up
 
 
 func is_basic() -> bool:
@@ -46,6 +50,9 @@ func is_basic() -> bool:
 
 ## Human-readable input, using the current bindings.
 func input_text() -> String:
+	var mod := "%s + " % Ui.key("control") if control else ""
+	if draw:
+		return "%s%s on %s" % [mod, draw, Ui.key(button)]
 	var dirs := {"N": "", "*": "", "F": "Forward + ", "B": "Back + ", "S": "Side + ", "FS": "Forward-side + ", "BS": "Back-side + "}
-	var s: String = ("%s + " % Ui.key("control") if control else "") + String(dirs[direction]) + Ui.key(button)
+	var s: String = mod + String(dirs[direction]) + Ui.key(button)
 	return s if follows.is_empty() else "%s, right after %s" % [s, Tricks.get_trick(follows[0]).title]

@@ -65,11 +65,11 @@ func test_tricks_differ() -> void:
 		check(t.tip != "" and t.points > 0, "%s has a description and a value" % t.title)
 	var ground := Tricks.all.filter(func(t: Trick) -> bool: return t.category == Trick.Category.GROUND)
 	for t: Trick in ground:
-		if t.follows.is_empty():
+		if t.follows.is_empty() and not t.drawn:
 			check(ground.any(func(o: Trick) -> bool: return t.id in o.follows and o.button == "trick" and o.direction == "N"), "%s flows into something on a second press" % t.title)
 	var inputs := {}
 	for t in Tricks.all:
-		if t.follows.is_empty() and t.ball == Trick.Ball.GROUND:
+		if t.follows.is_empty() and t.ball == Trick.Ball.GROUND and not t.drawn:
 			var key := "%s%s%s" % [t.button, t.control, t.direction]
 			check(not inputs.has(key), "%s has an input of its own" % t.title)
 			inputs[key] = true

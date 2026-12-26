@@ -4,6 +4,7 @@ extends Node
 ## Input, bots and tests all drive it through press(), release() and perform().
 
 signal trick_started(trick: Trick)
+signal line_changed  ## more was added to the line that is on
 signal trick_done(trick: Trick, quality: int)
 signal trick_landed(trick: Trick, quality: int)
 signal trick_failed(trick: Trick, reason: String)
@@ -32,7 +33,14 @@ const BALANCE_SCALE: Array[float] = [0.6, 1.0, 1.4]
 const SIDE: Array[float] = [1.0, -1.0]
 const HELD_BONUS := 0.74  ## extra apex while the touch button is held
 const APART := 2.7  ## metres between two who keep it up together
-const DRIFT := 0.75  ## metres a held direction moves the next landing point
+const PACE := 2.0  ## metres per second a held direction carries the ball along between two touches
+const RUN := 3.1  ## the same with Run
+const TURN := 2.2  ## radians per second the body turns towards the held direction meanwhile
+const STEER := 1.2  ## radians the stick can bend the way out of a ground trick
+const ASIDE := 0.8  ## metres a touch drawn to the side goes there
+const SOON := 0.30  ## seconds before the contact at which a drawn move begins
+const LIFTED: Array[float] = [0.10, 0.22]  ## seconds between lifting the thumb and the contact: perfect, great
+const PARTS: Array[StringName] = [&"foot", &"thigh", &"chest", &"head"]  ## from the floor up, for passing the ball on from one to the next
 ## part -> [instability, reach of the offset in metres, pop-up apex above the ball]
 const STALLS := {
 	&"foot": [4.5, 0.07, 0.66], &"thigh": [5.0, 0.08, 0.45], &"chest": [3.4, 0.12, 0.20],
@@ -47,6 +55,9 @@ class Request:
 	var trick: Trick
 	var side := -1
 	var age := 0.0
+	var drawn := false  ## drawn on the button: it waits for the ball instead of being timed
+	var strokes: Array[Vector2i] = []  ## see Lines.spell; y < 0 = catch it
+	var lean := 0.0  ## of a drawn ground trick, + = to the body's left
 
 
 var mode := Mode.FREE
@@ -91,6 +102,13 @@ var _balance_v := Vector2.ZERO
 var _power := 0.0
 var _follow := 0.0
 var _sent := false
+var _line := ""  ## the letters of the line that is being done, see Lines
+var _starts := {}  ## when letters begin that were added during the flight
+var _loose := false  ## the line began without a kick
+var _by_hand := false  ## the trick was drawn: letting go in time makes it good
+var _lifted := 99.0  ## seconds since the thumb was lifted, 99 while it draws
+var _bend := Vector2.ZERO  ## where the next touch goes: x to the body's left, y up
+var _clip := &""  ## captured movement that is on
 
 @onready var body: Freestyler = owner
 
@@ -121,6 +139,55 @@ func release(button: String) -> void:
 			_power = clampf(held / FULL, 0.0, 1.0)  # wound up already, now it swings through
 		else:
 			strike(held / FULL)
+
+
+## The thumb has begun to draw on a button: what the press alone started gives way, unless it is a touch, which can still be bent.
+func sketch(button: String, control := false) -> void:
+	if foe and hands_off or charge >= 0.0:
+		return
+	_lifted = 99.0
+	if button != "touch" and cur and cur.button == button and cur.ball == Trick.Ball.AIR and t < 0.06:
+		cur = null
+	if button == "touch" and cur and cur.is_basic():
+		return
+	_request = Request.new()
+	_request.button = button
+	_request.control = control
+	_request.drawn = true
+
+
+## One stroke is clear: a swipe or a full circle, in the body's own left and up (see Lines.spell).
+func draw(button: String, stroke: Vector2i, control := false) -> void:
+	if foe and hands_off or charge >= 0.0:
+		return
+	if button == "touch" and stroke.y >= 0 and absi(stroke.x) < 2 and cur and cur.is_basic() and t < 0.15:
+		_bend = Vector2(stroke)
+		if t >= 0.0:
+			_launch(cur.events[0].apex, cur.events[0].to, true)
+		return
+	if _request == null or not _request.drawn or _request.button != button:
+		sketch(button, control)
+	if _request == null:
+		sketch.call_deferred(button, control)
+		return
+	_request.strokes.append(stroke)
+	_request.age = 0.0
+
+
+func lift(button: String) -> void:
+	_lifted = 0.0
+	if _request and _request.drawn and _request.button == button and _request.strokes.is_empty():
+		_request = null
+	if _by_hand and cur and t >= 0.0:  # a moment late is still good
+		quality = maxi(quality, _timing(t))
+
+
+## What the thumb has drawn so far, for the screen.
+func sketched() -> String:
+	var code := _line if cur and (cur.id == StringName("line_" + _line) or Lines.KNOWN.get(_line) == cur.id) else ""
+	if _request and _request.drawn and _request.button == "trick" and mode != Mode.GROUND:
+		code = Lines.spell(_request.strokes, SIDE[_fresh_foot()]) if code == "" else code
+	return Lines.title(code) if code else ""
 
 
 ## Kicks the ball away at once, power 0..1.
@@ -199,6 +266,10 @@ func ball_distance() -> float:
 func step(delta: float) -> void:
 	root_motion = Vector3.INF
 	since_previous += delta
+	_lifted += delta if _lifted < 99.0 else 0.0
+	if _clip != &"" and mode != Mode.STALL and (cur == null or cur.clip != _clip):
+		body.avatar.stop_gesture()
+		_clip = &""
 	if not combo.is_empty():
 		combo.duration += delta
 	if charge >= 0.0:
@@ -215,7 +286,11 @@ func step(delta: float) -> void:
 	_track(delta)
 	if _request:
 		_request.age += delta
-		if _request.age > BUFFER:
+		if _request.drawn:
+			_draw(_request)
+			if _request and _request.age > 1.6 and _lifted < 99.0:
+				_request = null
+		elif _request.age > BUFFER:
 			_request = null
 		elif not busy():
 			_resolve(_request)
@@ -282,6 +357,7 @@ func _drop() -> void:
 		trick_failed.emit(_pending, "Dropped")
 		_pending = null
 	cur = null
+	_request = null
 	_bank(false)
 
 
@@ -334,7 +410,7 @@ func _options(r: Request, ball: Trick.Ball, quiet := false) -> Array[Trick]:
 			out.append(r.trick)
 		return out
 	for d: String in Tricks.FALLBACK[r.direction]:
-		out = Tricks.matching(r.button, r.control, d, ball, previous if since_previous < 0.6 else &"")
+		out = Tricks.matching(r.button, r.control, d, ball, previous if since_previous < 0.6 else &"", r.drawn)
 		var open := out.filter(allowed)
 		if not quiet and out.any(func(x: Trick) -> bool: return x.direction == d and not allowed(x)):
 			locked_trick.emit(out.filter(func(x: Trick) -> bool: return x.direction == d and not allowed(x))[0])
@@ -373,6 +449,7 @@ func _choose_air(r: Request) -> void:
 		if when.w > EARLIEST:
 			return
 	contact = Vector3(when.x, when.y, when.z)
+	_by_hand = false
 	_begin(best, -when.w, _pick_side(best, r))
 
 
@@ -381,6 +458,201 @@ func rate(error: float) -> int:
 		if absf(error) <= WINDOWS[i] * WINDOW_SCALE[assist]:
 			return 3 - i
 	return 0
+
+
+# --- drawing --------------------------------------------------------------------------------------
+## Does what the thumb has drawn as soon as the ball allows it.
+func _draw(r: Request) -> void:
+	if mode == Mode.STALL:
+		if stall_part == &"sole":
+			_release_sole()
+		elif not r.strokes.is_empty():
+			_draw_stall(r)
+	elif ball_in_air():
+		if r.button == "trick" and _add(r) or busy() or not body.is_on_floor():
+			return
+		_draw_air(r)
+	elif not busy() and body.is_on_floor() and ball_distance() < 2.0 and not r.strokes.is_empty():
+		_draw_ground(r)
+
+
+## Puts more circles into the flight that is on. True when all of them found a place.
+func _add(r: Request) -> bool:
+	var rest := body.ball.fall(Tricks.FOOT.y).w
+	var on := cur != null and cur.category == Trick.Category.AERIAL and _line != "" and not _done
+	if r.strokes.is_empty() or rest == INF or not on and (cur != null and (t < 0.0 or not cur.is_basic()) or body.ball.height() > 1.5):
+		return false
+	var now := t if on else 0.0
+	var foot := side if on else _fresh_foot()
+	if not on and (r.strokes.any(func(k: Vector2i) -> bool: return k.y < 0) or Lines.length(Lines.spell(r.strokes, SIDE[foot]), {0: 0.12}) + 0.13 > rest):
+		return false  # all of it or nothing: the next kick makes the room
+	while not r.strokes.is_empty() and r.strokes[0].y >= 0:
+		var code := (_line if on else "") + Lines.spell([r.strokes[0]], SIDE[foot])
+		if on and now < 0.0:  # not kicked yet: the ball goes as high as it needs
+			if not Lines.fits(code):
+				return false
+			cur = Tricks.line(code)
+		else:
+			var starts := _starts.duplicate() if on else {0: 0.12}
+			if on and now + 0.05 > Lines.length(_line, _starts):
+				starts[_line.length()] = now + 0.05
+			if Lines.length(code, starts) + 0.13 > now + rest:
+				return false
+			_starts = starts
+			_loose = _loose or not on
+			cur = Tricks.line(code, _starts, _loose)
+			if not on:
+				t = 0.0
+				side = foot
+				_by_hand = true
+				_facing = body.global_basis
+		_line = code
+		if on:
+			line_changed.emit()
+		else:
+			trick_started.emit(cur)
+		on = true
+		_done = false
+		_fired.clear()
+		for e in cur.events:
+			_fired.append(e.t <= now)
+		r.strokes.pop_front()
+	if r.strokes.is_empty() and _lifted < 99.0:
+		_request = null
+	return true
+
+
+func _draw_air(r: Request) -> void:
+	var trick: Trick
+	var foot := _fresh_foot()
+	var code := ""
+	if r.strokes.is_empty():
+		trick = Tricks.get_trick(&"instep_juggle")  # still drawing: the foot keeps the ball up until it is clear what comes
+	elif r.button == "touch" or r.strokes[0].y < 0 and r.button == "trick":
+		trick = _next_part(r.strokes[0].y < 0, r.button == "trick")
+	elif r.button == "jump":
+		var step := _step_of(r)
+		var options := _options(step, Trick.Ball.AIR)
+		trick = options[0] if not options.is_empty() else Tricks.get_trick(&"high_pop")
+		var way := MotionPlayer.LIBRARY.path(trick.clip).x if trick.clip else 0.0
+		if step.lean != 0.0 and absf(way) > 0.3:  # the side it goes to
+			foot = 0 if step.lean * way > 0.0 else 1
+	else:
+		for k in r.strokes:
+			var longer := code + Lines.spell([k], SIDE[foot])
+			if k.y < 0 or code and not Lines.fits(longer):
+				break
+			code = longer
+		trick = Tricks.line(code)
+	var f := body.ball.fall(trick.meet.y)
+	if f.w == INF and body.ball.height() > 0.12 and trick.meet.y < 0.5:
+		f = Vector4(body.ball.global_position.x, body.ball.global_position.y, body.ball.global_position.z, 0.0)
+	if f.w > (SOON if not r.strokes.is_empty() else 0.05):
+		return
+	if r.button == "touch" and not r.strokes.is_empty() and r.strokes[0].y >= 0:
+		_bend = Vector2(r.strokes[0])
+	for i in maxi(code.length(), 1):
+		r.strokes.pop_front()
+	contact = Vector3(f.x, f.y, f.z)
+	_by_hand = true
+	quality = 1
+	_line = code
+	_begin(trick, -f.w, foot)
+	if r.strokes.is_empty() and _lifted < 99.0:
+		_request = null
+
+
+## The body part the falling ball comes to next, to touch or to catch it.
+func _next_part(catch: bool, feet_only: bool) -> Trick:
+	var best := Tricks.get_trick(&"foot_stall" if catch else &"instep_juggle")
+	if feet_only:
+		return best
+	var first := body.ball.fall(best.meet.y).w
+	for o in Tricks.matching("touch", catch, "*" if catch else "N", Trick.Ball.AIR, &""):
+		var w := body.ball.fall(o.meet.y).w
+		if allowed(o) and w > 0.10 and w < first:
+			best = o
+			first = w
+	return best
+
+
+## The first stroke as a request of its own.
+func _step_of(r: Request) -> Request:
+	var k := r.strokes[0]
+	var step := Request.new()
+	step.button = r.button
+	step.control = r.control
+	step.drawn = r.button == "jump" and mode != Mode.GROUND or absi(k.x) == 2
+	step.lean = signf(k.x)
+	step.direction = "O" if absi(k.x) == 2 else ("F" if k.y > 0 else "B" if k.y < 0 else "") + ("S" if k.x != 0 else "")
+	return step
+
+
+func _draw_ground(r: Request) -> void:
+	var step := _step_of(r)
+	if step.direction == "O" and r.button == "trick":  # the feet take turns, and the circle says which way round
+		step.side = 1 - side if since_previous < 0.6 else _pick_side(Tricks.get_trick(&"stepover"), step)
+		step.trick = Tricks.get_trick(&"quick_stepover" if r.strokes[0].x * SIDE[step.side] > 0.0 else &"quick_scissors")
+	_choose_ground(step)
+	if _request == null:
+		r.strokes.pop_front()
+		if not r.strokes.is_empty() or _lifted == 99.0:
+			_request = r
+
+
+func _draw_stall(r: Request) -> void:
+	var k := r.strokes[0]
+	if r.button == "touch":
+		var i := PARTS.find(stall_part)
+		var part := &"head" if stall_part == &"neck" else &"neck" if stall_part == &"head" and k.x != 0 else PARTS[clampi(i + signi(k.y), 0, 3)] if absi(k.x) < 2 else stall_part
+		r.strokes.pop_front()
+		if part != stall_part:
+			_pass_on(part)
+	elif stall_part != &"foot" or k.y < 0 and r.button == "trick":  # down to the foot first
+		if k.y < 0 and r.button == "trick":
+			r.strokes.pop_front()
+		_from_stall(Request.new())
+	else:
+		quality = 3 if balance.length() < 0.35 else 2 if balance.length() < 0.7 else 1
+		var foot := side
+		mode = Mode.AIR
+		cur = null
+		_draw_air(r)
+		if cur:
+			t = 0.0
+			side = foot
+	if _request and r.strokes.is_empty() and _lifted < 99.0:
+		_request = null
+
+
+## From one body part to another without a touch in between.
+func _pass_on(part: StringName) -> void:
+	var goal := Tricks.get_trick(StringName(part + "_stall"))
+	if not allowed(goal):
+		locked_trick.emit(goal)
+		return
+	var ball := body.ball
+	var to := _meet_point(goal, side)
+	quality = 3 if balance.length() < 0.35 else 2 if balance.length() < 0.7 else 1
+	var v := ball.launch_velocity(ball.global_position, to, maxf(to.y - ball.global_position.y, 0.0) + 0.24)
+	ball.kick(Vector3(v.x, v.y, v.z), stall_part, Vector3.ZERO)
+	mode = Mode.AIR
+	_bounces = 0
+	_by_hand = false
+	var f := ball.fall(goal.meet.y)
+	contact = Vector3(f.x, f.y, f.z) if f.w < INF else to
+	_begin(goal, -f.w if f.w < INF else -0.3, side)
+
+
+## How well the thumb let go: `late` seconds after the contact, or before it by the time since then.
+func _timing(late := 0.0) -> int:
+	var off := maxf(_lifted, late) / WINDOW_SCALE[assist]
+	return 3 if off < LIFTED[0] else 2 if off < LIFTED[1] else 1
+
+
+func _fresh_foot() -> int:
+	var x := (body.global_basis.inverse() * (body.ball.global_position - body.global_position)).x
+	return (0 if x > 0.0 else 1) if absf(x) > 0.16 else 1 - side
 
 
 func _choose_ground(r: Request) -> void:
@@ -395,6 +667,7 @@ func _choose_ground(r: Request) -> void:
 		_approach(trick, foot, 4.0)
 		return
 	_request = null
+	_by_hand = false
 	quality = 3 if miss < 0.2 else 2 if miss < 0.36 else 1
 	if not trick.follows.is_empty() or since_previous < 0.25:  # chained in rhythm
 		quality = mini(quality + 1, 3)
@@ -405,7 +678,10 @@ func _choose_ground(r: Request) -> void:
 func _pick_side(trick: Trick, r: Request) -> int:
 	if r.side >= 0:
 		return r.side
-	var local := body.global_basis.inverse() * body.wish
+	if trick.ball == Trick.Ball.AIR and trick.is_basic() and body.velocity.length() > 1.2:  # on the run the leg that swings anyway
+		var m := body.avatar.motion
+		return 0 if cos(TAU * (m.phase + m.cadence * maxf(body.ball.fall(trick.meet.y).w, 0.0))) > 0.0 else 1
+	var local := Vector3(r.lean, 0, 0) if r.lean != 0.0 else body.global_basis.inverse() * body.wish
 	if trick.direction in ["S", "FS", "BS"] and absf(local.x) > 0.2:
 		var foot := 0 if local.x > 0.0 else 1
 		return 1 - foot if trick.ball == Trick.Ball.GROUND and _exit(trick) < 0.0 else foot
@@ -444,6 +720,10 @@ func _begin(trick: Trick, start: float, foot: int) -> void:
 	body.avatar.rig.carry_side = foot
 	_done = false
 	_pushed = false
+	_starts = {}
+	_loose = false
+	if Lines.KNOWN.get(_line) != trick.id and trick.id != StringName("line_" + _line):
+		_line = Lines.KNOWN.find_key(trick.id) if trick.id in Lines.KNOWN.values() else ""
 	_roll_from.clear()
 	_fired.clear()
 	_fired.resize(trick.events.size())
@@ -473,6 +753,14 @@ func _run(delta: float) -> void:
 			if trick.id == &"strike" and body.wish == Vector3.ZERO:  # the swing takes the body along
 				root_motion = body.global_basis.z * lerpf(0.9, 0.0, t / trick.duration)
 			root_accel = 14.0
+	if trick.clip and t >= Trick.CLIP_START:
+		if _clip != trick.clip:
+			_clip = trick.clip
+			body.avatar.gesture(_clip, side == 1)
+		var go := body.avatar.motion.travel()
+		body.heading = wrapf(body.heading + go.z * delta, -PI, PI)
+		root_motion = Basis(Vector3.UP, body.heading) * Vector3(go.x, 0, go.y)
+		root_accel = 60.0
 	for i in trick.events.size():
 		var e := trick.events[i]
 		if e.has("until"):
@@ -525,6 +813,8 @@ func _fire(e: Dictionary, i: int) -> void:
 				trick_failed.emit(cur, "Out of reach")
 				cur = null
 				return
+			if _by_hand:
+				quality = _timing()
 			_launch(e.apex, e.to)
 			if cur.ball == Trick.Ball.AIR and i <= 1 and t < 0.05:
 				_register_touch()
@@ -535,7 +825,7 @@ func _fire(e: Dictionary, i: int) -> void:
 				mate.receive()
 				passed.emit()
 		"push":
-			var v := _mirror(e.v) * ball.touch_strength + body.velocity.slide(Vector3.UP) * 0.35
+			var v := _steer(_mirror(e.v)) * ball.touch_strength + body.velocity.slide(Vector3.UP) * 0.35
 			ball.kick(v, &"foot", Vector3.UP.cross(v) / Football.RADIUS)
 			_pushed = true
 			mode = Mode.GROUND
@@ -544,6 +834,8 @@ func _fire(e: Dictionary, i: int) -> void:
 				trick_failed.emit(cur, "Out of reach")
 				cur = null
 				return
+			if _by_hand:
+				quality = _timing()
 			_catch()
 		"hop":
 			body.velocity.y = e.v
@@ -560,26 +852,51 @@ func _reachable() -> bool:
 	return gap.length() < cur.reach
 
 
-func _launch(apex: float, to: Vector3) -> void:
+## A ground trick lets the ball go where the stick points, as far as the foot can still turn it.
+func _steer(v: Vector3) -> Vector3:
+	if body.wish.length() < 0.2:
+		return v
+	return v.rotated(Vector3.UP, clampf(angle_difference(atan2(v.x, v.z), atan2(body.wish.x, body.wish.z)), -STEER, STEER)) * (1.25 if body.sprinting else 1.0)
+
+
+## Up to `apex` above where it is, and down at `to` in front of where the body will be by then. `again`: bent just after the touch.
+func _launch(apex: float, to: Vector3, again := false) -> void:
 	var ball := body.ball
-	var goal := body.global_position + body.global_basis * (to * Vector3(SIDE[side], 1, 1))
+	var local := to * Vector3(SIDE[side], 1, 1)
+	var goal := body.global_position + body.global_basis * local
 	goal.y = body.floor_y + to.y
-	_sent = mate != null and cur != null and cur.is_basic() and cur.button == "touch"
+	var basic := cur != null and cur.is_basic() and cur.button == "touch"
+	_sent = mate != null and basic
 	if _sent:
 		var way := (mate.body.global_position - body.global_position).slide(Vector3.UP)
 		goal = body.global_position + way.normalized() * (clampf(APART, way.length() - 0.3, way.length() + 0.3) - Tricks.FOOT.z)
 		goal.y = mate.body.floor_y + Tricks.FOOT.y
 		apex = maxf(1.75 - ball.height(), 0.25)
-	elif cur == null or cur.button != "trick":
-		goal += body.wish * DRIFT
-		if cur and cur.is_basic() and cur.button == "touch" and _held.get("touch", false):
+	else:
+		if basic and (_held.get("touch", false) or _bend.y > 0.0):
 			apex += HELD_BONUS
+		if body.wish.length() > 0.1 and (cur == null or not cur.clip):
+			var up := sqrt(2.0 * apex / 9.81) + sqrt(2.0 * maxf(apex + ball.global_position.y - goal.y, 0.0) / 9.81)
+			var turn := 0.0 if body.close_control else clampf(angle_difference(body.heading, atan2(body.wish.x, body.wish.z)), -1.0, 1.0)
+			var there := body.global_position + body.wish * _pace() * up + Basis(Vector3.UP, clampf(turn, -TURN * up, TURN * up)) * body.global_basis * local
+			goal = Vector3(there.x, goal.y, there.z)
+		if basic:
+			goal += body.global_basis.x * _bend.x * ASIDE
+	_bend = Vector2.ZERO
 	goal += Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * SPREAD[quality] * sqrt(rng.randf())
 	var v := ball.launch_velocity(ball.global_position, goal, apex)
+	if again:
+		ball.linear_velocity = Vector3(v.x, v.y, v.z)
+		return
 	ball.kick(Vector3(v.x, v.y, v.z), cur.part if cur else stall_part, body.global_basis.x * -7.0 * (1.0 + quality * 0.3))
 	mode = Mode.AIR
 	_bounces = 0
 	_lowering = false
+
+
+## How fast the ball travels along while it is kept up; the legs need time for a line.
+func _pace() -> float:
+	return (RUN if body.sprinting else PACE) * (1.0 if cur == null or cur.is_basic() else 0.6)
 
 
 func _register_touch() -> void:
@@ -639,6 +956,8 @@ func strike_velocity(aim: Vector3, power: float) -> Vector3:
 func _chase() -> void:
 	var ball := body.ball
 	var before := cur != null and t < 0.0
+	if body.wish.length() > 0.1 and not body.close_control and mate == null:
+		body.heading = rotate_toward(body.heading, atan2(body.wish.x, body.wish.z), TURN * get_physics_process_delta_time())
 	var off_chest := cur.part == &"chest" if cur else since_previous < 0.3 and (stall_part == &"chest" or previous == &"chest_control")
 	if off_chest and not before:  # let the ball fall clear of the chest first
 		root_motion = Vector3.ZERO
@@ -652,7 +971,7 @@ func _chase() -> void:
 		at = Vector4(ball.global_position.x, 0, ball.global_position.z, 0.12)
 	var goal := Vector3(at.x, 0, at.z) - body.global_basis * (meet * Vector3(SIDE[foot], 0, 1))
 	var gap := (goal - body.global_position).slide(Vector3.UP)
-	root_motion = Vector3.ZERO if gap.length() < 0.03 else (gap / maxf(at.w * 0.7, 0.09)).limit_length(STEP_SPEED[assist])
+	root_motion = Vector3.ZERO if gap.length() < 0.03 else (gap / maxf(at.w * 0.7, 0.09)).limit_length(maxf(STEP_SPEED[assist], _pace() * 1.4 * body.wish.length()))
 	root_accel = 22.0
 
 
