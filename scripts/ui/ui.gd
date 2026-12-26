@@ -22,7 +22,8 @@ static func label(parent: Node, text: String, style := "", color := Color.TRANSP
 	l.theme_type_variation = style
 	if color.a > 0.0:
 		l.add_theme_color_override("font_color", color)
-	parent.add_child(l)
+	if parent:
+		parent.add_child(l)
 	return l
 
 

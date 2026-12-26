@@ -1,0 +1,47 @@
+class_name Rivals
+extends RefCounted
+## The people to beat, from the first one on the plaza to the last one on the roof. Challenges name them in `rival`.
+
+## level: 0 a beginner to 4 the best of the city; sets: what they show in a battle, one list per round.
+const TABLE := {
+	&"milo": {"name": "Milo", "level": 0,
+		"look": {"skin": Color("d9a074"), "hair": &"Curls", "hair_color": Color("3b2517"), "top": &"Jersey", "top_color": Color("f0b65a"), "top_trim": Color("eef0ee"),
+			"bottom": &"Shorts", "bottom_color": Color("2f5d73"), "bottom_trim": Color("f0b65a"), "socks": &"Long", "sock_color": Color("eef0ee"), "boot_color": Color("4c84a8")},
+		"sets": [[&"toe_flick", &"around_the_world", &"thigh_juggle", &"foot_stall"], [&"ball_roll", &"toe_flick", &"crossover", &"head_juggle", &"foot_stall"]]},
+	&"tess": {"name": "Tess", "level": 0,
+		"look": {"skin": Color("f0c6a0"), "hair": &"Bun", "hair_color": Color("8e2f22"), "top": &"Vest", "top_color": Color("6f8f6b"), "top_trim": Color("eef0ee"),
+			"bottom": &"Shorts", "bottom_color": Color("1f2a38"), "bottom_trim": Color("6f8f6b"), "sock_color": Color("6f8f6b"), "boot_color": Color("eef0ee"), "accessory": &"Headband", "accessory_color": Color("eef0ee")},
+		"sets": [[&"stepover", &"ball_roll", &"drag_back"], [&"scissors", &"toe_flick", &"thigh_juggle"]]},
+	&"rook": {"name": "Rook", "level": 1,
+		"look": {"skin": Color("6d432c"), "hair": &"Buzz", "hair_color": Color("1d1613"), "top": &"Hoodie", "top_color": Color("3a414b"), "top_trim": Color("e2572b"),
+			"bottom": &"Joggers", "bottom_color": Color("1f2a38"), "bottom_trim": Color("e2572b"), "boots": &"High", "boot_color": Color("e2572b")},
+		"sets": [[&"scissors", &"heel_chop", &"ball_roll"], [&"stepover", &"double_stepover", &"toe_flick", &"crossover"]]},
+	&"sunny": {"name": "Sunny", "level": 1,
+		"look": {"skin": Color("b9805a"), "hair": &"Braids", "hair_color": Color("b9863f"), "top": &"Vest", "top_color": Color("e2572b"), "top_trim": Color("f0b65a"),
+			"bottom": &"Shorts", "bottom_color": Color("eef0ee"), "bottom_trim": Color("e2572b"), "boot_color": Color("f0b65a"), "accessory": &"Shades"},
+		"sets": [[&"toe_flick", &"chest_control", &"around_the_world", &"thigh_stall", &"crossover", &"foot_stall"], [&"side_scoop", &"head_juggle", &"hop_the_world", &"chest_stall", &"thigh_juggle", &"foot_stall"]]},
+	&"dex": {"name": "Dex", "level": 2,
+		"look": {"skin": Color("f0c6a0"), "hair": &"Crop", "hair_color": Color("2f6d8a"), "top": &"Hoodie", "top_color": Color("7d6f9e"), "top_trim": Color("eef0ee"),
+			"bottom": &"Joggers", "bottom_color": Color("3a414b"), "bottom_trim": Color("7d6f9e"), "boots": &"High", "boot_color": Color("eef0ee"), "accessory": &"Cap", "accessory_color": Color("1f2a38")},
+		"sets": [[&"elastico", &"stepover", &"roll_flick", &"crossover"], [&"la_croqueta", &"double_croqueta", &"stomp_pop", &"hop_the_world"]]},
+	&"kojo": {"name": "Kojo", "level": 2,
+		"look": {"skin": Color("4a2d20"), "hair": &"Afro", "hair_color": Color("1d1613"), "top": &"Jersey", "top_color": Color("4f8f8b"), "top_trim": Color("e3bb68"),
+			"bottom": &"Joggers", "bottom_color": Color("1f2a38"), "bottom_trim": Color("e3bb68"), "boots": &"Low", "boot_color": Color("e3bb68"), "accessory": &"Chain", "accessory_color": Color("e3bb68")},
+		"sets": [[&"stepover", &"double_stepover", &"toe_flick", &"around_the_world", &"foot_stall"], [&"drag_back", &"roulette", &"roll_flick", &"hop_the_world", &"chest_stall"],
+			[&"la_croqueta", &"double_croqueta", &"toe_flick", &"air_elastico", &"crossover", &"foot_stall"]]},
+	&"nico": {"name": "Nico", "level": 3,
+		"look": {"skin": Color("d9a074"), "hair": &"Buzz", "hair_color": Color("e4cf9a"), "top": &"Vest", "top_color": Color("8f3a44"), "top_trim": Color("1f2a38"),
+			"bottom": &"Shorts", "bottom_color": Color("1f2a38"), "bottom_trim": Color("8f3a44"), "socks": &"Long", "sock_color": Color("1f2a38"), "boot_color": Color("8f3a44"), "accessory": &"Wristbands", "accessory_color": Color("eef0ee")},
+		"sets": [[&"reverse_elastico", &"rainbow_flick", &"touzani"], [&"cruyff_turn", &"roll_flick", &"air_elastico"]]},
+	&"ines": {"name": "Inés", "level": 3,
+		"look": {"skin": Color("b9805a"), "hair": &"Bun", "hair_color": Color("1d1613"), "top": &"Jersey", "top_color": Color("d98aa0"), "top_trim": Color("3a414b"),
+			"bottom": &"Joggers", "bottom_color": Color("3a414b"), "bottom_trim": Color("d98aa0"), "boots": &"High", "boot_color": Color("d98aa0"), "accessory": &"Wristbands", "accessory_color": Color("d98aa0")},
+		"sets": [[&"toe_flick", &"touzani", &"air_elastico", &"around_the_world", &"foot_stall"], [&"elastico", &"rainbow_flick", &"behind_the_leg", &"hop_the_world", &"head_stall"],
+			[&"roll_flick", &"double_around_the_world", &"crossover", &"chest_stall", &"foot_stall"]]},
+	&"vega": {"name": "Vega", "level": 4,
+		"look": {"skin": Color("94603f"), "hair": &"Braids", "hair_color": Color("8d9299"), "top": &"Jersey", "top_color": Color("1f2a38"), "top_trim": Color("f0c14f"),
+			"bottom": &"Shorts", "bottom_color": Color("1f2a38"), "bottom_trim": Color("f0c14f"), "socks": &"Long", "sock_color": Color("1f2a38"), "boots": &"High", "boot_color": Color("f0c14f"), "accessory": &"Chain", "accessory_color": Color("f0c14f")},
+		"sets": [[&"reverse_elastico", &"spin_out", &"rainbow_flick", &"touzani", &"double_around_the_world", &"foot_stall"], [&"elastico", &"sole_elastico", &"roll_flick", &"head_stall", &"air_elastico", &"foot_stall"],
+			[&"cruyff_turn", &"rabona_cut", &"hop_flick", &"neck_stall", &"hop_the_world", &"behind_the_leg", &"foot_stall"]]},
+}
+const SLIPS: Array[float] = [0.20, 0.15, 0.10, 0.065, 0.035]  ## seconds their timing is off at most, by level

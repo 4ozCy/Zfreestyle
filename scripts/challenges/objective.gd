@@ -27,6 +27,11 @@ func dropped() -> void: pass  ## the ball hit the floor during air play
 func moved(_from: Vector3, _to: Vector3, _controlled: bool) -> void: pass
 func hit(_point: Vector3) -> void: pass  ## the struck ball bounced off something here
 
+func begin(_runner: ChallengeRunner) -> void: pass  ## the stage is set up
+func tick(_delta: float) -> void: pass
+func end() -> void: pass  ## won, lost or given up
+func lost() -> String: return ""  ## why it can no longer be reached
+
 
 static func make(d: Dictionary) -> Objective:
 	var o: Objective
@@ -40,6 +45,7 @@ static func make(d: Dictionary) -> Objective:
 		"gates": o = Gates.new()
 		"targets": o = Targets.new()
 		"hold": o = Hold.new()
+		"battle": o = Battle.new()
 	assert(o != null, "unknown objective " + str(d.do))
 	for k: String in d:
 		if k != "do":

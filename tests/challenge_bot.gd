@@ -28,6 +28,8 @@ func _physics_process(delta: float) -> void:
 		_drive(_for)
 	elif _for is Objective.Targets:
 		_shoot(_for, delta)
+	elif _for is Battle:
+		bot.set_physics_process(_for.on() == 0)
 
 
 ## Tricks a player of this tier owns.
@@ -57,6 +59,10 @@ func _plan(o: Objective, tier: int) -> void:
 		r = known(tier, o.category, o.ball)
 		if o.category < 0:
 			r.sort_custom(func(a: StringName, b: StringName) -> bool: return Tricks.get_trick(a).difficulty < Tricks.get_trick(b).difficulty)
+	elif o is Battle:  # everything there is, the hardest first and without filling touches
+		bot.touches_between = 0
+		r = known(tier, Trick.Category.AERIAL) + known(tier, Trick.Category.BODY)
+		r.sort_custom(func(a: StringName, b: StringName) -> bool: return Tricks.get_trick(a).difficulty > Tricks.get_trick(b).difficulty)
 	else:  # score and clean finishes: flick up, everything aerial, stalls, set it down for a ground trick
 		r = known(tier, Trick.Category.AERIAL) + known(tier, Trick.Category.BODY)
 		r.push_front(&"toe_flick")

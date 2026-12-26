@@ -10,8 +10,18 @@ const FAR := 7.5
 const RADIUS := 0.22
 const REST_PITCH := 0.30  ## high enough to see the ball past the legs
 const SIDE_VIEW := 1.15  ## radians around the body from which the ball stays visible while juggling
+const ASIDE := 0.55  ## radians between the line to somebody else and the body standing around there
 const SHOULDER := 0.34  ## metres the body stands left of the centre while walking
 
+## Somebody else to look at for a while.
+var guest: Freestyler:
+	set(value):
+		if value == guest:
+			return
+		guest = value
+		_side = 0.0
+		_framing = 0.0
+		yaw = guest.heading + ASIDE if guest else body.heading + PI  # from the front, or over the player's shoulder
 var yaw := 0.0
 var pitch := REST_PITCH
 var distance := 4.2
@@ -83,25 +93,26 @@ func _physics_process(_delta: float) -> void:
 
 
 ## Metres free for the camera on one side of the body.
-func _room(side: float) -> float:
-	_query.transform = Transform3D(Basis.IDENTITY, body.global_position + Vector3.UP * 0.8)
-	_query.motion = Basis(Vector3.UP, body.heading + PI + side * SIDE_VIEW).z * FAR
+func _room(who: Freestyler, side: float) -> float:
+	_query.transform = Transform3D(Basis.IDENTITY, who.global_position + Vector3.UP * 0.8)
+	_query.motion = Basis(Vector3.UP, who.heading + PI + side * SIDE_VIEW).z * FAR
 	return get_world_3d().direct_space_state.cast_motion(_query)[0] * FAR
 
 
 func _process(delta: float) -> void:
 	_clock += delta
 	_idle += delta
-	var play := body.play
-	var speed := body.velocity.slide(Vector3.UP).length()
-	var here := body.get_global_transform_interpolated().origin
-	var juggling: bool = body.ball != null and (play.mode in [Freestyle.Mode.AIR, Freestyle.Mode.STALL] or play.mate != null and speed < 1.0) and Settings.values.ball_camera
+	var who := guest if guest else body
+	var play := who.play
+	var speed := who.velocity.slide(Vector3.UP).length()
+	var here := who.get_global_transform_interpolated().origin
+	var juggling: bool = who.ball != null and (play.mode in [Freestyle.Mode.AIR, Freestyle.Mode.STALL] or play.mate != null and speed < 1.0) and Settings.values.ball_camera
 	_framing = move_toward(_framing, 1.0 if juggling else 0.0, delta * 1.6)
 	var k := smoothstep(0.0, 1.0, _framing)
 
 	var target := here + Vector3.UP * 1.35
-	if body.ball:
-		var ball := body.ball.get_global_transform_interpolated().origin
+	if who.ball:
+		var ball := who.ball.get_global_transform_interpolated().origin
 		var up := clampf(ball.y - here.y, 0.4, 2.6)
 		var middle := here.lerp(Vector3(ball.x, here.y, ball.z), 0.35)
 		if play.mate:  # both in the picture
@@ -111,20 +122,25 @@ func _process(delta: float) -> void:
 	var ease := 1.0 - exp(-14.0 * delta)
 	_focus.x = lerpf(_focus.x, target.x, ease)
 	_focus.z = lerpf(_focus.z, target.z, ease)
-	_focus.y = lerpf(_focus.y, target.y, 1.0 - exp((-5.0 if body.is_on_floor() else -9.0) * delta))
+	_focus.y = lerpf(_focus.y, target.y, 1.0 - exp((-5.0 if who.is_on_floor() else -9.0) * delta))
 
-	var behind := angle_difference(yaw, body.heading + PI)
+	var behind := angle_difference(yaw, who.heading + PI)
 	if juggling and _side == 0.0 and _idle > 0.4 and (_framing < 0.05 or play.mate):
 		_side = 1.0 if behind < 0.0 else -1.0
-		if play.mate and _room(-_side) > _room(_side) + 0.5:
+		if play.mate and _room(who, -_side) > _room(who, _side) + 0.5:
 			_side = -_side
 	elif not juggling:
 		_side = 0.0
 	if _side != 0.0 and absf(behind) < SIDE_VIEW:
 		yaw += _side * (SIDE_VIEW + 0.05 - absf(behind)) * (1.0 - exp(-2.6 * delta))
+	if guest:  # whoever is waiting does not stand in the picture
+		var line := body.global_position - guest.global_position
+		var off := angle_difference(atan2(line.x, line.z), yaw)
+		if absf(off) < ASIDE and line.length() < distance + 1.5:
+			yaw += (ASIDE - absf(off)) * (1.0 if off >= 0.0 else -1.0) * (1.0 - exp(-4.0 * delta))
 	if _recenter > 0.0:
 		_recenter -= delta
-		yaw = lerp_angle(yaw, body.heading + PI, 1.0 - exp(-9.0 * delta))
+		yaw = lerp_angle(yaw, who.heading + PI, 1.0 - exp(-9.0 * delta))
 		pitch = lerpf(pitch, REST_PITCH, 1.0 - exp(-9.0 * delta))
 	elif Settings.values.recenter and _idle > 1.6 and speed > 2.0 and not juggling:
 		if absf(behind) < 2.4:  # running toward the camera should not spin it around

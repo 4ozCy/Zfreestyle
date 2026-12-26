@@ -18,6 +18,8 @@
 [ext_resource type="PackedScene" path="res://scenes/player/freestyler.tscn" id="15"]
 [ext_resource type="Script" path="res://scripts/freestyle/bot.gd" id="16"]
 
+[ext_resource type="PackedScene" path="res://scenes/world/rival.tscn" id="17"]
+
 [sub_resource type="PlaneMesh" id="sea"]
 size = Vector2(1400, 700)
 subdivide_width = 70
@@ -46,10 +48,14 @@ ball = NodePath("../Football")
 [node name="Course" type="Node3D" parent="."]
 script = ExtResource("8")
 
-[node name="Runner" type="Node3D" parent="." node_paths=PackedStringArray("player", "course")]
+[node name="Rival" parent="." instance=ExtResource("17")]
+
+[node name="Runner" type="Node3D" parent="." node_paths=PackedStringArray("player", "course", "rival", "crowd")]
 script = ExtResource("7")
 player = NodePath("../Player")
 course = NodePath("../Course")
+rival = NodePath("../Rival")
+crowd = NodePath("../City/Crowd")
 
 [node name="Spots" type="Node3D" parent="."]
 

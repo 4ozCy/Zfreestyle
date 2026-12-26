@@ -52,9 +52,17 @@ static func driver() -> String:
 	return "OpenGL" if RenderingServer.get_current_rendering_method() == "gl_compatibility" else "Vulkan"
 
 
-## Starts the game again, once with another driver or with the usual one.
+## Starts the game again, once with another driver or with the usual one. Not with OS.create_instance: its helper
+## process can be gone before Android has brought up the new game, and the screen stays black.
 static func restart(with := "") -> void:
-	OS.create_instance(["--rendering-method", DRIVERS[with]] if with else [])
+	var activity: Object = Engine.get_singleton("AndroidRuntime").getActivity()
+	var intent: Object = JavaClassWrapper.wrap("android.content.Intent").Intent()
+	intent.setClassName(activity.getPackageName(), "com.godot.game.GodotApp")
+	intent.addFlags(0x10008000)  # a new task instead of the old one
+	if with:
+		intent.putExtra("command_line_params", PackedStringArray(["--rendering-method", DRIVERS[with]]))
+	activity.startActivity(intent)
+	JavaClassWrapper.wrap("java.lang.Runtime").getRuntime().exit(0)
 
 
 ## The driver for all further starts.

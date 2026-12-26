@@ -9,6 +9,9 @@ func _stage(c: Challenge) -> ChallengeRunner:
 	var r := ChallengeRunner.new()
 	r.player = p
 	r.course = course
+	if c.rival:
+		r.rival = load("res://scenes/world/rival.tscn").instantiate()
+		add_child(r.rival)
 	add_child(r)
 	return r
 
@@ -165,3 +168,53 @@ func test_objectives() -> void:
 	o.hit(Vector3(0, 1.2, 0))
 	o.hit(Vector3(1.5, 1, 0))
 	check(o.progress == 1.0, "each disc counts once and misses do not")
+
+
+func test_judges() -> void:
+	var s := Battle.Sheet.new()
+	var easy := Tricks.get_trick(&"toe_flick")
+	var hard := Tricks.get_trick(&"rainbow_flick")
+	s.landed(easy, 2)
+	var once := s.marks[0]
+	s.landed(easy, 2)
+	near(s.marks[0], once * 1.5, 0.01, "the same trick again is worth half")
+	near(s.marks[1], 2.0, 0.01, "and is nothing new")
+	s.landed(hard, 2)
+	check(s.marks[0] - once * 1.5 > once * 2.0, "a hard trick is worth much more")
+	near(s.marks[1], 4.0, 0.01, "another trick is something new")
+	s.dropped()
+	near(s.marks[2], 1.0, 0.01, "a drop costs control")
+	s.dropped()
+	near(s.marks[2], 0.0, 0.01, "which does not fall below nothing")
+
+
+## The whole of a battle against somebody who does nothing, and one that is left in the middle.
+func test_battle() -> void:
+	Engine.time_scale = 1.0
+	var c := ChallengeLibrary.find(&"milo")
+	var r := _stage(c)
+	r.start(c)
+	var o: Battle = r.objective
+	var turns: Array[int] = []
+	var mine_moved := 0.0
+	for i in 60 * 110:
+		await get_tree().physics_frame
+		if o.on() >= 0 and (turns.is_empty() or turns[-1] != o.on()):
+			turns.append(o.on())
+		if o.on() == 0:
+			mine_moved = maxf(mine_moved, r.rival.body.velocity.length())
+		if r.state == ChallengeRunner.State.DONE:
+			break
+	check(str(turns) == "[1, 0, 1, 0]", "they take turns, the rival first: %s" % [turns])
+	check(r.state == ChallengeRunner.State.DONE and not Progress.passed(c.id) and r.result.reason != "", "doing nothing loses: %s" % r.result.get("reason", "still running"))
+	check(o.votes.size() == 3 and o.votes.count(1) >= 2, "the judges voted %s" % [o.votes])
+	check(o.sheets[1].marks[0] > 10.0 and o.sheets[0].marks[0] == 0.0, "only the one who was on got marks: %s" % o.status())
+	check(mine_moved < 0.5, "the rival waits during the player's turn (%.1f m/s)" % mine_moved)
+	r.start(c)
+	await seconds(6)
+	check(r.objective != o and r.objective.on() == 1 and r.objective.votes.is_empty(), "the next one starts from nothing")
+	r.close()
+	check(r.objective == null and not r.rival.busy, "leaving in the middle lets the rival go")
+	check(not o._wires.any(func(w: Array) -> bool: return w[0].is_connected(w[1])), "and nobody keeps listening")
+	for n in get_children():
+		n.free()

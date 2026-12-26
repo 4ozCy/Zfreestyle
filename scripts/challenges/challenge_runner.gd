@@ -4,6 +4,7 @@ extends Node3D
 
 signal stage_cleared(text: String)
 signal stumbled(text: String)  ## a drop that did not end the run
+signal announced(title: String, line: String, color: Color)
 
 enum State { IDLE, READY, RUNNING, DONE }
 
@@ -12,6 +13,8 @@ const LEASH := 45.0  ## walking this far from the start gives up (courses except
 
 @export var player: Freestyler
 @export var course: Course
+@export var rival: Rival
+@export var crowd: Crowd
 
 var state := State.IDLE
 var challenge: Challenge
@@ -35,6 +38,14 @@ func _ready() -> void:
 	player.ball.bounced.connect(_on_bounced)
 
 
+## Somebody else is on: the camera looks at them and the player's buttons rest. null = back to the player.
+func spotlight(on: Freestyler) -> void:
+	Engine.time_scale = 1.0
+	if player.has_node("Camera"):
+		player.get_node("Camera").guest = on
+		player.get_node("Input").benched = on != null
+
+
 func running() -> bool:
 	return state == State.RUNNING
 
@@ -53,6 +64,7 @@ func score() -> int:
 
 # --- flow ------------------------------------------------------------------------------------
 func start(c: Challenge) -> void:
+	_leave()
 	challenge = c
 	state = State.READY
 	clock = COUNTDOWN
@@ -77,15 +89,29 @@ func give_up(reason := "Stopped") -> void:
 
 func close() -> void:
 	state = State.IDLE
-	objective = null
+	_leave()
 	course.clear()
 
 
+## The rival goes back to their spot and the audience to its own business.
+func _leave() -> void:
+	if objective:
+		objective.end()
+		objective = null
+	if rival:
+		rival.busy = false
+	if crowd:
+		crowd.gather()
+
+
 func _enter_stage() -> void:
+	if objective:
+		objective.end()
 	objective = Objective.make(challenge.stages[stage])
 	if objective is Objective.Gates:
 		objective.start = challenge.at if stage == 0 else player.global_position
 	course.present(objective, challenge)
+	objective.begin(self)
 
 
 func _finish(success: bool, reason := "") -> void:
@@ -95,6 +121,7 @@ func _finish(success: bool, reason := "") -> void:
 	result = Progress.record(challenge, success, banked)
 	result.merge({"score": banked, "reason": reason, "seconds": clock, "best": Progress.best(challenge.id)})
 	course.clear()
+	objective.end()
 	Events.challenge_finished.emit(challenge, success, result)
 
 
@@ -112,6 +139,7 @@ func _physics_process(delta: float) -> void:
 			var controlled := player.play.ball_distance() < 2.6 and player.ball.linear_velocity.length() < 10.0  # dribbled, not shot
 			_feed(&"moved", [_ball_was, at, controlled])
 			_ball_was = at
+			_feed(&"tick", [delta])
 			if state != State.RUNNING:
 				return
 			if challenge.time > 0.0 and clock >= challenge.time:
@@ -134,6 +162,8 @@ func _feed(what: StringName, args: Array) -> void:
 		else:
 			stage_cleared.emit(objective.text)
 			_enter_stage()
+	elif objective.lost():
+		_finish(false, objective.lost())
 
 
 func _on_banked(combo: Combo, points: int, clean: bool) -> void:

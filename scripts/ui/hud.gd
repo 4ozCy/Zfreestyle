@@ -10,6 +10,7 @@ var world: World:
 		world = value
 		$Where/Minimap.world = value
 		$Challenge.world = value
+		$Versus.world = value
 		$BallGuide.play = value.player.play
 		$BallGuide.ball = value.ball
 		value.runner.stage_cleared.connect(func(text: String) -> void:
@@ -17,6 +18,7 @@ var world: World:
 			_show_pop("Next part", text, Ui.GOOD, 1.6))
 		value.partner.rally_ended.connect(func(passes: int, best: bool) -> void:
 			_show_pop("%d passes" % passes, "Your longest yet" if best else "Longest %d" % Progress.data.stats.best_rally, Ui.GOOD if best else Ui.TEXT, 1.6))
+		value.runner.announced.connect(func(title: String, line: String, color: Color) -> void: _show_pop(title, line, color, 1.3))
 		value.runner.stumbled.connect(func(text: String) -> void:
 			Sound.play(&"drop", 0.8, 1.0, 0.5)
 			_show_pop("Dropped", text, Ui.BAD, 1.6))
@@ -150,6 +152,8 @@ func _process(delta: float) -> void:
 				RenderingServer.viewport_get_measured_render_time_gpu(screen), Phone.driver(), RenderingServer.get_video_adapter_name()]
 	if not is_visible_in_tree():
 		return
+	_pop.anchor_top = 0.17 if $Versus.visible else 0.09
+	_pop.anchor_bottom = _pop.anchor_top
 	var play := world.player.play
 	if not play.combo.is_empty():
 		var score := float(play.combo.score())

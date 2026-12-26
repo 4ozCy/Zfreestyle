@@ -30,6 +30,7 @@ var _demo: Bot
 @onready var control: PlayerInput = $Player/Input
 @onready var runner: ChallengeRunner = $Runner
 @onready var partner: Partner = $Partner
+@onready var rival: Rival = $Rival
 @onready var daylight: Daylight = $Daylight
 @onready var menu_camera: Camera3D = $MenuCamera
 
@@ -85,6 +86,7 @@ func _relay() -> void:
 func to_menu() -> void:
 	mode = Mode.MENU
 	runner.close()
+	rival.look_out(Vector3.INF)
 	_set_near({})
 	control.enabled = false
 	$Spots.visible = false
@@ -164,6 +166,7 @@ func _explore() -> void:
 	if d != district:
 		district = d
 		Events.district_entered.emit(d)
+	rival.look_out(at)
 	place = Places.spot(at)
 	if place != "" and Progress.find_place(place):
 		Events.place_found.emit(place, Places.SPOTS[place][0])

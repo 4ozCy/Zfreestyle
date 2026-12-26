@@ -2,9 +2,9 @@ class_name Challenge
 extends Resource
 ## One challenge as pure data; ChallengeRunner judges any of them. See challenge_library.gd for the catalogue.
 
-enum Kind { KEEP_UP, EXECUTION, COMBO, VARIETY, PRECISION, TIME_ATTACK, GROUND, AIR, STALL, CREATIVE, DAILY, MASTER }
+enum Kind { KEEP_UP, EXECUTION, COMBO, VARIETY, PRECISION, TIME_ATTACK, GROUND, AIR, STALL, CREATIVE, DAILY, MASTER, BATTLE }
 
-const KIND_NAMES: Array[String] = ["Keep-up", "Trick execution", "Combo score", "Variety", "Precision", "Time attack", "Ground control", "Air control", "Stall", "Creative", "Daily practice", "Master"]
+const KIND_NAMES: Array[String] = ["Keep-up", "Trick execution", "Combo score", "Variety", "Precision", "Time attack", "Ground control", "Air control", "Stall", "Creative", "Daily practice", "Master", "Freestyle battle"]
 
 @export var id: StringName
 @export var title := ""
@@ -12,6 +12,7 @@ const KIND_NAMES: Array[String] = ["Keep-up", "Trick execution", "Combo score", 
 @export_multiline var brief := ""
 @export var at := Vector3.ZERO  ## where the player starts
 @export var yaw := 180.0  ## facing, degrees; 180 looks north
+@export var rival := &""  ## who to beat, see Rivals
 @export_group("Rules")
 @export var stages: Array[Dictionary] = []  ## see Objective.make
 @export var time := 0.0  ## seconds, 0 = no limit

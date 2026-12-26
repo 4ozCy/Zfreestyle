@@ -10,11 +10,16 @@ const BUTTONS := {"touch": "touch", "trick": "trick", "jump": "jump"}
 @export var camera: FollowCamera
 
 var enabled := true
+var benched := false  ## somebody else's turn: all there is to do is look around, or hold the touch button to speed it up
 var _idle := 0.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not enabled:
+		return
+	if benched:
+		if event.is_action("touch"):
+			Engine.time_scale = 2.0 if event.is_pressed() else 1.0
 		return
 	for button: String in BUTTONS:
 		if event.is_action_pressed(button):
@@ -69,12 +74,12 @@ func _physics_process(delta: float) -> void:
 		body.wish = Vector3.ZERO
 		body.sprinting = false
 		return
-	var v := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var v := Vector2.ZERO if benched else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var view := Basis(Vector3.UP, camera.yaw)
 	body.wish = view * Vector3(v.x, 0, v.y)
 	body.aim = view * Vector3.FORWARD
-	body.sprinting = Input.is_action_pressed("sprint")
-	body.close_control = Input.is_action_pressed("control") and body.play.mode in [Freestyle.Mode.FREE, Freestyle.Mode.GROUND]
+	body.sprinting = Input.is_action_pressed("sprint") and not benched
+	body.close_control = Input.is_action_pressed("control") and not benched and body.play.mode in [Freestyle.Mode.FREE, Freestyle.Mode.GROUND]
 	var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	if look != Vector2.ZERO:
 		camera.turn(look * look.length() * TURN_PAD * delta * float(Settings.values.stick_sensitivity))

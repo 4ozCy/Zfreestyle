@@ -264,21 +264,9 @@ func _wait(away: Vector3, delta: float) -> void:
 
 ## The direction closest to `way` with room to play: nothing solid and no step within `far` metres.
 func open_side(from: Vector3, way: Vector3, far: float) -> Vector3:
-	var space := world.get_world_3d().direct_space_state
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = CapsuleShape3D.new()
-	q.shape.radius = 0.4
-	q.shape.height = 1.2
-	q.collision_mask = 1 | 32 | 64
-	q.transform.origin = from + Vector3.UP
 	for k in 12:
 		var side := way.rotated(Vector3.UP, TAU / 12.0 * ceilf(k / 2.0) * (1.0 if k % 2 else -1.0))
-		q.motion = side * (far + 0.9)
-		if space.cast_motion(q)[0] < 1.0:
-			continue
-		var down := PhysicsRayQueryParameters3D.create(from + side * far + Vector3.UP, from + side * far + Vector3.DOWN, 1 | 32)
-		var hit := space.intersect_ray(down)
-		if hit and absf(hit.position.y - from.y) < 0.2:
+		if Crowd.place_for(world.get_world_3d().direct_space_state, from, side, far + 0.5) != Vector3.INF:
 			return side
 	return way
 

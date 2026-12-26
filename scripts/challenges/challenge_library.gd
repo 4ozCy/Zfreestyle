@@ -79,6 +79,15 @@ const TABLE: Array[Dictionary] = [
 		"brief": "Anything goes, as long as it is good and you finish it: set the ball down with a foot stall and the modifier.", "stages": [{"do": "bank", "points": 1500, "unique": 4, "difficulty": 2}]},
 	{"id": &"golden_hour_jam", "title": "Golden Hour Jam", "kind": K.CREATIVE, "at": Vector3(83, -1.4, 72), "yaw": 0.0, "xp": 1400, "coins": 240, "tier": 3, "after": [&"open_mic", &"air_traffic"],
 		"brief": "The big one. Eight tricks, real difficulty, a clean ending.", "stages": [{"do": "bank", "points": 9000, "unique": 8, "difficulty": 4}]},
+	# --- rivals, see rivals.gd ---
+	{"id": &"milo", "title": "Milo", "rival": &"milo", "kind": K.BATTLE, "at": Vector3(2.0, 0.12, 6.5), "yaw": 205.0, "xp": 300, "coins": 100, "after": [&"first_touches"],
+		"brief": "On the plaza every day, with the same four tricks and a big smile. Take turns with Milo; three judges decide.", "stages": [{"do": "battle", "rounds": 2}]},
+	{"id": &"sunny", "title": "Sunny", "rival": &"sunny", "kind": K.BATTLE, "at": Vector3(5, -1.2, 73.5), "yaw": 180.0, "xp": 600, "coins": 160, "tier": 1, "after": [&"milo"],
+		"brief": "Sand under the feet, so the ball stays in the air. Sunny has not dropped one all summer. Almost.", "stages": [{"do": "battle", "rounds": 2}]},
+	{"id": &"kojo", "title": "Kojo", "rival": &"kojo", "kind": K.BATTLE, "at": Vector3(41, 0.1, 54.2), "yaw": 270.0, "xp": 1000, "coins": 220, "tier": 2, "after": [&"sunny"],
+		"brief": "Kojo starts on the ground and ends above your head. Three rounds, and never the same one twice.", "stages": [{"do": "battle", "rounds": 3}]},
+	{"id": &"ines", "title": "Inés", "rival": &"ines", "kind": K.BATTLE, "at": Vector3(1, 0.13, -46.5), "yaw": 180.0, "xp": 1600, "coins": 320, "tier": 3, "after": [&"kojo"],
+		"brief": "Touzani, head stall, double around the world, all before breakfast. The judges know Inés by name.", "stages": [{"do": "battle", "rounds": 3}]},
 	# --- L: master ---
 	{"id": &"street_exam", "title": "Street Exam", "kind": K.MASTER, "at": Vector3(-10, 0.12, -6), "yaw": 20.0, "xp": 900, "coins": 180, "tier": 1, "after": [&"keep_up_30", &"mixtape", &"postage_stamp", &"statue"],
 		"brief": "Touches, feet, balance, flow: four parts, three drops, one run.", "time": 200.0, "lives": 3, "stages": [{"do": "touches", "goal": 20}, {"do": "unique", "goal": 3, "category": Trick.Category.GROUND}, {"do": "hold", "part": &"foot", "goal": 2}, {"do": "score", "goal": 1200}]},

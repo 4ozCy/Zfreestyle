@@ -33,7 +33,7 @@ func practise(t: Trick) -> void:
 
 func _process(_delta: float) -> void:
 	var runner := world.runner
-	visible = runner.active() or practising != null
+	visible = (runner.active() or practising != null) and not runner.objective is Battle  # those have a panel of their own
 	if not visible:
 		return
 	if not runner.active():

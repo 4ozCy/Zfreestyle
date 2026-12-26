@@ -74,7 +74,11 @@ func radius(name: String) -> float:
 
 
 func _shown(name: String) -> bool:
-	return name != "interact" or editing or not world.near.is_empty()
+	if editing:
+		return true
+	if world.control.benched:  # what would do nothing now is out of the way
+		return name in ["touch", "pause", "book", "map"]
+	return name != "interact" or not world.near.is_empty()
 
 
 func _at(point: Vector2) -> String:
@@ -220,6 +224,8 @@ func caption(name: String) -> String:
 	var play := world.player.play
 	if not Settings.values.hints or editing or not name in ["touch", "trick", "jump"]:
 		return ""
+	if world.control.benched:
+		return "Faster" if name == "touch" else ""
 	if name == "jump" and (play.mode == Freestyle.Mode.FREE or play.mode == Freestyle.Mode.GROUND and world.player.velocity.length() > 3.8):
 		return "Jump"
 	if play.mode == Freestyle.Mode.FREE:

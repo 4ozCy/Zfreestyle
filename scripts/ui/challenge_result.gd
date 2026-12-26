@@ -48,8 +48,13 @@ func _figure(parent: Node, title: String, value: int) -> void:
 
 
 func _close() -> void:
-	interface.world.runner.close()
-	interface.close_all()
+	var close := func() -> void:
+		interface.world.runner.close()
+		interface.close_all()
+	if interface.world.runner.challenge.rival:  # an audience does not vanish into thin air
+		interface.through_dark(close)
+	else:
+		close.call()
 
 
 func back() -> bool:

@@ -188,6 +188,14 @@ func test_the_speed_test_picks_a_driver() -> void:
 	check(SpeedTest.fastest({"Vulkan": [24.0, 38.0], "OpenGL": [31.0, 52.0]}, "Vulkan") == "OpenGL", "the faster driver wins")
 	check(SpeedTest.fastest({"Vulkan": [30.0, 45.0], "OpenGL": [31.0, 45.5]}, "Vulkan") == "Vulkan", "a hair faster is not worth a change")
 	check(SpeedTest.fastest({"Vulkan": [24.0, 38.0], "OpenGL": [0.0, 0.0]}, "Vulkan") == "Vulkan", "a driver that does not start never wins")
+	var picture := Image.create_empty(320, 180, false, Image.FORMAT_RGB8)
+	check(not SpeedTest.shows_city(picture), "an empty screen is no picture")
+	for y in 180:
+		picture.fill_rect(Rect2i(0, y, 320, 1), Color.SKY_BLUE.darkened(y / 250.0))
+	check(not SpeedTest.shows_city(picture), "nor is a bare sky")
+	for x in range(0, 320, 40):
+		picture.fill_rect(Rect2i(x, 20, 20, 100), Color.SANDY_BROWN)
+	check(SpeedTest.shows_city(picture), "houses are")
 	check(Settings.LINES[SpeedTest.level_for(720)] == 720 and Settings.LINES[SpeedTest.level_for(480)] == 510, "the first resolution fits the result")
 
 

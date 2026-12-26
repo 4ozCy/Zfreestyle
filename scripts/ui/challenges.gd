@@ -16,14 +16,18 @@ func setup(_args: Dictionary) -> void:
 	_info.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_info.get_parent().size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_info.add_theme_constant_override("separation", 12)
+	_group("Rivals", all.filter(func(c: Challenge) -> bool: return c.rival != &""))
 	for id: StringName in Places.DISTRICTS:
-		var here := all.filter(func(c: Challenge) -> bool: return Places.district(c.at) == id)
-		var head := Ui.label(_list, Places.DISTRICTS[id].title, "Accent")
-		head.custom_minimum_size.y = 44
-		head.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-		for c: Challenge in here:
-			_row(c)
+		_group(Places.DISTRICTS[id].title, all.filter(func(c: Challenge) -> bool: return Places.district(c.at) == id and not c.rival))
 	_select(all[0])
+
+
+func _group(title: String, list: Array[Challenge]) -> void:
+	var head := Ui.label(_list, title, "Accent")
+	head.custom_minimum_size.y = 44
+	head.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	for c in list:
+		_row(c)
 
 
 func _row(c: Challenge) -> void:

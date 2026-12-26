@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/challenges/rival.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/football/football.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/player/freestyler.tscn" id="3"]
+[ext_resource type="Script" path="res://scripts/freestyle/bot.gd" id="4"]
+
+[node name="Rival" type="Node"]
+script = ExtResource("1")
+
+[node name="Ball" parent="." instance=ExtResource("2")]
+
+[node name="Body" parent="." node_paths=PackedStringArray("ball") instance=ExtResource("3")]
+collision_layer = 8
+collision_mask = 75
+ball = NodePath("../Ball")
+
+[node name="Bot" type="Node" parent="." node_paths=PackedStringArray("body")]
+script = ExtResource("4")
+body = NodePath("../Body")
+stall_for = 1.3

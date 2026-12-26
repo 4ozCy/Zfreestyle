@@ -15,6 +15,7 @@ const BYSTANDER := preload("res://scenes/world/bystander.tscn")
 var avoid: Array[Node3D] = []  ## everybody walkers keep clear of
 
 var _people: Array[Dictionary] = []
+var _audience: Array[Dictionary] = []  ## places round a battle or a duel; while there are any, nobody is anywhere else
 var _bodies: Array[Bystander] = []
 var _clock := 0.0
 var _next := 0.0
@@ -31,10 +32,10 @@ func _ready() -> void:
 			_people.append({"curve": curve, "start": curve.get_baked_length() * (i + 0.37 * (i % 2)) / walkers_per_loop, "act": "walk", "body": null})
 	Events.combo_banked.connect(func(_c: Combo, points: int, clean: bool) -> void:
 		if clean and points >= 400:
-			_applaud(clampf(points / 6000.0, 0.35, 1.0)))
+			applaud(clampf(points / 6000.0, 0.35, 1.0)))
 	Events.challenge_finished.connect(func(_c: Challenge, passed: bool, _r: Dictionary) -> void:
 		if passed:
-			_applaud(1.0))
+			applaud(1.0))
 	for i in BODIES[-1]:
 		var b := BYSTANDER.instantiate() as Bystander
 		add_child(b)
@@ -49,10 +50,43 @@ func bodies() -> Array[Bystander]:
 
 
 ## Clapping, as loud as there are people close enough to watch.
-func _applaud(volume: float) -> void:
+func applaud(volume: float) -> void:
 	var player: Node3D = get_tree().get_first_node_in_group("player")
 	var watching := _bodies.filter(func(b: Bystander) -> bool: return b.visible and b.global_position.distance_to(player.global_position) < Bystander.CHEER_RANGE).size()
 	Sound.play(&"applause", volume * minf(watching / 4.0, 1.0), 1.0, 2.0)
+
+
+## Everybody comes to watch what happens around `middle`; without arguments they go about their business again.
+func gather(middle := Vector3.INF, radius := 0.0) -> void:
+	for p in _audience:
+		if p.body:
+			p.body.leave()
+	_audience.clear()
+	_next = 0.0
+	if middle == Vector3.INF:
+		return
+	for i in 24:
+		var turn := TAU * (i * 0.382 + 0.05)  # golden angle: any number of people is spread all round
+		var way := Vector3(sin(turn), 0, cos(turn))
+		var at := place_for(get_world_3d().direct_space_state, middle, way, radius + 0.45 * (i % 3))
+		if at != Vector3.INF and _audience.all(func(p: Dictionary) -> bool: return p.at.distance_to(at) > 0.8):
+			_audience.append({"at": at, "yaw": atan2(-way.x, -way.z), "act": "watch", "body": null, "index": 500 + i})
+
+
+## The ground `far` metres that way when somebody can stand there: nothing in between and no step. Else INF.
+static func place_for(space: PhysicsDirectSpaceState3D, from: Vector3, way: Vector3, far: float) -> Vector3:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = CapsuleShape3D.new()
+	q.shape.radius = 0.4
+	q.shape.height = 1.2
+	q.collision_mask = 1 | 32 | 64
+	q.transform.origin = from + Vector3.UP
+	q.motion = way * (far + 0.4)
+	if space.cast_motion(q)[0] < 1.0:
+		return Vector3.INF
+	var down := PhysicsRayQueryParameters3D.create(from + way * far + Vector3.UP, from + way * far + Vector3.DOWN, 1 | 32)
+	var hit := space.intersect_ray(down)
+	return hit.position if hit and absf(hit.position.y - from.y) < 0.25 else Vector3.INF
 
 
 func _physics_process(delta: float) -> void:
@@ -76,6 +110,10 @@ func _physics_process(delta: float) -> void:
 		if p.far < REACH + (6.0 if p.body else 0.0):
 			near.append(p)
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.far < b.far)
+	if not _audience.is_empty():
+		near = _audience.duplicate()
+		for p in near:
+			p.far = here.distance_to(p.at)
 	near.resize(mini(near.size(), BODIES[Settings.values.effects_quality]))
 	for p in _people:
 		if p.body and not p in near and not p.body.away:
@@ -86,7 +124,7 @@ func _physics_process(delta: float) -> void:
 	for p in near:
 		if p.body:
 			p.body.set_distance(p.far)
-		if p.body == null and p.far > 9.0 or p.body == null and _clock < 1.0:  # nobody pops up right beside the player
+		if p.body == null and (p.far > 9.0 or _clock < 1.0 or p.act == "watch"):  # nobody else pops up right beside the player
 			for b in _bodies:
 				if not b.visible and not b.away:
 					p.body = b
