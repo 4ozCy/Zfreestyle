@@ -9,6 +9,8 @@ const PLAIN := {"top_color": Color("c9ced2"), "bottom_color": Color("2c3848"), "
 ## slot -> middle of the picture, metres it is high, turn in degrees
 const CLOSE := {"skin": [Vector3(0, 1.64, 0.02), 0.36, 24.0], "hair": [Vector3(0, 1.67, 0), 0.42, 38.0], "top": [Vector3(0, 1.24, 0), 0.82, 18.0], "bottom": [Vector3(0, 0.62, 0), 0.98, 18.0],
 	"socks": [Vector3(0, 0.27, 0), 0.52, 42.0], "boots": [Vector3(0, 0.10, 0.06), 0.36, 58.0], "accessory": [Vector3(0, 1.60, 0), 0.46, 26.0]}
+## celebration -> seconds into it, middle and height of the picture
+const MOMENTS := {"cheer": [0.95, 1.42, 2.55], "toprock": [1.5, 0.93, 1.95], "cossack": [3.3, 0.72, 1.6], "backflip": [0.92, 1.12, 1.75]}
 
 var _view := SubViewport.new()
 var _camera := Camera3D.new()
@@ -42,7 +44,14 @@ func _run() -> void:
 			await _take("res://assets/closet/skin_%s.png" % face, ITEM, CLOSE.skin[0], CLOSE.skin[1], CLOSE.skin[2])
 		for item: Dictionary in closet.ITEMS:
 			var path := "res://assets/closet/%s_%s.png" % [item.slot, item.id]
-			if item.slot != "ball":
+			if item.slot == "celebration":
+				_wear(PLAIN, wardrobe)
+				_avatar.gesture(StringName(item.id))
+				for i in roundi(MOMENTS[item.id][0] * 60.0) - 40:  # the rest passes while the picture is taken
+					await process_frame
+				await _take(path, ITEM, Vector3(0, MOMENTS[item.id][1], 0), MOMENTS[item.id][2], 40.0)
+				_avatar.stop_gesture()
+			elif item.slot != "ball":
 				_wear(PLAIN.merged({item.slot: StringName(item.id)}, true), wardrobe)
 				await _take(path, ITEM, CLOSE[item.slot][0], CLOSE[item.slot][1], CLOSE[item.slot][2])
 		_avatar.hide()

@@ -1,4 +1,8 @@
-"""Effects and the people in the stand: python tools/build_sounds.py <project dir>. Files ending in _1, _2 ... are variations of one sound."""
+"""Effects and the people in the stand: python tools/build_sounds.py <project dir> [<dir with the recordings>].
+Files ending in _1, _2 ... are variations of one sound. Everything is computed except the crowd, which is cut from recordings that
+their makers gave away (CC0) on freesound.org: 268932.mp3 (icmusic), 829455.mp3 (itmightgetloud), 264499.mp3 (noah0189), 324897.mp3.
+"""
+import subprocess
 import sys
 from pathlib import Path
 
@@ -96,49 +100,50 @@ def fanfare(chords, gap, end):
     return reverb(mix(*parts), HALL, 0.35)
 
 
-def applause(seconds):
-    """A few dozen people clapping, each in a rhythm of their own."""
-    out = np.zeros((2, int((seconds + 0.5) * RATE)))
-    for person in range(34):
-        at, every, k = rng.uniform(0, 0.5), rng.uniform(0.17, 0.27), rng.uniform(0.6, 1.5)
-        stop, near_by, side = seconds * rng.uniform(0.55, 1.0), rng.uniform(0.15, 1.0) ** 2, rng.uniform(-0.9, 0.9)
-        one = clap(0.09, k)
-        while at < stop:
-            place(out, one, at, near_by * rng.uniform(0.6, 1.0) * min(1.0, (stop - at) / 0.8), side)
-            at += every * rng.uniform(0.92, 1.08)
-    return reverb(out, SMALL, 0.5)
-
-
-# --- ambience, every loop is seamless by construction ----------------------------------------------
-def crowd(s=24.0):
-    """People talking far away: voices made of a buzz through moving vowels, never clear enough to be words."""
-    vowels = [(700, 1200, 2500), (400, 2000, 2600), (320, 850, 2300), (550, 1750, 2500), (480, 1000, 2400)]
-    out = np.zeros((2, int(s * RATE)))
-    for voice in range(26):
-        base, side, far = rng.choice([115, 125, 140, 200, 215, 235]) * rng.uniform(0.92, 1.08), rng.uniform(-0.95, 0.95), rng.uniform(0.3, 1.0)
-        at = rng.uniform(0, s)
-        for phrase in range(4):
-            for syllable in range(rng.integers(4, 11)):
-                length = rng.uniform(0.09, 0.22)
-                u = np.linspace(0, 1, int(length * RATE))
-                f0 = base * (1 + 0.18 * np.sin(phrase + syllable * 0.7) - 0.12 * u)
-                buzz = 2 * ((np.cumsum(f0) / RATE) % 1) - 1 + 0.12 * rng.standard_normal(u.size)
-                x = sum(band(buzz, f * 0.88, f * 1.12, 1) * g for f, g in zip(vowels[rng.integers(5)], (1.0, 0.5, 0.2)))
-                place(out, x * np.sin(np.pi * u) ** 0.7, at, far * rng.uniform(0.5, 1.0), side)
-                at += length * rng.uniform(0.9, 1.35)
-            at += rng.uniform(0.6, 2.6)
-    return band_loop(reverb(out, HALL, 1.4, loop=True), 160, 2600)
-
-
 def rolling(low, high, hiss, s=2.0):
     x = periodic(s, lambda f: (f > low) / (1 + (f / high) ** 2) + hiss * (f > 1200) / (1 + (f / 4000) ** 4), 1)[0]
     turn = 2 * np.pi * clock(s) * 5  # five turns of the ball per loop, its panels tick over the ground
     return x * (1 + 0.28 * np.sin(turn) + 0.16 * np.sin(turn * 3 + 1))
 
 
+# --- the crowd ------------------------------------------------------------------------------------
+def crowd(source, out):
+    def cut(number, start, end, fade_in=0.02, fade_out=0.6):
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(start), "-t", str(end - start), "-i", f"{source}/{number}.mp3", "-ac", "2", "-ar", str(RATE), "-f", "f32le", "-"],
+                             capture_output=True, check=True).stdout
+        x = band(np.frombuffer(raw, "<f4").reshape(-1, 2).T.astype(float), 90)
+        for n, edge in ((int(fade_in * RATE), slice(None)), (int(fade_out * RATE), slice(None, None, -1))):
+            x[:, edge][:, :n] *= np.sin(np.linspace(0, np.pi / 2, n)) ** 2
+        return x / np.sqrt((x ** 2).mean())
+
+    def many(x):
+        """The few people of a small recording, three times over and further away."""
+        n = x.shape[1]
+        parts = [(x, 0, 1.0)] + [(np.stack([np.interp(np.arange(int(n * k)) / k, np.arange(n), side) for side in x[::flip]]), at, 0.8) for k, at, flip in ((1.05, 0.05, -1), (0.94, 0.09, 1))]
+        whole = np.zeros((2, max(int(at * RATE) + y.shape[1] for y, at, _ in parts)))
+        for y, at, gain in parts:
+            whole[:, int(at * RATE):int(at * RATE) + y.shape[1]] += y * gain
+        return reverb(whole, HALL, 0.7)
+
+    fx = out / "effects"
+    for i, (start, end) in enumerate(((15.13, 23.5), (37.95, 46.0))):
+        save(fx / f"roar_{i + 1}.ogg", cut(829455, start, end, 0.02, 5.0), 0.8, quality=3)
+    for i, (start, end) in enumerate(((125.8, 129.6), (176.0, 180.2))):
+        save(fx / f"applause_{i + 1}.ogg", cut(268932, start, end, 0.12, 1.8), 0.75, quality=3)
+    for i, (start, end) in enumerate(((6.03, 7.6), (2.2, 4.2), (11.29, 13.0))):
+        save(fx / f"ooh_{i + 1}.ogg", many(cut(264499, start, end, 0.03, 0.3)), 0.75, quality=3)
+    for i, (start, end) in enumerate(((11.54, 13.8), (7.28, 9.7))):
+        save(fx / f"groan_{i + 1}.ogg", many(cut(324897, start, end, 0.05, 0.5)), 0.7, quality=3)
+    over = 4 * RATE  # the end flows over into the start
+    x = cut(268932, 70.0, 121.0, 0.0001, 0.0001)
+    k = np.linspace(0, np.pi / 2, over)
+    x[:, :over] = x[:, :over] * np.sin(k) + x[:, -over:] * np.cos(k)
+    save(out / "ambience/crowd.ogg", x[:, :-over], 0.7, loop=True, quality=3)
+
+
 def main(root):
     out = Path(root) / "assets/audio"
-    fx, amb = out / "effects", out / "ambience"
+    fx = out / "effects"
 
     def several(name, count, make, peak=0.8):
         for i in range(count):
@@ -182,15 +187,14 @@ def main(root):
         "tier": fanfare([[293.66, 369.99, 440.0], [329.63, 415.3, 493.88], [392.0, 493.88, D], [440.0, 554.37, E], [493.88, D, 739.99], [D, 739.99, A, E * 2]], 0.24, 2.4),
         "failed": reverb(band(mix((soft_chord([D / 2, A / 2, 349.23], 0.5, 900, 0.01, 0.25), 0, 0.7), (soft_chord([261.63, 392.0, 329.63], 0.5, 850, 0.01, 0.25), 0.26, 0.7), (soft_chord([233.08, 349.23, 293.66], 1.3, 800, 0.01, 0.5), 0.52, 0.8)), None, 1800), HALL, 0.35),
         "unlock": reverb(mix((run([D, G, A], 0.09, 0.3), 0, 0.6), (run([D * 2, A, E * 2], 0.02, 0.7), 0.3, 0.5)), HALL, 0.4),
-        "applause": applause(3.0),
     }
     for name, x in stings.items():
         save(fx / f"{name}.ogg", x, 0.75)
-    x = crowd()
-    save(amb / "crowd.ogg", x / np.abs(x).max() * 0.7, None, loop=True, quality=3)
     clink = ring(0.3, (3730, 1.0, 0.05), (6110, 0.6, 0.035), (9240, 0.3, 0.018))
     save(fx / "coin.wav", mix((clink, 0, 1.0), (clink, 0.085, 0.45), (clink, 0.14, 0.2)), 0.5)
 
 
 if __name__ == "__main__":
     main(sys.argv[1])
+    if len(sys.argv) > 2:
+        crowd(sys.argv[2], Path(sys.argv[1]) / "assets/audio")

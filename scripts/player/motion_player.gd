@@ -7,6 +7,7 @@ const LIBRARY: MotionLibrary = preload("res://assets/characters/motion.res")
 const EVERY := 0.12  ## seconds between two looks
 const WORTH := 0.5  ## how much better another moment has to be
 const WARP := Vector2(0.75, 1.3)  ## a take is slowed down or sped up this much to match the speed of the body
+const TRAVELS: Array[StringName] = [&"backflip", &"toprock", &"cossack"]  ## gestures that move the body as it was recorded
 const SOFT := 14.0  ## how fast what is left of the old motion dies away, per second
 
 var frame := 0.0
@@ -51,6 +52,11 @@ func _init() -> void:
 func resting() -> bool:
 	var idle: PackedInt32Array = LIBRARY.clips[&"idle"]
 	return clip == &"" and frame >= idle[0] and frame < idle[0] + idle[1]
+
+
+## The speed of the recorded body, x = left and y = forward, and how fast it turned; zero unless it is one of TRAVELS.
+func travel() -> Vector3:
+	return LIBRARY.speeds[int(frame)] if clip in TRAVELS else Vector3.ZERO
 
 
 func gesture(id: StringName, loop: bool) -> void:

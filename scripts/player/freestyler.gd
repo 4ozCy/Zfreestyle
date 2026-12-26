@@ -82,6 +82,15 @@ func _physics_process(delta: float) -> void:
 		_push = Vector3.ZERO
 		_path.clear()
 		flat = flat.move_toward(play.root_motion, play.root_accel * delta)
+	elif avatar.motion.clip in MotionPlayer.TRAVELS:
+		var go := avatar.motion.travel()
+		_spin = 0.0
+		_push = Vector3.ZERO
+		_path.clear()
+		heading = wrapf(heading + go.z * delta, -PI, PI)
+		flat = Basis(Vector3.UP, heading) * Vector3(go.x, 0, go.y)
+		if wish.length() > 0.3 and avatar.motion.contact != [false, false]:
+			avatar.stop_gesture()
 	else:
 		_goal = wish * target_speed()
 		_rate = minf(quickness, strength * exp(1.0) / maxf(flat.distance_to(_goal), 0.01))

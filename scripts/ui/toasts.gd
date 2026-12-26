@@ -4,12 +4,27 @@ extends VBoxContainer
 
 const MOST := 4
 
+var _match := false
+var _later: Array[String] = []  ## unlocked during a match, told afterwards
+
 
 func _ready() -> void:
 	alignment = BoxContainer.ALIGNMENT_BEGIN
-	Events.unlocked.connect(func(title: String) -> void: say(title, "star", Ui.GOLD))
+	Events.challenge_started.connect(func(_c: Challenge) -> void: _match = true)
+	Events.unlocked.connect(func(title: String) -> void:
+		if _match:
+			_later.append(title)
+		else:
+			say(title, "star", Ui.GOLD))
 	Events.notice.connect(func(text: String) -> void: say(text, "", Ui.TEXT))
 	Events.tier_reached.connect(func(tier: int) -> void: say("You are now a %s" % Progress.TIERS[tier] if tier < 4 else "You are a Legend", "star", Ui.ACCENT, 5.5))
+
+
+func match_over() -> void:
+	_match = false
+	for title in _later.slice(-MOST):
+		say(title, "star", Ui.GOLD)
+	_later.clear()
 
 
 func say(text: String, icon := "", color := Ui.TEXT, seconds := 3.2) -> void:

@@ -87,6 +87,14 @@ func test_goals() -> void:
 	check(Progress.data.stats.goals == 1, "nor one during a challenge")
 
 
+func test_near_misses() -> void:
+	var line := Pitch.SIZE.y / 2.0
+	for shot: Array in [[1.8, 0.5, true, "past the post"], [0.0, 2.3, true, "over the bar"], [0.0, 1.0, false, "in"], [4.0, 0.5, false, "wide"], [1.0, 5.0, false, "into the net"]]:
+		for side: float in [-1.0, 1.0]:
+			check(Pitch.missed(Vector3(shot[0], shot[1], side * (line - 0.1)), Vector3(shot[0], shot[1], side * (line + 0.1))) == shot[2], "%s, side %d" % [shot[3], side])
+	check(not Pitch.missed(Vector3(1.8, 0.5, line + 0.1), Vector3(1.8, 0.5, line + 0.2)), "only once")
+
+
 func test_the_hall_celebrates() -> void:
 	await _open()
 	var pitch: Pitch = world.get_node("Pitch")

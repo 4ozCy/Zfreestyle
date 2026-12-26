@@ -5,7 +5,7 @@ extends Node3D
 signal footstep(foot: int)
 signal posed  ## the captured pose of this frame is on the skeleton, the rig comes after it
 
-const LOOPS: Array[StringName] = [&"hands_hips", &"talk", &"listen", &"cheer", &"sit"]
+const LOOPS: Array[StringName] = [&"hands_hips", &"talk", &"listen", &"cheer", &"sit", &"toprock", &"cossack"]
 
 @onready var model: Node3D = $Freestyler
 @onready var rig: BodyRig = $Freestyler/Freestyler/Skeleton3D/BodyRig
@@ -14,6 +14,7 @@ const LOOPS: Array[StringName] = [&"hands_hips", &"talk", &"listen", &"cheer", &
 @onready var hair: SpringBoneSimulator3D = $Freestyler/Freestyler/Skeleton3D/Hair
 
 var motion := MotionPlayer.new()
+var joy := &"cheer"  ## how this one celebrates
 var floor_y := 0.0
 var _bones: PackedInt32Array = []
 var _on_floor := true
@@ -32,6 +33,7 @@ func _ready() -> void:
 
 func wear(look: Dictionary) -> void:
 	Wardrobe.apply(model, look)
+	joy = look.get("celebration", &"cheer")
 	_outfit = rig.get_skeleton().get_node("Outfit")
 	hair.active = look.get("hair") == &"Ponytail"
 
@@ -53,7 +55,7 @@ func set_motion(velocity: Vector3, on_floor: bool, guarding := false, path := Pa
 	motion.speed = Vector2(velocity.x, velocity.z).length()
 	motion.kind = MotionLibrary.TAKES[&"guard" if guarding else &"any"]
 	_on_floor = on_floor
-	if motion.speed > 0.8 and gesturing():
+	if motion.speed > 0.8 and gesturing() and not motion.clip in MotionPlayer.TRAVELS:
 		stop_gesture()
 	if path.is_empty():
 		for i in 3:
@@ -107,6 +109,10 @@ func _place_arms(delta: float) -> void:
 func gesture(clip: StringName) -> void:
 	_arms = clip
 	motion.gesture(&"idle" if clip == &"hands_hips" else clip, clip in LOOPS)
+
+
+func celebrate() -> void:
+	gesture(joy)
 
 
 func stop_gesture() -> void:

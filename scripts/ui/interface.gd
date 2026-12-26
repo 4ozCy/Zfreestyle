@@ -31,6 +31,8 @@ func _ready() -> void:
 	Events.challenge_finished.connect(_on_challenge_finished)
 	world.runner.moment.connect(_on_moment)
 	world.runner.closed.connect(_update)
+	world.player.recovered.connect(_update)
+	world.runner.closed.connect($Corner/Toasts.match_over)
 	Events.challenge_started.connect(func(_c: Challenge) -> void: _update())
 	$Touch.edit_finished.connect(finish_touch_edit)
 	_title()
@@ -199,9 +201,10 @@ func _on_challenge_finished(c: Challenge, passed: bool, result: Dictionary) -> v
 
 ## The player's goals in a duel are shown once more before the next kick-off.
 func _on_moment(mine: bool) -> void:
+	$Touch.hide()  # until the next kick-off
 	if not mine:
 		return
-	await get_tree().create_timer(0.9, false).timeout
+	await get_tree().create_timer(3.0, false).timeout
 	var duel := world.runner.objective as Duel
 	if playing() and stack.is_empty() and duel and world.runner.running() and duel.resting():
 		_show_again(func() -> void:
@@ -223,6 +226,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_step_back()
 	elif not playing():
 		return
+	elif (event is InputEventMouseButton and event.pressed or event.is_action_pressed("touch")) and stack.is_empty() and world.runner.objective is Duel:
+		world.runner.objective.hurry()
 	elif event.is_action_pressed("trickbook"):
 		_toggle("trickbook")
 	elif event.is_action_pressed("challenges"):

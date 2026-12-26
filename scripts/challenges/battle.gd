@@ -187,7 +187,7 @@ func _judge() -> void:
 			_runner.rival.body.avatar.gesture(&"hands_hips")
 		else:
 			_verdict = "%s judges went for %s" % ["All three" if mine == 0 else "Two", name]
-			_runner.rival.body.avatar.gesture(&"cheer")
+			_runner.rival.body.avatar.celebrate()
 		return
 	var i := votes.size()
 	votes.append(0 if roundi(sheets[0].marks[i]) >= roundi(sheets[1].marks[i]) else 1)  # when in doubt for the challenger

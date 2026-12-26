@@ -13,6 +13,7 @@ const FRONT := 2.15  ## radians round from the back while juggling: the face, th
 const BESIDE := 1.15  ## the same with a partner to show as well
 const LENS := 50.0  ## degrees, long enough that people do not bend at the edges
 const ASIDE := 0.55  ## radians between the line to somebody else and the body standing around there
+const STAR_FAR := 4.4  ## metres to whoever celebrates
 const SHOULDER := 0.34  ## metres the body stands left of the centre while walking
 
 ## Somebody else to look at for a while.
@@ -39,6 +40,9 @@ var _recenter := 0.0
 var _shot := {}
 var _arriving := 0.0  ## 1 = far up in the hall, 0 = behind the player
 var _shot_time := 0.0
+var _star: Freestyler  ## who the television shows right now
+var _star_yaw := 0.0
+var _star_left := 0.0
 var _noise := FastNoiseLite.new()
 var _clock := 0.0
 var _sphere := SphereShape3D.new()
@@ -77,6 +81,7 @@ func add_trauma(amount: float) -> void:
 
 
 func snap() -> void:
+	_star = null
 	yaw = body.heading + PI
 	_focus = body.global_position + Vector3.UP * 1.35
 	_clear = distance
@@ -90,8 +95,37 @@ func arrive() -> void:
 
 ## Slow orbit around the player for a few seconds, e.g. after a completed challenge.
 func cinematic(seconds: float) -> void:
+	_star = null
 	_shot = {"yaw": yaw, "for": seconds}
 	_shot_time = 0.0
+
+
+## Cuts to somebody's front, as television does after a goal, until snap or for some seconds.
+func star(who: Freestyler, seconds: float) -> void:
+	var most := 0.0
+	for off: float in [0.45, -0.45, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3]:
+		var room := minf(_reach(who, who.heading + off), STAR_FAR)
+		if room > most + 0.1:
+			most = room
+			_star_yaw = who.heading + off
+	_clear = most
+	_star = who
+	_star_left = seconds
+	_focus = who.global_position + Vector3.UP
+
+
+func _follow_star(delta: float) -> void:
+	_star_left -= delta
+	if _star_left < 0.0 or not is_instance_valid(_star):
+		snap()
+		return
+	_focus = _focus.lerp(_star.get_global_transform_interpolated().origin + Vector3.UP, 1.0 - exp(-5.0 * delta))
+	_star_yaw += delta * 0.10
+	basis = Basis(Vector3.UP, _star_yaw) * Basis(Vector3.RIGHT, -0.02)
+	global_position = _focus + basis.z * minf(STAR_FAR - 0.5 + 0.18 * _star_left, _clear)
+	fov = 40.0
+	h_offset = 0.0
+	v_offset = 0.0
 
 
 func _physics_process(_delta: float) -> void:
@@ -102,16 +136,19 @@ func _physics_process(_delta: float) -> void:
 	_clear = maxf(hit[0] * FAR - 0.05, 0.6)
 
 
-## Metres free for the camera on one side of the body.
-func _room(who: Freestyler, side: float) -> float:
+## Metres free for a camera that looks at the body from there.
+func _reach(who: Freestyler, from: float) -> float:
 	_query.transform = Transform3D(Basis.IDENTITY, who.global_position + Vector3.UP * 0.8)
-	_query.motion = Basis(Vector3.UP, who.heading + PI + side * BESIDE).z * FAR
+	_query.motion = Basis(Vector3.UP, from).z * FAR
 	return get_world_3d().direct_space_state.cast_motion(_query)[0] * FAR
 
 
 func _process(delta: float) -> void:
 	_clock += delta
 	_idle += delta
+	if _star:
+		_follow_star(delta)
+		return
 	var who := guest if guest else body
 	var play := who.play
 	var speed := who.velocity.slide(Vector3.UP).length()
@@ -139,7 +176,7 @@ func _process(delta: float) -> void:
 	var behind := angle_difference(yaw, who.heading + PI)
 	if juggling and _side == 0.0 and _idle > 0.8:
 		_side = 1.0 if behind < 0.0 else -1.0
-		if play.mate and _room(who, -_side) > _room(who, _side) + 0.5:
+		if play.mate and _reach(who, who.heading + PI - _side * BESIDE) > _reach(who, who.heading + PI + _side * BESIDE) + 0.5:
 			_side = -_side
 	elif not juggling:
 		_side = 0.0

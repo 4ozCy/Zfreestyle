@@ -55,9 +55,10 @@ def despike(rot, reach):
                 rot[:, rig.INDEX[s + "Toes"]] = rot[:, i]
 
 
-def load(path, t0=0.0, t1=1e9):
+def load(path, t0=0.0, t1=1e9, pace=1):
     """Global rotations relative to the T-pose (frames, bones, 3, 3) and the hips, at 30 frames a second."""
     c = Clip(path)
+    c.dt *= pace
     j = c.index
     cmu = "LowerBack" in j
     names, first = (SRC, 1) if cmu else (XSENS, 0)
@@ -86,9 +87,9 @@ def soles(rot, hips):
     return np.stack([np.stack([pos[:, f] + rot[:, f] @ np.array([0, -.075, -.045]), pos[:, t]], 1) for f, t in zip(FEET, TOES)], 1)
 
 
-def root_path(rot, hips):
-    """Where the body is and which way it faces, without the swaying of single steps."""
-    way = rot[:, 0] @ np.array([0, 0, 1.0])
+def root_path(rot, hips, flips=False):
+    """Where the body is and which way it faces, without the swaying of single steps. Head over heels only left and right stay where they are."""
+    way = np.cross(rot[:, 0] @ np.array([1.0, 0, 0]), [0, 1.0, 0]) if flips else rot[:, 0] @ np.array([0, 0, 1.0])
     return blur(hips[:, [0, 2]], ROOT_BLUR * FPS), blur(np.unwrap(np.arctan2(way[:, 0], way[:, 2])), ROOT_BLUR * FPS)
 
 
@@ -182,7 +183,9 @@ TAKES = {ANY: """
     BentKnees_TR1 138-185 962-1012 1380-1432 2929-2965
     """}
 CLIPS = {"idle": ("77_02", .1, 7.7), "stretch": ("42_01", 1.9, 9.3), "hands_hips": ("40_10", 22.6, 27.0), "talk": ("19_08", 1.0, 15.0),
-         "listen": ("18_08", 2.0, 9.8), "cheer": ("13_41", .75, 2.75), "sit": ("13_04", 4.6, 8.9)}
+         "listen": ("18_08", 2.0, 9.8), "cheer": ("13_41", .75, 2.75), "sit": ("13_04", 4.6, 8.9),
+         # celebrations: these takes were recorded at 60 frames a second, not at the 120 their files say
+         "backflip": ("88_01", .2, 2.9, 2), "toprock": ("85_03", 8.5, 16.6, 2), "cossack": ("90_30", 7.6, 19.6, 2)}
 
 
 def build(cmu, xsens, out):
@@ -194,17 +197,17 @@ def build(cmu, xsens, out):
             if not name[0].isdigit():
                 style, move = name.split("_")
                 file, t0 = f"{xsens}/{name}.bvh", int(cuts[style][cuts["STYLE_NAME"].index(move + "_START")]) / 60
-            takes.append((name, file, t0, 1e9, use, [tuple(map(int, p.split("-"))) for p in parts]))
-    takes += [(n, f"{cmu}/{f}.bvh", a, b, ANY if n == "idle" else 0, None) for n, (f, a, b) in CLIPS.items()]
+            takes.append((name, file, t0, 1e9, 1, use, [tuple(map(int, p.split("-"))) for p in parts]))
+    takes += [(n, f"{cmu}/{f}.bvh", a, b, pace[0] if pace else 1, ANY if n == "idle" else 0, None) for n, (f, a, b, *pace) in CLIPS.items()]
     cols = {k: [] for k in ("quat", "hips", "speed", "contact", "phase", "rate", "feat", "use", "left")}
     names, first, total = [], [], 0
-    for name, path, t0, t1, use, parts in takes:
-        rot, hips = load(path, t0, t1)
+    for name, path, t0, t1, pace, use, parts in takes:
+        rot, hips = load(path, t0, t1, pace)
         sole = soles(rot, hips)
         low = floor_height(sole[..., 1].min((1, 2)))
         sole[..., 1] -= low
         hips = hips - [0, low, 0]
-        at, yaw = root_path(rot, hips)
+        at, yaw = root_path(rot, hips, name == "backflip")
         c, s_ = np.cos(-yaw), np.sin(-yaw)
         facing = np.zeros((len(yaw), 3, 3))
         facing[:, 0, 0], facing[:, 0, 2], facing[:, 1, 1], facing[:, 2, 0], facing[:, 2, 2] = c, s_, 1, -s_, c

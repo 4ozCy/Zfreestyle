@@ -123,6 +123,8 @@ func _shelf(grid: GridContainer, picture: String, title: String, room: Vector2, 
 
 
 func _pick(item: Dictionary) -> void:
+	if item.slot == "celebration":
+		_preview.demonstrate(item.id)
 	if Progress.owns(item):
 		_put_on(item)
 	elif not item.has("price"):

@@ -99,6 +99,16 @@ static func scored(at: Vector3) -> int:
 	return 1 if at.z > 0.0 else -1
 
 
+## Whether the ball has just gone past one of the goals so closely that the hall holds its breath.
+static func missed(from: Vector3, to: Vector3) -> bool:
+	var line := SIZE.y / 2.0
+	if absf(from.z) >= line or absf(to.z) < line:
+		return false
+	var at := from.lerp(to, inverse_lerp(absf(from.z), absf(to.z), line))
+	var wide := maxf(absf(at.x) - GOAL.x / 2.0, at.y - GOAL.y)
+	return wide > 0.0 and wide < 0.6
+
+
 ## Pools of light under the lamps, dark beyond the boards, a little shade at their feet.
 func _light(at: Vector3) -> float:
 	var sum := 0.0

@@ -21,6 +21,7 @@ const TONES := {
 const HAIR_COLORS: Array[Color] = [Color("1d1613"), Color("3b2517"), Color("6b4226"), Color("b9863f"), Color("e4cf9a"), Color("8e2f22"), Color("8d9299"), Color("2f6d8a")]
 
 const DEFAULT_LOOK := {
+	"celebration": &"cheer",
 	"face": &"M1", "skin": Color("b9805a"), "hair": &"Crop", "hair_color": Color("1d1613"),
 	"top": &"Jersey", "top_color": Color("eef0ee"), "top_trim": Color("1f2a38"),
 	"bottom": &"Shorts", "bottom_color": Color("1f2a38"), "bottom_trim": Color("eef0ee"),

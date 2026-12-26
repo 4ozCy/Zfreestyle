@@ -1,4 +1,4 @@
-"""Synthesis toolbox behind build_sounds.py and build_music.py. Every sound in the game is computed, none is recorded."""
+"""Synthesis toolbox behind build_sounds.py and build_music.py. Every sound in the game but the crowd is computed."""
 import subprocess
 import wave
 from pathlib import Path

@@ -88,6 +88,27 @@ func test_gestures_place_the_arms() -> void:
 	check(p.avatar.rig.gesture.arms == 0.0 and at[0].y < 1.0, "and the arms come down again")
 
 
+func test_celebrations_end_on_their_feet() -> void:
+	floor_box()
+	for item in Closet.in_slot("celebration"):
+		var p := new_player()
+		var at := p.global_position
+		var high: Array[float] = [0.0]
+		p.avatar.posed.connect(func() -> void: high[0] = maxf(high[0], p.avatar.motion.hips.y))
+		p.avatar.wear({"celebration": StringName(item.id)})
+		p.avatar.celebrate()
+		await seconds(3.0)
+		p.avatar.stop_gesture()
+		await seconds(0.8)
+		check(not p.avatar.gesturing() and p.is_on_floor(), "%s ends" % item.id)
+		between(p.avatar.motion.hips.y, 0.85, 1.1, "%s: height of the hips afterwards" % item.id)
+		check(p.global_position.distance_to(at) < 4.0, "%s stays in the picture (%.1f m)" % [item.id, p.global_position.distance_to(at)])
+		if item.id == "backflip":
+			check(high[0] > 1.2, "and a backflip leaves the floor (%.2f)" % high[0])
+		p.queue_free()
+		await seconds(0.1)
+
+
 func test_no_joint_flips_on_the_move() -> void:
 	floor_box()
 	var p := new_player()

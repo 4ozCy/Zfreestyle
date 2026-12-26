@@ -5,6 +5,8 @@ extends Objective
 
 const POINTS := 5
 const TIME := 150.0
+const PARTY := 3.8  ## the same after a goal
+const SHOUT := 0.9  ## of these for the word across the picture
 const WAIT := 1.6  ## seconds between a goal and the next kick-off
 const STILL := 0.6  ## seconds nobody moves after it
 const TAKE := 0.95  ## metres from which a loose ball can be picked up
@@ -119,6 +121,8 @@ func _edge(way: Vector3) -> float:
 func tick(delta: float) -> void:
 	var at := place.affine_inverse() * _ball.global_position
 	if _pause > 0.0:
+		if _pause > PARTY - SHOUT and _pause - delta <= PARTY - SHOUT:
+			bodies[1 - _starter].avatar.celebrate()
 		_pause -= delta
 		for b in bodies:  # a moment to look at what happened
 			b.play.stunned = 0.1
@@ -168,6 +172,12 @@ func post() -> Vector3:
 	return place * Vector3(1.2, 1.7, Court.SIZE.y / 2.0 + 2.4)
 
 
+## Whoever has seen enough of the celebration.
+func hurry() -> void:
+	if resting() and _pause < PARTY - SHOUT - 0.4:
+		_pause = 0.01
+
+
 func kick_off() -> void:
 	if resting():
 		_line_up()
@@ -207,7 +217,10 @@ func _finish() -> void:
 	var winner := 0 if points[0] > points[1] else 1
 	for i in 2:
 		bodies[i].wish = Vector3.ZERO
-		bodies[i].avatar.gesture(&"cheer" if i == winner else &"hands_hips")
+		if i == winner:
+			bodies[i].avatar.celebrate()
+		else:
+			bodies[i].avatar.gesture(&"hands_hips")
 	if winner == 0:
 		progress = goal
 	else:
@@ -239,8 +252,8 @@ func _goal(who: int) -> void:
 		_runner.shown.emit(&"goal")
 		_add(who, 1, "You score" if who == 0 else "%s scores" % name)
 	if not done() and not _verdict:
-		bodies[who].avatar.gesture(&"cheer")
 		_stop(1 - who)
+		_pause = PARTY
 
 
 # --- the ball ----------------------------------------------------------------------------------------------------

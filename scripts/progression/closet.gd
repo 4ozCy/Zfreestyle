@@ -1,13 +1,13 @@
 class_name Closet
 extends RefCounted
-## Everything the player can wear or kick. An item is owned from the start, bought with coins, or won in a challenge.
+## Everything the player can wear, kick or celebrate with. An item is owned from the start, bought with coins, or won in a challenge.
 
 ## slot -> title on screen; "ball" is the football's design.
-const SLOTS := {"hair": "Hair", "top": "Top", "bottom": "Legs", "socks": "Socks", "boots": "Boots", "accessory": "Extras", "ball": "Ball"}
+const SLOTS := {"hair": "Hair", "top": "Top", "bottom": "Legs", "socks": "Socks", "boots": "Boots", "accessory": "Extras", "celebration": "Cheer", "ball": "Ball"}
 ## slot -> colour keys of the look the player may choose freely
 const COLORS := {
 	"hair": ["hair_color"], "top": ["top_color", "top_trim"], "bottom": ["bottom_color", "bottom_trim"],
-	"socks": ["sock_color"], "boots": ["boot_color"], "accessory": ["accessory_color"], "ball": [],
+	"socks": ["sock_color"], "boots": ["boot_color"], "accessory": ["accessory_color"], "celebration": [], "ball": [],
 }
 const COLOR_NAMES := {
 	"skin": "Skin", "hair_color": "Colour", "top_color": "Colour", "top_trim": "Trim", "bottom_color": "Colour", "bottom_trim": "Trim",
@@ -30,6 +30,8 @@ const ITEMS: Array[Dictionary] = [
 	{"slot": "accessory", "id": "None", "title": "Nothing"}, {"slot": "accessory", "id": "Headband", "title": "Headband", "price": 60},
 	{"slot": "accessory", "id": "Wristbands", "title": "Wristbands", "price": 60}, {"slot": "accessory", "id": "Cap", "title": "Cap", "challenge": "skate_line"},
 	{"slot": "accessory", "id": "Shades", "title": "Shades", "challenge": "boardwalk_dash"}, {"slot": "accessory", "id": "Chain", "title": "Chain", "challenge": "street_exam"},
+	{"slot": "celebration", "id": "cheer", "title": "Jump for joy"}, {"slot": "celebration", "id": "toprock", "title": "Toprock", "price": 150},
+	{"slot": "celebration", "id": "cossack", "title": "Kick dance", "challenge": "sunny"}, {"slot": "celebration", "id": "backflip", "title": "Backflip", "challenge": "nico"},
 	{"slot": "ball", "id": "classic", "title": "Classic", "design": 0, "colors": [Color("f0f0e8"), Color("171a1f"), Color("e3572b")]},
 	{"slot": "ball", "id": "coral", "title": "Coral", "price": 90, "design": 1, "colors": [Color("f3efe6"), Color("22334a"), Color("e0694a")]},
 	{"slot": "ball", "id": "tide", "title": "Tide", "price": 140, "design": 2, "colors": [Color("eef4f4"), Color("2f5d73"), Color("5fb0b0")]},

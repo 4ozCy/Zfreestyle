@@ -27,6 +27,13 @@ func _press(text: String) -> bool:
 	return false
 
 
+func _press_event(action: String) -> InputEventAction:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = true
+	return e
+
+
 func _key(action: String) -> void:
 	for on: bool in [true, false]:
 		var e := InputEventAction.new()
@@ -609,8 +616,23 @@ func test_a_duel_is_presented() -> void:
 	world.rival.body.recover(o.place * Transform3D(Basis.IDENTITY, Vector3(3, 0, 3)))
 	world.ball.kick(o._shot(0.6, true, 0), &"strike")
 	check(await until(func() -> bool: return o.points[0] == 1, 3.0), "a goal")
+	Events.unlocked.emit("Something")
+	var toasts: Toasts = ui.get_node("Corner/Toasts")
+	check(toasts.get_child_count() == 0, "nothing small is told during a match")
+	await seconds(1.6)
+	check(o.bodies[0].avatar.motion.clip == &"cheer" and world.camera._star == o.bodies[0], "the scorer celebrates in front of the camera")
 	check(await until(func() -> bool: return not ui.stack.is_empty(), 3.0) and ui.stack[0].name == "highlight" and world.replay.running and get_tree().paused, "is shown again while the game waits")
 	check(await until(func() -> bool: return ui.stack.is_empty(), 8.0), "ends by itself")
 	await seconds(0.3)
 	check(not world.replay.running and not get_tree().paused and o.owner == 1 and world.runner.running(), "and the other one kicks off")
-	check(get_viewport().get_camera_3d() == world.camera, "seen by the player's camera")
+	check(get_viewport().get_camera_3d() == world.camera and world.camera._star == null, "seen by the player's camera")
+	o._give(1)
+	world.player.recover(o.place * Transform3D(Basis.IDENTITY, Vector3(3, 0, -3)))
+	world.ball.kick(o._shot(0.6, true, 1), &"strike")
+	check(await until(func() -> bool: return o.points[1] == 1, 3.0), "a goal for the other one")
+	await seconds(1.5)
+	ui._unhandled_input(_press_event("touch"))
+	check(await until(func() -> bool: return not o.resting(), 0.3), "whose celebration ends at a tap")
+	world.runner.give_up()
+	world.runner.close()
+	check(toasts.get_child_count() == 1, "and afterwards the news are told")

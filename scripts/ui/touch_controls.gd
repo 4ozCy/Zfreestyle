@@ -81,8 +81,10 @@ func _shown(name: String) -> bool:
 		return true
 	if name == "replay":
 		return world.replay.offer > 0.0
+	if name in ["book", "challenges"] and world.runner.active():  # both are in the pause menu
+		return false
 	if world.control.benched:  # what would do nothing now is out of the way
-		return name in ["touch", "pause", "book", "challenges"]
+		return name in ["touch", "pause"]
 	if name == "recall":
 		return world.player.play.foe == null
 	return name != "interact" or not world.near.is_empty()
@@ -263,8 +265,10 @@ func _paint(name: String) -> void:
 		return
 	var main := name == "touch"
 	var tone: Color = TONES.get(name, Ui.TEXT)
-	f.draw_circle(Vector2.ZERO, r, Color(tone, 0.95) if on else Color(Ui.ACCENT, 0.62) if main else Color(Ui.INK, 0.62), true, -1.0, true)
-	f.draw_arc(Vector2.ZERO, r - 1.5, 0, TAU, 48, Color(Ui.TEXT if main else tone, 1.0 if on or editing else 0.75), 3.0, true)
+	f.draw_circle(Vector2.ZERO, r, Color(Ui.TEXT if main else tone, 0.95) if on else Color(Ui.ACCENT, 0.9) if main else Color(Ui.INK, 0.58), true, -1.0, true)
+	f.draw_arc(Vector2.ZERO, r - 1.5, 0, TAU, 48, Color(tone, 1.0 if on or editing else 0.75), 3.0, true)
+	if main:
+		f.draw_arc(Vector2.ZERO, r + 5.0, 0, TAU, 56, Color(Ui.ACCENT, 0.45), 2.0, true)
 	if ICONS.has(name):
 		f.draw_texture_rect(ICONS[name], Rect2(-Vector2(r, r) * 0.46, Vector2(r, r) * 0.92), false, Ui.INK if on else Color(Ui.TEXT, 0.95))
 		return
@@ -276,4 +280,4 @@ func _paint(name: String) -> void:
 	var font_size := int(clampf(r * 0.54, 16.0, 34.0))
 	var text := String(BUTTONS[name][1]).to_upper()
 	var width := NAMES.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	f.draw_string(NAMES, Vector2(-width / 2.0, font_size * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Ui.INK if on else Ui.TEXT)
+	f.draw_string(NAMES, Vector2(-width / 2.0, font_size * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Ui.INK if on or main else Ui.TEXT)

@@ -18,6 +18,7 @@ var _look_around := 0.0
 var _walked := Vector3.INF
 var _shot_from := Vector3.INF
 var _in_goal := false
+var _ball_was := Vector3.ZERO
 var _demo: Bot
 
 @onready var player: Freestyler = $Player
@@ -37,6 +38,14 @@ func _ready() -> void:
 	ball.lost.connect(_on_ball_lost)
 	$Crowd.applauded.connect($Pitch.cheer)
 	runner.shown.connect($Pitch.announce)
+	runner.shown.connect(func(what: StringName) -> void:
+		if what == &"panna":
+			Sound.play(&"ooh"))
+	runner.moment.connect(func(mine: bool) -> void:  # the cut hides behind the shout
+		Sound.play(&"roar", 1.0 if mine else 0.45)
+		get_tree().create_timer(0.4, false).timeout.connect(func() -> void:
+			if runner.objective is Duel:
+				camera.star(runner.objective.bodies[0 if mine else 1], Duel.PARTY)))
 	Events.challenge_started.connect(func(_c: Challenge) -> void:
 		_set_near({})
 		camera.arrive())
@@ -79,8 +88,8 @@ func celebrate(seconds: float) -> void:
 		$Confetti.burst(player.global_position)
 	camera.cinematic(seconds)
 	if not player.play.ball_in_air():
-		player.avatar.gesture(&"cheer")
-		get_tree().create_timer(2.4, false).timeout.connect(player.avatar.stop_gesture)
+		player.avatar.celebrate()
+		get_tree().create_timer(seconds - 1.0, false).timeout.connect(player.avatar.stop_gesture)
 
 
 # --- menu and play ---------------------------------------------------------------------------------
@@ -132,10 +141,14 @@ func _physics_process(delta: float) -> void:
 	if goal and not _in_goal and _shot_from != Vector3.INF and not runner.active():
 		Progress.scored()
 		scored.emit((_shot_from - ball.global_position).slide(Vector3.UP).length())
+		Sound.play(&"roar", 0.7)
 		$Crowd.applaud(0.6)
 		$Pitch.announce(&"goal")
 		_shot_from = Vector3.INF
+	elif _shot_from != Vector3.INF and Pitch.missed(_ball_was, ball.global_position):
+		Sound.play(&"ooh")
 	_in_goal = goal
+	_ball_was = ball.global_position
 
 
 func _explore() -> void:
