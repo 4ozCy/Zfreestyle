@@ -81,6 +81,7 @@ func back() -> void:
 		stack[-1].focus()
 	Settings.save()
 	_update()
+	look()
 
 
 func close_all() -> void:
@@ -122,8 +123,8 @@ func look() -> void:
 ## Lets the player drag the on-screen buttons, then returns to the settings.
 func edit_touch() -> void:
 	stack[-1].hide()
-	$Touch.visible = true
 	$Touch.edit(true)
+	_update()
 
 
 func finish_touch_edit() -> void:
@@ -132,6 +133,7 @@ func finish_touch_edit() -> void:
 	stack[-1].show()
 	stack[-1].focus()
 	_update()
+	look()
 
 
 # --- moving between menu and play ---------------------------------------------------------------------

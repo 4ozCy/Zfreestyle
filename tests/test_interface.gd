@@ -283,6 +283,7 @@ func test_touch_stays_on_screen() -> void:
 	check(touch.visible, "the next touch brings them back")
 	ui.open("settings")
 	ui.edit_touch()
+	check(touch.visible and not get_viewport().disable_3d, "the buttons are moved in front of the hall")
 	await seconds(0.1)
 	var c := touch.center("stick")
 	await _finger(0, c, true)

@@ -4,7 +4,7 @@ extends SkeletonModifier3D
 ## Works on top of the finished pose, so it comes after BodyRig.
 
 const FINGERS := {"Fingers": 1.3, "Fingertips": 1.7, "Thumb": 0.4, "Thumbtip": 0.7}  ## how far each part bends for a fist, radians
-const GRIPS := {&"cheer": 0.9, &"hands_hips": 0.25, &"talk": 0.3}  ## of the captured scenes
+const GRIPS := {&"cheer": 0.12, &"talk": 0.3}  ## of the captured scenes
 const SHUT := 0.52  ## radians the lids turn to close
 const BLINK := 0.17  ## seconds
 const TRAIL := 0.045  ## metres loose cloth gets behind at most

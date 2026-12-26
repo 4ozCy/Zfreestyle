@@ -19,6 +19,8 @@ var _bones: PackedInt32Array = []
 var _on_floor := true
 var _stood: Array[bool] = [true, true]
 var _since_step := 0.0
+var _arms := &""  ## the gesture the arms are placed for
+var _raised := 0.0
 var _outfit: MeshInstance3D  ## the one mesh of a dressed person
 
 
@@ -82,12 +84,29 @@ func advance(delta: float) -> void:
 			_since_step = 0.0
 			footstep.emit(foot)
 		_stood[foot] = motion.contact[foot]
+	_place_arms(delta)
 	posed.emit()
+
+
+## The captured scenes have no hands on the hips and no arms in the air, so the rig puts them there.
+func _place_arms(delta: float) -> void:
+	var up := gesturing() and _arms in [&"hands_hips", &"cheer"]
+	_raised = move_toward(_raised, 1.0 if up else 0.0, delta / 0.35)
+	var g := rig.gesture
+	g.arms = smoothstep(0.0, 1.0, _raised)
+	if not up:
+		return
+	var cheer := _arms == &"cheer"
+	var jump := smoothstep(0.72, 1.12, motion.hips.y)  # the arms go up with the jump and come down with the knees
+	for i in 2:
+		g.hands[i] = Vector3(0.20, lerpf(0.12, 0.47, jump), lerpf(0.22, 0.06, jump)) if cheer else Vector3(0.10, -0.40, 0.02)
+	g.elbow = Vector3(0.8, -0.5, 0.1) if cheer else Vector3(1.0, 0.0, -0.45)
 
 
 ## Plays a captured scene once, or over and over until stop_gesture, instead of the movement.
 func gesture(clip: StringName) -> void:
-	motion.gesture(clip, clip in LOOPS)
+	_arms = clip
+	motion.gesture(&"idle" if clip == &"hands_hips" else clip, clip in LOOPS)
 
 
 func stop_gesture() -> void:

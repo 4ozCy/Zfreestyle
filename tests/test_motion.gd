@@ -67,6 +67,27 @@ func test_people_blink_and_breathe() -> void:
 	check(seen[2] - seen[1] > 0.002, "the chest moves, by %.4f" % (seen[2] - seen[1]))
 
 
+func test_gestures_place_the_arms() -> void:
+	floor_box()
+	var p := new_player()
+	var sk := p.avatar.rig.get_skeleton()
+	var at: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]  ## the hand, and the most it was over the head
+	p.avatar.rig.modification_processed.connect(func() -> void:
+		at[0] = sk.get_bone_global_pose(sk.find_bone("LeftHand")).origin
+		at[1] = Vector3(at[1].x, maxf(at[1].y, at[0].y - sk.get_bone_global_pose(sk.find_bone("Head")).origin.y), 0))
+	p.avatar.gesture(&"hands_hips")
+	await seconds(1.5)
+	between(at[0].y, 0.90, 1.12, "height of a hand on the hip")
+	between(at[0].x, 0.12, 0.34, "and it is at the side")
+	at[1] = Vector3.DOWN * 9.0
+	p.avatar.gesture(&"cheer")
+	await seconds(2.0)
+	check(at[1].y > 0.2, "a cheer goes %.2f m over the head" % at[1].y)
+	p.avatar.stop_gesture()
+	await seconds(1.0)
+	check(p.avatar.rig.gesture.arms == 0.0 and at[0].y < 1.0, "and the arms come down again")
+
+
 func test_no_joint_flips_on_the_move() -> void:
 	floor_box()
 	var p := new_player()

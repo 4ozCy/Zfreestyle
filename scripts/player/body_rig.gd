@@ -38,6 +38,7 @@ class Pose:
 	var chest_rot := Vector3.ZERO
 	var arms := 0.0
 	var hands: Array[Vector3] = [Vector3(0.36, -0.36, 0.08), Vector3(0.36, -0.36, 0.08)]  ## out, up, forward from the shoulder
+	var elbow := Vector3(0.35, -0.55, -0.75)  ## which way the elbows point: out, up, forward
 	var look := 0.0
 	var look_at := Vector3.ZERO  ## world position
 	var stance := 0.0  ## 1 = procedurally planted feet instead of the clip's feet
@@ -51,6 +52,7 @@ class Pose:
 
 
 var pose := Pose.new()
+var gesture := Pose.new()  ## arms only, on top of everything
 var ground: Array[float] = [0.0, 0.0]  ## floor height under each foot relative to the root, fed by the avatar
 var grounded := true
 var contact: Array[bool] = [true, true]  ## the clip has this foot on the floor
@@ -231,9 +233,10 @@ func _process_modification_with_delta(delta: float) -> void:
 			var g := sk.get_bone_global_pose(_b[n])
 			g.basis = Basis(g.basis.get_rotation_quaternion().slerp((b * (_rest[n] as Transform3D).basis).get_rotation_quaternion(), p.body))
 			sk.set_bone_global_pose(_b[n], g)
-	if p.arms > 0.0:
-		_arm(sk, 0, &"LeftShoulder", &"LeftUpperArm", &"LeftLowerArm", &"LeftHand", p)
-		_arm(sk, 1, &"RightShoulder", &"RightUpperArm", &"RightLowerArm", &"RightHand", p)
+	for q: Pose in [p, gesture]:
+		if q.arms > 0.0:
+			_arm(sk, 0, &"LeftShoulder", &"LeftUpperArm", &"LeftLowerArm", &"LeftHand", q)
+			_arm(sk, 1, &"RightShoulder", &"RightUpperArm", &"RightLowerArm", &"RightHand", q)
 	if p.look > 0.0:
 		_look(sk, root, p, delta)
 	for i in 2:
@@ -404,7 +407,7 @@ func _arm(sk: Skeleton3D, i: int, shoulder: StringName, up: StringName, low: Str
 	var g_hand := sk.get_bone_global_pose(_b[hand])
 	var h := p.hands[i]
 	var target := g_up.origin + chest * Vector3(h.x * SIDE[i], h.y, h.z)
-	var elbow := _joint(g_up.origin, target, UPPER_ARM, FOREARM, chest * Vector3(0.35 * SIDE[i], -0.55, -0.75))
+	var elbow := _joint(g_up.origin, target, UPPER_ARM, FOREARM, chest * (p.elbow * Vector3(SIDE[i], 1, 1)))
 	var a := elbow - g_up.origin
 	var c := target - elbow
 	var flex := (c.normalized() - a.normalized()) + chest * Vector3(0, 0.02, 0.05)
