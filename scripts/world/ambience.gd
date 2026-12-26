@@ -17,4 +17,4 @@ func _process(delta: float) -> void:
 	var play := world.player.play
 	var heat := 0.0 if menu or play.combo.is_empty() else 0.3 + (play.combo.multiplier - 1.0) * 0.45
 	Sound.energy = 0.7 if menu else 0.0 if get_tree().paused else clampf(maxf(heat, 0.65 if world.runner.active() else 0.25), 0.0, 1.0)
-	_crowd.volume_linear = move_toward(_crowd.volume_linear, lerpf(QUIET, LOUD, 1.0 if versus else clampf(heat, 0.0, 1.0)), 0.2 * delta)
+	Sound.fade(_crowd, lerpf(QUIET, LOUD, 1.0 if versus else clampf(heat, 0.0, 1.0)), 0.2 * delta)

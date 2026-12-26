@@ -88,6 +88,8 @@ godot --headless --fixed-fps 60 -s tests/run_tests.gd               # everything
 godot --headless --fixed-fps 60 -s tests/run_tests.gd -- tricks save   # some suites
 ```
 
+The tests run far faster than play. On an overloaded computer that can crash Godot itself, in its audio thread (it frees a sound's old volume after two frames, however short they are); run the suite again then.
+
 Last full run: 1752 checks, 0 failed.
 
 | Suites | Checks | What they look at |

@@ -148,6 +148,12 @@ func song(name: String) -> void:
 	_decks[_front].play()
 
 
+## Moves a volume and then leaves it alone: every change, even to the same value, gives the engine's mixer new memory to swap.
+func fade(player: AudioStreamPlayer, to: float, step: float) -> void:
+	if absf(player.volume_linear - to) > 0.0005:
+		player.volume_linear = move_toward(player.volume_linear, to, step)
+
+
 ## Makes room for a fanfare.
 func _step_back(seconds: float) -> void:
 	_duck = seconds
@@ -161,9 +167,9 @@ func _process(delta: float) -> void:
 	for i in _decks.size():
 		var d := _decks[i]
 		var full := (0.3 if _duck > 0.0 else 1.0) if i == _front else 0.0
-		d.volume_linear = move_toward(d.volume_linear, full, delta * (1.6 if _duck > 0.0 else 0.5))
+		fade(d, full, delta * (1.6 if _duck > 0.0 else 0.5))
 		if d.playing:
 			for n in LAYERS.size():
 				d.stream.set_sync_stream_volume(n, linear_to_db(maxf(_layers[n], 0.0001)))
-			if i != _front and d.volume_linear <= 0.0:
+			if i != _front and d.volume_linear <= 0.0005:
 				d.stop()
