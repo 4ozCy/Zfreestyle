@@ -59,7 +59,7 @@ shape = SubResource("SphereShape3D_fa2lr")
 material_override = SubResource("ShaderMaterial_tihy0")
 mesh = SubResource("SphereMesh_t5g1u")
 
-[node name="Trail" type="MeshInstance3D" parent="." unique_id=1054777130]
+[node name="Trail" type="MeshInstance3D" parent="." unique_id=1054777130 groups=["not_in_replay"]]
 material_override = SubResource("StandardMaterial3D_8maka")
 cast_shadow = 0
 script = ExtResource("3_3wnq2")

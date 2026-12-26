@@ -10,6 +10,7 @@ func setup(args: Dictionary) -> void:
 	var passed: bool = args.passed
 	var result: Dictionary = args.result
 	var runner := interface.world.runner
+	interface.world.replay.held = true
 	var column: VBoxContainer = $Card/Column
 	Ui.label(column, c.title, "Accent")
 	Ui.label(column, "Done" if passed else "Not this time", "Title")
@@ -36,6 +37,8 @@ func setup(args: Dictionary) -> void:
 			Ui.label(pay, title, "Subheading")
 	var buttons := Ui.row(column)
 	buttons.alignment = BoxContainer.ALIGNMENT_END
+	if interface.world.replay.ready_to_show():
+		Ui.button(buttons, "Replay", interface.open.bind("replay"))
 	var done := Ui.button(buttons, "Continue", _close, "Primary" if passed else "")
 	var again := Ui.button(buttons, "Try again" if not passed else "Again", func() -> void:
 		interface.close_all()
@@ -59,6 +62,11 @@ func _close() -> void:
 		interface.through_dark(close)
 	else:
 		close.call()
+
+
+func leave() -> void:
+	interface.world.replay.held = false
+	super()
 
 
 func back() -> bool:

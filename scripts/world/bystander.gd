@@ -174,10 +174,11 @@ func _physics_process(delta: float) -> void:
 		global_transform = Transform3D(Basis(Vector3.UP, _heading), _person.at)
 		if _gesture_in < 0.0:
 			_fidget(_person.act)
-	if _steps % _pause == 0 and _seen.is_on_screen():
+	var pause := _pause if _seen.is_on_screen() else 4  # behind the camera only those who can come into a replay move at all
+	if _steps % pause == 0 and (_pause == 1 or _seen.is_on_screen()):
 		avatar.stand_on(global_position)
-		avatar.set_motion(Vector3(0, 0, _speed), false, true, delta * _pause)
-		avatar.tree.advance(delta * _pause)
+		avatar.set_motion(Vector3(0, 0, _speed), false, true, delta * pause)
+		avatar.tree.advance(delta * pause)
 
 
 func _fidget(act: String) -> void:

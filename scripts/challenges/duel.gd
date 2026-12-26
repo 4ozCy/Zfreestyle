@@ -201,6 +201,7 @@ func _finish() -> void:
 
 func _add(who: int, amount: int, title: String) -> void:
 	points[who] += amount
+	_runner.moment.emit(who == 0)
 	_runner.announced.emit(title, "%d : %d" % [points[0], points[1]], Ui.GOOD if who == 0 else Ui.BAD)
 	if _runner.crowd:
 		_runner.crowd.applaud(1.0 if amount > 1 else 0.7)

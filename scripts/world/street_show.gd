@@ -12,7 +12,6 @@ const REACH := 18.0  ## metres from which somebody comes
 const FIRST := 3  ## people who stop at once
 const LEASH := 5.0  ## metres the player can move away from the middle
 const PATIENCE := 18.0  ## seconds without a combo
-const VIEW := 0.65  ## metres kept free around the line from the camera to the player
 
 var people: Array[Bystander] = []
 var tips := 0
@@ -129,9 +128,5 @@ func _physics_process(delta: float) -> void:
 
 ## Whoever stands between the camera and the player is left out of the picture.
 func _process(_delta: float) -> void:
-	var camera := world.camera.global_position
-	var line := _player.global_position - camera
 	for b in people:
-		var at := b.global_position - camera
-		var along := clampf(at.slide(Vector3.UP).dot(line.slide(Vector3.UP)) / maxf(line.slide(Vector3.UP).length_squared(), 0.01), 0.0, 1.0)
-		b.avatar.visible = (at - line * along).slide(Vector3.UP).length() > VIEW
+		b.avatar.visible = not Crowd.blocks(world.camera.global_position, _player.global_position, b.global_position)

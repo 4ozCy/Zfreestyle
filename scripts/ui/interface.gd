@@ -7,6 +7,7 @@ const SCREENS := {
 	"trickbook": preload("res://scenes/ui/trickbook.tscn"), "challenges": preload("res://scenes/ui/challenges.tscn"), "card": preload("res://scenes/ui/challenge_card.tscn"),
 	"result": preload("res://scenes/ui/challenge_result.tscn"), "wardrobe": preload("res://scenes/ui/wardrobe.tscn"), "map": preload("res://scenes/ui/world_map.tscn"),
 	"stats": preload("res://scenes/ui/statistics.tscn"), "settings": preload("res://scenes/ui/settings.tscn"), "speed": preload("res://scenes/ui/speed_test.tscn"),
+	"replay": preload("res://scenes/ui/replay.tscn"),
 }
 
 @export var world: World
@@ -185,6 +186,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_toggle("map")
 	elif event.is_action_pressed("interact") and stack.is_empty():
 		interact()
+	elif event.is_action_pressed("replay") and stack.is_empty() and world.replay.ready_to_show():
+		open("replay")
 
 
 func _step_back() -> void:

@@ -2,6 +2,8 @@ class_name BallFeedback
 extends AudioStreamPlayer3D
 ## How contacts of the ball sound and look: touches by body part, bounces and rolling by surface, dust.
 
+signal sounded(sound: StringName, volume: float)
+
 const TOUCHES := {&"thigh": &"kick_thigh", &"chest": &"kick_chest", &"neck": &"kick_chest", &"head": &"kick_head", &"sole": &"kick_sole", &"strike": &"strike"}
 const GROUND := {
 	Surface.Step.CONCRETE: &"bounce_concrete", Surface.Step.SAND: &"bounce_sand", Surface.Step.GRASS: &"bounce_grass",
@@ -23,13 +25,17 @@ func _ready() -> void:
 
 
 func _on_kicked(strength: float, part: StringName) -> void:
-	Sound.emit(self, TOUCHES.get(part, &"kick_foot"), clampf(strength / 7.0, 0.10, 1.0), lerpf(0.94, 1.08, clampf(strength / 12.0, 0.0, 1.0)), 0.07)
+	var volume := clampf(strength / 7.0, 0.10, 1.0)
+	Sound.emit(self, TOUCHES.get(part, &"kick_foot"), volume, lerpf(0.94, 1.08, clampf(strength / 12.0, 0.0, 1.0)), 0.07)
+	sounded.emit(TOUCHES.get(part, &"kick_foot"), volume)
 	if part == &"strike" and strength > 9.0:
 		_puffs.burst(_ball.global_position + Vector3.DOWN * 0.09, _ball.surface.dust, 0.7)
 
 
 func _on_bounced(speed: float, surface: Surface) -> void:
-	Sound.emit(self, GROUND[surface.step], clampf((speed - 0.4) / 6.5, 0.06, 1.0) ** 0.8, lerpf(0.95, 1.08, clampf(speed / 14.0, 0.0, 1.0)))
+	var volume := clampf((speed - 0.4) / 6.5, 0.06, 1.0) ** 0.8
+	Sound.emit(self, GROUND[surface.step], volume, lerpf(0.95, 1.08, clampf(speed / 14.0, 0.0, 1.0)))
+	sounded.emit(GROUND[surface.step], volume)
 	var loose := surface.step in LOOSE
 	if speed > (1.6 if loose else 3.6) and _ball.on_ground:
 		_puffs.burst(_ball.global_position + Vector3.DOWN * 0.09, surface.dust, clampf(speed / 9.0, 0.1, 1.0), 6.0 if surface.step == Surface.Step.SAND else 1.0)

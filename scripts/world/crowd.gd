@@ -6,6 +6,7 @@ extends Node3D
 const REACH := 62.0
 const PACE := 1.25
 const BODIES: Array[int] = [5, 8, 14]  ## by effects quality
+const VIEW := 0.65  ## metres kept free around the line from the camera to what it looks at
 const BYSTANDER := preload("res://scenes/world/bystander.tscn")
 
 @export var spots: Array = []  ## [x, y, z, yaw in degrees, act]
@@ -91,6 +92,14 @@ static func place_for(space: PhysicsDirectSpaceState3D, from: Vector3, way: Vect
 	var down := PhysicsRayQueryParameters3D.create(from + way * far + Vector3.UP, from + way * far + Vector3.DOWN, 1 | 32)
 	var hit := space.intersect_ray(down)
 	return hit.position if hit and absf(hit.position.y - from.y) < 0.25 else Vector3.INF
+
+
+## Whether somebody who stands `at` hides what the camera looks at.
+static func blocks(eye: Vector3, target: Vector3, at: Vector3) -> bool:
+	var line := (target - eye).slide(Vector3.UP)
+	var off := (at - eye).slide(Vector3.UP)
+	var along := clampf(off.dot(line) / maxf(line.length_squared(), 0.01), 0.0, 1.0)
+	return (off - line * along).length() < VIEW
 
 
 func _physics_process(delta: float) -> void:

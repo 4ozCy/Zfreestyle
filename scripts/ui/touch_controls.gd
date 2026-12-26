@@ -11,11 +11,12 @@ const BUTTONS := {
 	"jump": [&"jump", "Flick", 50.0, Vector2(1, 1), Vector2(-108, -270)], "control": [&"control", "Mod", 48.0, Vector2(1, 1), Vector2(-250, -236)],
 	"recall": [&"recall_ball", "Ball", 38.0, Vector2(1, 1), Vector2(-66, -388)], "interact": [&"interact", "Use", 48.0, Vector2(1, 1), Vector2(-404, -190)],
 	"pause": [&"pause", "Pause", 38.0, Vector2(1, 0), Vector2(-66, 62)], "book": [&"trickbook", "Tricks", 38.0, Vector2(1, 0), Vector2(-160, 62)],
-	"map": [&"world_map", "Map", 38.0, Vector2(1, 0), Vector2(-254, 62)],
+	"map": [&"world_map", "Map", 38.0, Vector2(1, 0), Vector2(-254, 62)], "replay": [&"replay", "Replay", 38.0, Vector2(1, 0), Vector2(-348, 62)],
 }
 const REACH := 1.25  ## a finger this many radii from the middle still means the button
 const ICONS := {
 	"recall": preload("res://assets/ui/ball.svg"), "pause": preload("res://assets/ui/pause.svg"), "book": preload("res://assets/ui/book.svg"), "map": preload("res://assets/ui/map.svg"),
+	"replay": preload("res://assets/ui/replay.svg"),
 }
 const FONT := preload("res://assets/fonts/barlow-semibold.ttf")
 const SWIPE := 0.0052
@@ -76,6 +77,8 @@ func radius(name: String) -> float:
 func _shown(name: String) -> bool:
 	if editing:
 		return true
+	if name == "replay":
+		return world.replay.offer > 0.0
 	if world.control.benched:  # what would do nothing now is out of the way
 		return name in ["touch", "pause", "book", "map"]
 	if name == "recall":
@@ -254,7 +257,7 @@ func _paint(name: String) -> void:
 		f.draw_arc(Vector2.ZERO, r, 0, TAU, 64, Color(Ui.TEXT, 0.9 if on or editing else 0.5), 2.5, true)
 		return
 	f.draw_circle(Vector2.ZERO, r, Color(Ui.ACCENT, 0.85) if on else Color(Ui.INK, 0.5), true, -1.0, true)
-	f.draw_arc(Vector2.ZERO, r, 0, TAU, 48, Color(Ui.GOLD if name == "interact" else Ui.ACCENT if name == "touch" else Ui.TEXT, 0.95 if on or editing else 0.6), 2.5, true)
+	f.draw_arc(Vector2.ZERO, r, 0, TAU, 48, Color(Ui.GOLD if name in ["interact", "replay"] else Ui.ACCENT if name == "touch" else Ui.TEXT, 0.95 if on or editing else 0.6), 2.5, true)
 	if ICONS.has(name):
 		f.draw_texture_rect(ICONS[name], Rect2(-Vector2(r, r) * 0.46, Vector2(r, r) * 0.92), false, Color(Ui.TEXT, 0.95))
 		return

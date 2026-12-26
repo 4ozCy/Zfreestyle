@@ -11,6 +11,7 @@ var _next := 0
 
 
 func _ready() -> void:
+	add_to_group(&"not_in_replay")
 	top_level = true
 	var fade := Gradient.new()
 	fade.offsets = [0.0, 0.12, 1.0]

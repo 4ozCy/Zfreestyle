@@ -176,7 +176,7 @@ func test_touch_buttons() -> void:
 	touch.offset_right = -90.0
 	await get_tree().process_frame
 	for name: String in TouchControls.BUTTONS:
-		if name in ["stick", "interact", "pause", "book", "map"]:
+		if name in ["stick", "interact", "pause", "book", "map", "replay"]:
 			continue
 		var action: StringName = TouchControls.BUTTONS[name][0]
 		var at := touch.get_global_transform() * touch.center(name)
@@ -201,7 +201,9 @@ func test_touch_buttons() -> void:
 	await _slide(1, free + Vector2(80, 0), Vector2(80, 0))
 	await _finger(1, free + Vector2(80, 0), false)
 	check(absf(world.camera.yaw - yaw) > 0.2, "a swipe turns the camera")
-	for pair: Array in [["pause", "pause"], ["book", "trickbook"], ["map", "map"]]:
+	check(not touch._shown("replay"), "there is no button for a replay while nothing special has happened")
+	world.replay.offer = 8.0
+	for pair: Array in [["replay", "replay"], ["pause", "pause"], ["book", "trickbook"], ["map", "map"]]:
 		await _finger(0, touch.get_global_transform() * touch.center(pair[0]), true)
 		await _finger(0, touch.get_global_transform() * touch.center(pair[0]), false)
 		await seconds(0.3)

@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/world.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/world/city.scn" id="2"]
@@ -22,6 +22,7 @@
 
 [ext_resource type="Script" path="res://scripts/world/street_show.gd" id="18"]
 [ext_resource type="Script" path="res://scripts/world/coins.gd" id="19"]
+[ext_resource type="Script" path="res://scripts/world/replay.gd" id="20"]
 
 [sub_resource type="StandardMaterial3D" id="gold"]
 albedo_color = Color(1, 0.76, 0.28, 1)
@@ -78,9 +79,9 @@ course = NodePath("../Course")
 rival = NodePath("../Rival")
 crowd = NodePath("../City/Crowd")
 
-[node name="Spots" type="Node3D" parent="."]
+[node name="Spots" type="Node3D" parent="." groups=["not_in_replay"]]
 
-[node name="Pickups" type="Node3D" parent="."]
+[node name="Pickups" type="Node3D" parent="." groups=["not_in_replay"]]
 
 [node name="MenuCamera" type="Camera3D" parent="."]
 physics_interpolation_mode = 2
@@ -111,10 +112,19 @@ stall_for = 0.7
 [node name="StreetShow" type="Node" parent="."]
 script = ExtResource("18")
 
-[node name="Coins" type="MultiMeshInstance3D" parent="StreetShow"]
+[node name="Coins" type="MultiMeshInstance3D" parent="StreetShow" groups=["not_in_replay"]]
 cast_shadow = 0
 multimesh = SubResource("coins")
 script = ExtResource("19")
+
+[node name="Replay" type="Node3D" parent="."]
+process_mode = 3
+script = ExtResource("20")
+
+[node name="Camera" type="Camera3D" parent="Replay"]
+physics_interpolation_mode = 2
+near = 0.1
+far = 700.0
 
 [node name="Feel" type="Node" parent="."]
 script = ExtResource("12")
