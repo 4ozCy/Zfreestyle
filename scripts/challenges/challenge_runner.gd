@@ -131,7 +131,7 @@ func _finish(success: bool, reason := "") -> void:
 	var left := time_left()
 	banked = score() + (int(left * 10.0) if success else 0)
 	state = State.DONE
-	result = Progress.record(challenge, success, banked)
+	result = Progress.record(challenge, success, banked, objective.sides())
 	result.merge({"score": banked, "reason": reason, "seconds": clock, "best": Progress.best(challenge.id)})
 	course.clear()
 	objective.end()

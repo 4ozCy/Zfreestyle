@@ -11,7 +11,7 @@ const MASTERY := 30  ## quality points (0-3 per landing) that master a trick
 const DEFAULTS := {
 	"version": VERSION, "started": false, "xp": 0, "coins": 60,
 	"challenges": {}, "tricks": {}, "favourites": [], "items": [], "pickups": [],  # golden balls of the city that was here before: 24 of them were the way to the golden one
-	"look": {}, "ball": "classic", "daily": {"date": "", "days": 0}, "tutorial": 0,
+	"look": {}, "ball": "classic", "daily": {"date": "", "days": 0}, "cup": {"seats": [], "ties": [], "titles": 0}, "tutorial": 0,
 	"stats": {"goals": 0, "tricks": 0, "touches": 0, "stall_time": 0.0, "best_combo": 0, "best_tricks": 0, "best_juggle": 0, "best_rally": 0, "best_show": 0, "best_multiplier": 1.0, "combos": 0, "play_time": 0.0, "distance": 0.0},
 }
 
@@ -47,6 +47,7 @@ func reload() -> void:
 			data.tricks.erase(id)
 	_repair(data.tricks, NEW_TRICK)
 	_repair(data.challenges, NEW_CHALLENGE)
+	Cup.repair(data.cup)
 
 
 ## Drops damaged entries and fills in missing fields of the others.
@@ -212,7 +213,9 @@ func daily_done() -> bool:
 
 
 ## Books a finished run and pays the reward the first time (the daily challenge once per day).
-func record(c: Challenge, success: bool, score: int) -> Dictionary:
+func record(c: Challenge, success: bool, score: int, sides: Array[int] = [0, 0]) -> Dictionary:
+	if c.id == Cup.ID:
+		return _record_tie(c, success, sides)
 	var e: Dictionary = data.challenges.get_or_add(String(c.id), NEW_CHALLENGE.duplicate())
 	e.tries += 1
 	var out := {"xp": 0, "coins": 0, "items": [], "record": success and score > e.best}
@@ -228,8 +231,25 @@ func record(c: Challenge, success: bool, score: int) -> Dictionary:
 			data.coins += c.coins
 			for i in Closet.ITEMS:
 				if i.get("challenge", "") == String(c.id):
-					out.items.append(i.title)
+					out.items.append(i)
 			add_xp(c.xp)
+	changed()
+	save()
+	return out
+
+
+## A tie of the cup pays every time it is won.
+func _record_tie(c: Challenge, success: bool, sides: Array[int]) -> Dictionary:
+	var out := {"xp": 0, "coins": 0, "items": [], "record": false}
+	Cup.book(success, sides)
+	if success:
+		out.xp = c.xp
+		out.coins = c.coins
+		data.coins += c.coins
+		if Cup.won():
+			data.cup.titles += 1
+			out.items = Closet.ITEMS.filter(func(i: Dictionary) -> bool: return i.get("titles", 0) == data.cup.titles)
+		add_xp(c.xp)
 	changed()
 	save()
 	return out
@@ -243,6 +263,8 @@ func owns(item: Dictionary) -> bool:
 		return Closet.key(item) in data.items
 	if item.has("challenge"):
 		return passed(item.challenge)
+	if item.has("titles"):
+		return data.cup.titles >= item.titles
 	if item.has("goals"):
 		return data.stats.goals >= item.goals or data.pickups.size() >= 24
 	return true

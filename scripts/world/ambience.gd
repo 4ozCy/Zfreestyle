@@ -2,8 +2,8 @@ class_name Ambience
 extends Node
 ## The hall behind everything: people in the stand, and the song that fits what is going on.
 
-const QUIET := 0.10
-const LOUD := 0.32  ## with a rival on the pitch or a big combo running
+const QUIET := 0.14
+const LOUD := 0.40  ## with a rival on the pitch or a big combo running
 
 @export var world: World
 

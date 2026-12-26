@@ -500,7 +500,7 @@ func test_screens_fit_every_shape() -> void:
 		var shape: Vector2i = [Vector2i(1024, 768), Vector2i(1280, 720), Vector2i(1170, 540), Vector2i(2560, 1080)][i % 4]
 		window.size = shape
 		Settings.set_value("ui_size", 1 + i / 4)
-		for name: String in ["menu", "pause", "trickbook", "challenges", "wardrobe", "stats", "settings"]:
+		for name: String in ["menu", "pause", "trickbook", "challenges", "cup", "wardrobe", "stats", "settings"]:
 			if name == "pause" and not ui.playing():
 				world.enter()
 				ui.close_all()
@@ -636,3 +636,45 @@ func test_a_duel_is_presented() -> void:
 	world.runner.give_up()
 	world.runner.close()
 	check(toasts.get_child_count() == 1, "and afterwards the news are told")
+
+
+func test_the_cup() -> void:
+	Progress.reset()
+	await _open()
+	check(_buttons(ui.stack[0]).filter(func(b: Button) -> bool: return b.accessibility_name == "Cup" and b.disabled).size() == 1, "closed at first")
+	for id: StringName in Cup.OPENS:
+		Progress.record(ChallengeLibrary.find(id), true, 1)
+	check(await _press("Cup") and ui.stack[-1].name == "cup" and Cup.running(), "opens with a draw")
+	check(await _press("Play the quarter-final") and ui.stack[-1].name == "lineup", "whose first tie starts like every match")
+	ui.stack[-1].go()
+	await seconds(2.2)
+	check(world.runner.running() and world.runner.challenge.id == Cup.ID and world.rival.challenge == world.runner.challenge, "against that rival")
+	_step("pause")
+	await seconds(0.3)
+	check(not await _press("Restart challenge"), "there is no second try")
+	ui.close_all()
+	world.runner._finish(true)
+	check(await until(func() -> bool: return ui.stack and ui.stack[-1].name == "result", 4.0), "a win is shown")
+	check(await _press("Continue") and ui.stack[-1].name == "cup" and Cup.stage() == 1 and world.runner.state == ChallengeRunner.State.IDLE, "and leads back to the draw")
+	Cup.book(true, [5, 1])
+	ui.close_all()
+	world.runner.start(Cup.tie())
+	await seconds(2.0)
+	world.runner._finish(true)
+	check(await until(func() -> bool: return ui.stack and ui.stack[-1].name == "result", 5.0) and Cup.won(), "the last win")
+	await seconds(1.0)
+	var avatar := world.player.avatar
+	check(avatar._trophy != null and avatar._trophy.visible and avatar._trophy.global_position.y > 1.8, "puts the trophy over the head")
+	check(await _press("Continue") and ui.stack[-1].name == "cup" and not avatar.gesturing() and world.camera._star == null, "until everybody goes home")
+	check(await _press("New draw") and Cup.running(), "and the next cup is drawn")
+	ui.close_all()
+	world.runner.start(Cup.tie())
+	await seconds(2.0)
+	_step("pause")
+	await seconds(0.3)
+	check(await _press("Leave the cup") and await _press("Leave") and not Cup.running() and Progress.data.cup.titles == 1, "whoever leaves is out")
+	Progress.reset()
+
+
+func _step(action: String) -> void:
+	ui._unhandled_input(_press_event(action))

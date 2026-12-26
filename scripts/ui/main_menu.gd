@@ -38,7 +38,7 @@ func setup(_args: Dictionary) -> void:
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_middle = Ui.column(row, 14)
-	_middle.custom_minimum_size.x = 480
+	_middle.custom_minimum_size.x = 600
 	_ways = Ui.row(all, 14)
 	_ways.custom_minimum_size.y = 118
 	Events.progress_changed.connect(_fill)
@@ -58,8 +58,11 @@ func _fill() -> void:
 	_play.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var next := Rival.next()
 	var open := Progress.open(next)
-	var poster := Poster.add(_middle, next, interface.start.bind(next) if open else interface.open.bind("challenges"), true)
-	poster.size_flags_stretch_ratio = 1.25
+	var row := Ui.row(_middle, 14)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.size_flags_stretch_ratio = 1.25
+	Poster.add(row, next, interface.start.bind(next) if open else interface.open.bind("challenges"), true).size_flags_stretch_ratio = 1.6
+	Tile.add(row, "Cup", Cup.line(), "res://assets/ui/trophy.png", interface.open.bind("cup") if Cup.open() else Callable(), true, Ui.GOLD)
 	var daily := ChallengeLibrary.find(&"daily")
 	var waiting := Progress.open(daily) and not Progress.daily_done()
 	Tile.add(_ways, "Freestyle Training", "The basics in two minutes", "cone", interface.start.bind(ChallengeLibrary.find(&"basics")))

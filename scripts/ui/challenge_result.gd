@@ -9,14 +9,15 @@ func setup(args: Dictionary) -> void:
 	var passed: bool = args.passed
 	var result: Dictionary = args.result
 	var runner := interface.world.runner
+	var cup := c.id == Cup.ID  # no second try there
 	interface.world.replay.held = true
 	var column: VBoxContainer = $Card/Column
 	var head := Ui.row(column, 14)
-	var verdict := Ui.label(head, ("Winner" if c.rival else "Passed") if passed else "Not this time", "Title", Ui.INK if passed else Ui.TEXT)
+	var verdict := Ui.label(head, ("Champion" if cup and Cup.won() else "Winner" if c.rival else "Passed") if passed else "Knocked out" if cup else "Not this time", "Title", Ui.INK if passed else Ui.TEXT)
 	verdict.uppercase = true
 	verdict.add_theme_stylebox_override("normal", Ui.slab(Ui.ACCENT if passed else Color(Ui.TEXT, 0.14), 26, 0))
 	Ui.spacer(head)
-	Ui.label(head, Challenge.KIND_NAMES[c.kind] if c.rival else c.title, "Subheading", Ui.MUTED).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	Ui.label(head, c.kind_text() if c.rival else c.title, "Subheading", Ui.MUTED).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var status := runner.objective.status() if runner.objective else ""
 	if c.rival:
 		_score(column, c, runner.objective)
@@ -37,7 +38,7 @@ func setup(args: Dictionary) -> void:
 		fresh.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if result.xp > 0:
 		column.add_child(HSeparator.new())
-		_reward(column, c, result)
+		_reward(column, result)
 	var buttons := Ui.row(column)
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	if interface.world.replay.ready_to_show():
@@ -45,7 +46,9 @@ func setup(args: Dictionary) -> void:
 	var again := func() -> void:
 		interface.close_all()
 		runner.restart()
-	if passed:
+	if cup:
+		_first = Ui.button(buttons, "Continue", _close, "Primary")
+	elif passed:
 		Ui.button(buttons, "Again", again)
 		_first = Ui.button(buttons, "Continue", _close, "Primary")
 	else:
@@ -55,7 +58,7 @@ func setup(args: Dictionary) -> void:
 
 ## Goals of a duel, or judges of a battle, between the two names.
 func _score(column: VBoxContainer, c: Challenge, o: Objective) -> void:
-	var points := (o as Duel).points if o is Duel else [(o as Battle).votes.count(0), (o as Battle).votes.count(1)] if o is Battle else [0, 0]
+	var points := o.sides()
 	var row := Ui.row(column, 16)
 	for part: Array in [["You", "Heading", HORIZONTAL_ALIGNMENT_RIGHT], ["%d : %d" % [points[0], points[1]], "Display", HORIZONTAL_ALIGNMENT_CENTER], [Rivals.TABLE[c.rival].name, "Heading", HORIZONTAL_ALIGNMENT_LEFT]]:
 		var l := Ui.label(row, part[0], part[1])
@@ -67,7 +70,7 @@ func _score(column: VBoxContainer, c: Challenge, o: Objective) -> void:
 
 
 ## Experience fills up to where it is now, coins are counted, what was won is shown.
-func _reward(column: VBoxContainer, c: Challenge, result: Dictionary) -> void:
+func _reward(column: VBoxContainer, result: Dictionary) -> void:
 	var t := Progress.tier()
 	var top := Progress.TIER_XP[mini(t + 1, Progress.TIER_XP.size() - 1)]
 	var row := Ui.row(column, 12)
@@ -82,19 +85,18 @@ func _reward(column: VBoxContainer, c: Challenge, result: Dictionary) -> void:
 	var share := func(xp: float) -> float: return clampf(inverse_lerp(low, top, xp), 0.0, 1.0) if top > low else 1.0
 	var bar := Ui.bar(column, share.call(Progress.data.xp - result.xp), 9)
 	bar.create_tween().tween_property(bar, "value", share.call(Progress.data.xp), 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_delay(0.35)
-	for item in Closet.ITEMS:
-		if item.get("challenge", "") == String(c.id):
-			var won := Ui.row(column, 14)
-			var p := TextureRect.new()
-			p.texture = load("res://assets/closet/%s_%s.png" % [item.slot, item.id])
-			p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			p.custom_minimum_size = Vector2(96, 75)
-			won.add_child(p)
-			var v := Ui.column(won, -2)
-			v.alignment = BoxContainer.ALIGNMENT_CENTER
-			Ui.label(v, item.title, "Subheading")
-			Ui.label(v, "It is yours now, see Customization", "Small")
+	for item: Dictionary in result.items:
+		var won := Ui.row(column, 14)
+		var p := TextureRect.new()
+		p.texture = load("res://assets/closet/%s_%s.png" % [item.slot, item.id])
+		p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		p.custom_minimum_size = Vector2(96, 75)
+		won.add_child(p)
+		var v := Ui.column(won, -2)
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		Ui.label(v, item.title, "Subheading")
+		Ui.label(v, "It is yours now, see Customization", "Small")
 
 
 func _figure(parent: Node, title: String, value: int) -> void:
@@ -106,9 +108,12 @@ func _figure(parent: Node, title: String, value: int) -> void:
 
 
 func _close() -> void:
+	var cup := interface.world.runner.challenge.id == Cup.ID
 	var close := func() -> void:
 		interface.world.runner.close()
 		interface.close_all()
+		if cup:
+			interface.open("cup")
 	if interface.world.runner.challenge.rival:  # an audience does not vanish into thin air
 		interface.through_dark(close)
 	else:

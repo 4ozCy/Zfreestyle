@@ -47,6 +47,7 @@ const ITEMS: Array[Dictionary] = [
 	{"slot": "ball", "id": "ines", "title": "Inés's ball", "challenge": "ines", "design": 1, "colors": [Color("d98aa0"), Color("3a414b"), Color("eef0ee")]},
 	{"slot": "ball", "id": "nico", "title": "Nico's ball", "challenge": "nico", "design": 0, "colors": [Color("8f3a44"), Color("1f2a38"), Color("e4cf9a")]},
 	{"slot": "ball", "id": "vega", "title": "Vega's ball", "challenge": "vega", "design": 2, "colors": [Color("14181f"), Color("f0c14f"), Color("8d9299")]},
+	{"slot": "ball", "id": "cup", "title": "Champion", "titles": 1, "design": 1, "colors": [Color("f6f3ea"), Color("14181f"), Color("f0c14f")]},
 	{"slot": "ball", "id": "gold", "title": "Golden", "goals": 100, "design": 3, "colors": [Color("f2c04a"), Color("8a5a1c"), Color("fff0c0")]},
 ]
 

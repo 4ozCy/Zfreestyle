@@ -68,6 +68,10 @@ func lost() -> String:
 	return _verdict
 
 
+func sides() -> Array[int]:
+	return [votes.count(0), votes.count(1)]
+
+
 func begin(runner: ChallengeRunner) -> void:
 	_runner = runner
 	var rival := runner.rival

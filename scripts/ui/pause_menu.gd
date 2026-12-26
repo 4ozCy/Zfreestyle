@@ -6,6 +6,7 @@ func setup(_args: Dictionary) -> void:
 	var world := interface.world
 	var runner := world.runner
 	var busy := runner.active()
+	var cup := busy and runner.challenge.id == Cup.ID  # there is no second try
 	$Side/Column.get_parent().offset_left -= Interface.safe_margins(self).left
 	$Dim.draw.connect(func() -> void:
 		var wide: float = $Side.offset_right + 60.0
@@ -15,13 +16,17 @@ func setup(_args: Dictionary) -> void:
 	_entry("Resume", interface.close_all)
 	if busy:
 		$Side/Column/Where.text = "%s  ·  %s" % [runner.challenge.title, runner.objective.text]
-		_entry("Restart challenge", func() -> void:
-			interface.close_all()
-			runner.restart())
-		_entry("Leave challenge", func() -> void:
+		var leave := func() -> void:
 			interface.close_all()
 			runner.give_up()
-			runner.close())
+			runner.close()
+		if cup:
+			_entry("Leave the cup", interface.ask.bind("Leave the cup?", "You lose this tie and are out.", "Leave", leave))
+		else:
+			_entry("Restart challenge", func() -> void:
+				interface.close_all()
+				runner.restart())
+			_entry("Leave challenge", leave)
 	if world.replay.ready_to_show():
 		_entry("Replay", interface.open.bind("replay"))
 	_entry("Trickbook", interface.open.bind("trickbook"))
@@ -29,12 +34,14 @@ func setup(_args: Dictionary) -> void:
 	_entry("Customization", interface.open.bind("wardrobe"))
 	_entry("Settings", interface.open.bind("settings"))
 	if not busy:
+		if Cup.open():
+			_entry("Cup", interface.open.bind("cup"))
 		_entry("Unstuck", func() -> void:
 			interface.close_all()
 			world.player.recover())
 	_entry("Main menu", func() -> void:
 		if busy or not world.player.play.combo.is_empty():
-			interface.ask("Return to the main menu?", "The running %s ends here. Everything else is saved." % ("challenge" if busy else "combo"), "Leave", interface.to_menu)
+			interface.ask("Return to the main menu?", "You lose this tie of the cup and are out." if cup else "The running %s ends here. Everything else is saved." % ("challenge" if busy else "combo"), "Leave", interface.to_menu)
 		else:
 			interface.to_menu())
 	$Side/Column/Note.text = "Progress saves on its own."

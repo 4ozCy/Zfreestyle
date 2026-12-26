@@ -20,6 +20,7 @@ var _shot_from := Vector3.INF
 var _in_goal := false
 var _ball_was := Vector3.ZERO
 var _demo: Bot
+var _party: Tween
 
 @onready var player: Freestyler = $Player
 @onready var ball: Football = $Football
@@ -38,6 +39,9 @@ func _ready() -> void:
 	ball.lost.connect(_on_ball_lost)
 	$Crowd.applauded.connect($Pitch.cheer)
 	runner.shown.connect($Pitch.announce)
+	runner.closed.connect(func() -> void:
+		player.avatar.stop_gesture()
+		camera.cut_back())
 	runner.shown.connect(func(what: StringName) -> void:
 		if what == &"panna":
 			Sound.play(&"ooh"))
@@ -81,15 +85,26 @@ func _relay() -> void:
 		live.call(Events.notice, ["%s opens at %s" % [t.title, Progress.TIERS[t.tier]]]))
 
 
-## The hall is the winner's for a moment.
-func celebrate(seconds: float) -> void:
+## The hall is the winner's for a moment. Whoever has won the cup keeps it up until everybody goes home.
+func celebrate(seconds: float, trophy := false) -> void:
 	$Pitch.announce(&"winner")
 	if runner.challenge.rival:
 		$Confetti.burst(player.global_position)
-	camera.cinematic(seconds)
-	if not player.play.ball_in_air():
-		player.avatar.celebrate()
-		get_tree().create_timer(seconds - 1.0, false).timeout.connect(player.avatar.stop_gesture)
+	if trophy:
+		rival.body.recover(Transform3D(Basis(Vector3.UP, PI / 2.0), Pitch.TOUCHLINE))  # out of the picture
+		camera.star(player, INF, 1.2)  # beside the result
+	else:
+		camera.cinematic(seconds)
+	if trophy or not player.play.ball_in_air():
+		player.avatar.celebrate(trophy)
+	if _party:
+		_party.kill()
+	if trophy:
+		Sound.play(&"roar")
+		Sound.play(&"tier")
+	else:
+		_party = create_tween()
+		_party.tween_callback(player.avatar.stop_gesture).set_delay(seconds - 1.0)
 
 
 # --- menu and play ---------------------------------------------------------------------------------

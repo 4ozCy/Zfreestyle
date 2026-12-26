@@ -24,17 +24,18 @@ static func details(column: VBoxContainer, c: Challenge) -> void:
 	var head := column
 	if c.rival:
 		var banner := Control.new()
+		var who := Poster.picture(c.rival)  # drawing alone does not keep it loaded
 		banner.custom_minimum_size.y = 190
 		banner.clip_contents = true
 		banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		banner.draw.connect(func() -> void: Poster.paint(banner, Rect2(Vector2.ZERO, banner.size), Poster.picture(c.rival), Poster.tint(c.rival), 0.74))
+		banner.draw.connect(func() -> void: Poster.paint(banner, Rect2(Vector2.ZERO, banner.size), who, Poster.tint(c.rival), 0.74))
 		column.add_child(banner)
 		head = Ui.column(banner, -4)
 		head.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		head.offset_left = 18
 		head.offset_bottom = -10
 		head.alignment = BoxContainer.ALIGNMENT_END
-	Ui.label(head, Challenge.KIND_NAMES[c.kind], "Accent")
+	Ui.label(head, c.kind_text(), "Accent")
 	var title := Ui.label(head, c.title, "Title")
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.uppercase = true

@@ -5,7 +5,7 @@ extends Node3D
 signal footstep(foot: int)
 signal posed  ## the captured pose of this frame is on the skeleton, the rig comes after it
 
-const LOOPS: Array[StringName] = [&"hands_hips", &"talk", &"listen", &"cheer", &"sit", &"toprock", &"cossack"]
+const LOOPS: Array[StringName] = [&"hands_hips", &"talk", &"listen", &"cheer", &"sit", &"toprock", &"cossack", &"trophy"]
 
 @onready var model: Node3D = $Freestyler
 @onready var rig: BodyRig = $Freestyler/Freestyler/Skeleton3D/BodyRig
@@ -22,6 +22,8 @@ var _stood: Array[bool] = [true, true]
 var _since_step := 0.0
 var _arms := &""  ## the gesture the arms are placed for
 var _raised := 0.0
+var _held := 0.0  ## seconds they have been up
+var _trophy: Trophy
 var _outfit: MeshInstance3D  ## the one mesh of a dressed person
 
 
@@ -92,11 +94,20 @@ func advance(delta: float) -> void:
 
 ## The captured scenes have no hands on the hips and no arms in the air, so the rig puts them there.
 func _place_arms(delta: float) -> void:
-	var up := gesturing() and _arms in [&"hands_hips", &"cheer"]
+	var up := gesturing() and _arms in [&"hands_hips", &"cheer", &"trophy"]
 	_raised = move_toward(_raised, 1.0 if up else 0.0, delta / 0.35)
 	var g := rig.gesture
+	_held = _held + delta if up else 0.0
 	g.arms = smoothstep(0.0, 1.0, _raised)
+	if _trophy:
+		_trophy.visible = up and _arms == &"trophy"
 	if not up:
+		return
+	if _arms == &"trophy":  # up over the head, again and again
+		var high := 0.36 + 0.12 * pow(0.5 - 0.5 * cos(_held * 3.4), 0.6)
+		for i in 2:
+			g.hands[i] = Vector3(-0.115, high, 0.20)
+		g.elbow = Vector3(0.9, -0.2, 0.5)
 		return
 	var cheer := _arms == &"cheer"
 	var jump := smoothstep(0.72, 1.12, motion.hips.y)  # the arms go up with the jump and come down with the knees
@@ -108,11 +119,24 @@ func _place_arms(delta: float) -> void:
 ## Plays a captured scene once, or over and over until stop_gesture, instead of the movement.
 func gesture(clip: StringName) -> void:
 	_arms = clip
-	motion.gesture(&"idle" if clip == &"hands_hips" else clip, clip in LOOPS)
+	motion.gesture(&"idle" if clip in [&"hands_hips", &"trophy"] else clip, clip in LOOPS)
+	if clip == &"trophy" and _trophy == null:
+		_trophy = Trophy.new()
+		rig.get_skeleton().add_child(_trophy)
+		rig.modification_processed.connect(_carry)
 
 
-func celebrate() -> void:
-	gesture(joy)
+## The trophy stands on the hands.
+func _carry() -> void:
+	var sk := rig.get_skeleton()
+	var hands: Array[Vector3] = []
+	for bone: String in ["LeftHand", "RightHand"]:
+		hands.append(sk.get_bone_global_pose(sk.find_bone(bone)).origin)
+	_trophy.position = (hands[0] + hands[1]) / 2.0 + Vector3(0, 0.05, 0.02)
+
+
+func celebrate(trophy := false) -> void:
+	gesture(&"trophy" if trophy else joy)
 
 
 func stop_gesture() -> void:

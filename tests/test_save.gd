@@ -120,3 +120,54 @@ func test_settings_and_bindings() -> void:
 	near(Settings.values.swipe_sensitivity, 1.4, 0.001, "everything else in an older save is kept")
 	DirAccess.remove_absolute(Settings.path)
 	Settings.reload()
+
+
+func test_a_cup_is_drawn_and_played() -> void:
+	Progress.reset()
+	check(not Cup.open(), "closed for beginners")
+	for id: StringName in Cup.OPENS:
+		Progress.record(ChallengeLibrary.find(id), true, 1)
+	check(Cup.open(), "open after one duel and one battle")
+	for n in 20:
+		Cup.draw()
+		var seats: Array = Progress.data.cup.seats
+		check(seats.size() == 8 and seats.all(func(id: String) -> bool: return seats.count(id) == 1), "eight different names")
+		check(seats[0] == Cup.YOU and seats.find("vega") >= 4 and Rivals.TABLE[StringName(seats[1])].level < 2, "a soft start, the best in the other half")
+	var coins: int = Progress.data.coins
+	for r in 3:
+		var tie := Cup.tie()
+		check(tie.heading == Cup.ROUNDS[r] and tie.stages.size() == 1 and tie.id == Cup.ID, "%s against %s" % [tie.heading, tie.title])
+		check(ChallengeLibrary.find(tie.rival).id != Cup.ID, "which does not change the rival's own challenge")
+		var result := Progress.record(tie, true, 0, [3, 1])
+		check(result.coins == Cup.COINS[r] and (result.items.size() == 1) == (r == 2), "pays %d coins" % result.coins)
+		check(Progress.data.cup.ties.filter(func(score: Array) -> bool: return not score.is_empty()).size() == [4, 6, 7][r], "and the whole round is played")
+	check(Cup.won() and not Cup.running() and Progress.data.cup.titles == 1 and Progress.data.coins >= coins + 680, "three wins are the cup")
+	check(Progress.owns(Closet.find("ball", "cup")) and Progress.passed_count() == 2, "with its ball, and it is not one of the challenges")
+	Cup.draw()
+	Progress.record(Cup.tie(), true, 0, [3, 1])
+	Progress.record(Cup.tie(), false, 0, [2, 2])
+	var score: Array = Progress.data.cup.ties[Cup.FIRST[1]]
+	check(score[0] == 0 and score[1] in [3, 5], "leaving counts as a defeat (%d : %d)" % [score[0], score[1]])
+	check(not Cup.running() and not Cup.won() and Cup.winner(6) in Rivals.TABLE and Cup.stage() == 1, "then somebody else wins")
+	check(Progress.data.cup.titles == 1, "and the old title stays")
+
+
+func test_a_damaged_cup_is_drawn_again() -> void:
+	Progress.reset()
+	Cup.draw()
+	Cup.book(true, [5, 2])
+	var good: Dictionary = JSON.parse_string(JSON.stringify(Progress.data.cup))  # numbers come back as floats
+	Cup.repair(good)
+	check(good.seats.size() == 8, "a sound one goes on")
+	var spoil := {
+		"a name is gone": func(c: Dictionary) -> void: c.seats[3] = "nobody", "somebody plays twice": func(c: Dictionary) -> void: c.seats[3] = c.seats[2],
+		"too few": func(c: Dictionary) -> void: c.seats.pop_back(), "a number for a name": func(c: Dictionary) -> void: c.seats[0] = 4.0, "a draw": func(c: Dictionary) -> void: c.ties[1] = [2.0, 2.0],
+		"words for goals": func(c: Dictionary) -> void: c.ties[1] = ["a", "b"], "a hole": func(c: Dictionary) -> void: c.ties[1] = [], "a round ahead": func(c: Dictionary) -> void: c.ties[6] = [5.0, 1.0],
+		"no list": func(c: Dictionary) -> void: c.ties[1] = 3.0, "out but going on": func(c: Dictionary) -> void: c.ties[0] = [1.0, 5.0],
+	}
+	for what: String in spoil:
+		var bad := good.duplicate(true)
+		spoil[what].call(bad)
+		Cup.repair(bad)
+		check(bad.seats.is_empty() and bad.ties.is_empty(), what)
+	Progress.reset()

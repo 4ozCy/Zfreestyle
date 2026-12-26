@@ -1,10 +1,11 @@
 extends SceneTree
-## Takes the pictures the menus use: assets/portraits/<rival>.png and assets/closet/<slot>_<item>.png.
+## Takes the pictures the menus use: assets/portraits/<rival>.png, assets/closet/<slot>_<item>.png and assets/ui/trophy.png.
 ##     xvfb-run godot --resolution 64x64 --rendering-method mobile --fixed-fps 60 -s tools/build_portraits.gd [-- rivals|closet]
 
 const FINER := 2  ## the pictures are taken this much larger
 const PORTRAIT := Vector2i(420, 540)
 const ITEM := Vector2i(256, 200)
+const TROPHY := Vector2i(300, 360)
 const PLAIN := {"top_color": Color("c9ced2"), "bottom_color": Color("2c3848"), "sock_color": Color("eef0ee"), "number": 0}
 ## slot -> middle of the picture, metres it is high, turn in degrees
 const CLOSE := {"skin": [Vector3(0, 1.64, 0.02), 0.36, 24.0], "hair": [Vector3(0, 1.67, 0), 0.42, 38.0], "top": [Vector3(0, 1.24, 0), 0.82, 18.0], "bottom": [Vector3(0, 0.62, 0), 0.98, 18.0],
@@ -61,6 +62,9 @@ func _run() -> void:
 		for item: Dictionary in closet.in_slot("ball"):
 			closet.dress_ball(ball, item.id)
 			await _take("res://assets/closet/ball_%s.png" % item.id, ITEM, Vector3.ZERO, 0.27, 20.0)
+		ball.hide()
+		_view.add_child((load("res://scripts/world/trophy.gd") as GDScript).new())
+		await _take("res://assets/ui/trophy.png", TROPHY, Vector3(0, 0.23, 0), 0.52, 18.0)
 	quit()
 
 

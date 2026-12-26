@@ -7,7 +7,7 @@ const SCREENS := {
 	"trickbook": preload("res://scenes/ui/trickbook.tscn"), "challenges": preload("res://scenes/ui/challenges.tscn"), "card": preload("res://scenes/ui/challenge_card.tscn"),
 	"result": preload("res://scenes/ui/challenge_result.tscn"), "wardrobe": preload("res://scenes/ui/wardrobe.tscn"),
 	"stats": preload("res://scenes/ui/statistics.tscn"), "settings": preload("res://scenes/ui/settings.tscn"), "speed": preload("res://scenes/ui/speed_test.tscn"),
-	"replay": preload("res://scenes/ui/replay.tscn"), "lineup": preload("res://scenes/ui/lineup.tscn"), "highlight": preload("res://scenes/ui/highlight.tscn"),
+	"replay": preload("res://scenes/ui/replay.tscn"), "lineup": preload("res://scenes/ui/lineup.tscn"), "highlight": preload("res://scenes/ui/highlight.tscn"), "cup": preload("res://scenes/ui/cup.tscn"),
 }
 
 @export var world: World
@@ -189,12 +189,16 @@ func _on_challenge_finished(c: Challenge, passed: bool, result: Dictionary) -> v
 	await get_tree().create_timer(1.6 if passed else 0.7).timeout
 	if not (playing() and world.runner.state == ChallengeRunner.State.DONE and stack.is_empty()):
 		return
+	var cup := c.id == Cup.ID and Cup.won()
 	var show_result := func() -> void: open("result", {"challenge": c, "passed": passed, "result": result})
+	var celebrate := func() -> void:
+		close_all()
+		world.celebrate(6.0, cup)
+		show_result.call()
 	if passed and world.runner.objective is Duel and world.replay.highlight() > 0.0:
-		_show_again(func() -> void:
-			close_all()
-			world.celebrate(6.0)
-			show_result.call())
+		_show_again(celebrate)
+	elif cup:
+		through_dark(celebrate)
 	else:
 		show_result.call()
 

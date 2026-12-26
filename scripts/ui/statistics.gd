@@ -42,6 +42,7 @@ func setup(_args: Dictionary) -> void:
 	_figure(grid, "Most tricks in a combo", str(int(s.best_tricks)))
 	_figure(grid, "Challenges passed", "%d of %d" % [Progress.passed_count(), ChallengeLibrary.all().size()])
 	_figure(grid, "Goals", Ui.number(s.goals))
+	_figure(grid, "Cups won", str(int(d.cup.titles)))
 	_figure(grid, "Time in stalls", "%d s" % int(s.stall_time))
 	_figure(grid, "Distance", "%.1f km" % (s.distance / 1000.0))
 	_figure(grid, "Time played", "%d h %02d min" % [int(s.play_time) / 3600, int(s.play_time) / 60 % 60])

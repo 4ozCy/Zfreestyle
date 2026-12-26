@@ -55,6 +55,10 @@ func lost() -> String:
 	return _verdict
 
 
+func sides() -> Array[int]:
+	return points
+
+
 func goal_of(who: int) -> Vector3:
 	return place * Vector3(0, 0, -Court.SIZE.y / 2.0 if who == 0 else Court.SIZE.y / 2.0)
 

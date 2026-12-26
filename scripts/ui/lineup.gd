@@ -27,7 +27,7 @@ func setup(args: Dictionary) -> void:
 	var left := _side(row, "You", Progress.TIERS[Progress.open_tier()], HORIZONTAL_ALIGNMENT_LEFT, -240.0)
 	var middle := Ui.column(row, 6)
 	middle.alignment = BoxContainer.ALIGNMENT_END
-	var kind := Ui.label(middle, Challenge.KIND_NAMES[_challenge.kind], "Title", Ui.INK)
+	var kind := Ui.label(middle, _challenge.kind_text(), "Title", Ui.INK)
 	kind.uppercase = true
 	kind.add_theme_stylebox_override("normal", Ui.slab(Ui.ACCENT, 34, 0))
 	kind.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

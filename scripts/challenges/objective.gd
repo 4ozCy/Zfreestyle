@@ -31,6 +31,7 @@ func begin(_runner: ChallengeRunner) -> void: pass  ## the stage is set up
 func tick(_delta: float) -> void: pass
 func end() -> void: pass  ## won, lost or given up
 func lost() -> String: return ""  ## why it can no longer be reached
+func sides() -> Array[int]: return [0, 0]  ## goals or judges for the player and for the rival
 
 
 static func make(d: Dictionary) -> Objective:

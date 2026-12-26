@@ -94,12 +94,16 @@ func _card(grid: GridContainer, item: Dictionary, worn: bool) -> void:
 	elif item.has("price"):
 		Ui.picture(r, "coin", 16, Ui.GOLD)
 		Ui.label(r, str(item.price), "Small", Ui.TEXT if Progress.data.coins >= item.price else Ui.BAD)
-	elif item.has("challenge"):
+	elif not item.has("goals"):
 		Ui.picture(r, "challenge", 15, Ui.ACCENT)
-		Ui.label(r, "Win %s" % ChallengeLibrary.find(item.challenge).title, "Small").add_theme_font_size_override("font_size", 14)
+		Ui.label(r, "Win %s" % _prize_of(item), "Small").add_theme_font_size_override("font_size", 14)
 	else:
 		Ui.picture(r, "ball", 16, Ui.GOLD)
 		Ui.label(r, "%d / %d goals" % [Progress.data.stats.goals, item.goals], "Small").add_theme_font_size_override("font_size", 14)
+
+
+static func _prize_of(item: Dictionary) -> String:
+	return ChallengeLibrary.find(item.challenge).title if item.has("challenge") else "the Cup"
 
 
 ## A picture to choose.
@@ -128,7 +132,7 @@ func _pick(item: Dictionary) -> void:
 	if Progress.owns(item):
 		_put_on(item)
 	elif not item.has("price"):
-		Events.notice.emit("Not yours yet: %s" % ("win %s first" % ChallengeLibrary.find(item.challenge).title if item.has("challenge") else "score %d goals in free play" % item.goals))
+		Events.notice.emit("Not yours yet: %s" % ("score %d goals in free play" % item.goals if item.has("goals") else "win %s first" % _prize_of(item)))
 		_refresh()
 	elif Progress.data.coins < item.price:
 		Events.notice.emit("%d coins short" % (item.price - Progress.data.coins))

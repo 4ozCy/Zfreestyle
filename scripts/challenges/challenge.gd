@@ -13,6 +13,7 @@ const KIND_NAMES: Array[String] = ["Keep-up", "Trick execution", "Combo score", 
 @export var at := Vector3.ZERO  ## where the player starts
 @export var yaw := 180.0  ## facing, degrees; 180 looks north
 @export var rival := &""  ## who to beat, see Rivals
+@export var heading := ""  ## said instead of the kind
 @export_group("Rules")
 @export var stages: Array[Dictionary] = []  ## see Objective.make
 @export var time := 0.0  ## seconds, 0 = no limit
@@ -25,6 +26,10 @@ const KIND_NAMES: Array[String] = ["Keep-up", "Trick execution", "Combo score", 
 @export_group("Reward")
 @export var xp := 150
 @export var coins := 40
+
+
+func kind_text() -> String:
+	return heading if heading else KIND_NAMES[kind]
 
 
 func rules_text() -> String:
