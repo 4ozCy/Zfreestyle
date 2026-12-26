@@ -29,10 +29,24 @@ var _tilt := Vector2.ZERO  ## of the stick
 var _done: Button
 var _stale := 0.0  ## seconds until the captions are looked up again
 var _give := {}  ## button name -> 0..1, how far it is pushed in
+var _faces := {}  ## button name -> its picture: drawn once, then only moved and scaled, as new shapes in every frame are slow on phones
+var _knob: Control
 
 
 func _ready() -> void:
 	visibility_changed.connect(_release_all)
+	for name: String in BUTTONS:
+		_faces[name] = _face(self, _paint.bind(name))
+	_knob = _face(_faces.stick, func() -> void:
+		_knob.draw_circle(Vector2.ZERO, radius("stick") * 0.44, Color(Ui.ACCENT, 0.72) if _faces.stick.get_meta("on", false) else Color(Ui.TEXT, 0.38), true, -1.0, true))
+
+
+func _face(parent: Control, paint: Callable) -> Control:
+	var f := Control.new()
+	f.mouse_filter = MOUSE_FILTER_IGNORE
+	f.draw.connect(paint)
+	parent.add_child(f)
+	return f
 
 
 func edit(on: bool) -> void:
@@ -176,17 +190,29 @@ func _release_all() -> void:
 
 
 func _process(delta: float) -> void:
-	if world and is_visible_in_tree():
-		var moving := not _fingers.is_empty()
-		for name: String in BUTTONS:
-			var down := name in _fingers.values()
-			var give: float = _give.get(name, 0.0)
-			_give[name] = move_toward(give, 1.0 if down else 0.0, delta / (0.04 if down else 0.16))
-			moving = moving or give > 0.0
-		_stale -= delta
-		if moving or editing or _stale < 0.0:
-			_stale = 0.1
-			queue_redraw()
+	if world == null or not is_visible_in_tree():
+		return
+	_stale -= delta
+	var look_up := _stale < 0.0
+	if look_up:
+		_stale = 0.1
+	for name: String in BUTTONS:
+		var f: Control = _faces[name]
+		var down := name in _fingers.values()
+		_give[name] = move_toward(_give.get(name, 0.0), 1.0 if down else 0.0, delta / (0.04 if down else 0.16))
+		f.visible = _shown(name)
+		f.position = center(name)
+		f.scale = Vector2.ONE * (1.0 - 0.09 * ease(_give[name], 0.5))
+		var above: String = caption(name) if look_up else f.get_meta("above", "")
+		var on: bool = down or _on.has(name)
+		if on != f.get_meta("on", false) or above != f.get_meta("above", "") or radius(name) != f.get_meta("radius", 0.0) or editing != f.get_meta("editing", false):
+			f.set_meta("on", on)
+			f.set_meta("above", above)
+			f.set_meta("radius", radius(name))
+			f.set_meta("editing", editing)
+			f.queue_redraw()
+			_knob.queue_redraw()
+	_knob.position = _tilt * radius("stick") * 0.62
 
 
 ## What a button does right now, written above it.
@@ -209,32 +235,25 @@ func caption(name: String) -> String:
 	return trick.title if trick else ""
 
 
-func _draw() -> void:
-	if world == null:
+func _paint(name: String) -> void:
+	var f: Control = _faces[name]
+	var r := radius(name)
+	var on: bool = f.get_meta("on", false)
+	if name == "stick":
+		f.draw_circle(Vector2.ZERO, r, Color(Ui.INK, 0.30), true, -1.0, true)
+		f.draw_arc(Vector2.ZERO, r, 0, TAU, 64, Color(Ui.TEXT, 0.9 if on or editing else 0.5), 2.5, true)
 		return
-	var held := _fingers.values()
-	for name: String in BUTTONS:
-		if not _shown(name):
-			continue
-		var c := center(name)
-		var r := radius(name) * (1.0 - 0.09 * ease(_give.get(name, 0.0), 0.5))
-		var on: bool = name in held or _on.has(name)
-		if name == "stick":
-			draw_circle(c, r, Color(Ui.INK, 0.30), true, -1.0, true)
-			draw_arc(c, r, 0, TAU, 64, Color(Ui.TEXT, 0.9 if on or editing else 0.5), 2.5, true)
-			draw_circle(c + _tilt * r * 0.62, r * 0.44, Color(Ui.ACCENT, 0.72) if on else Color(Ui.TEXT, 0.38), true, -1.0, true)
-			continue
-		draw_circle(c, r, Color(Ui.ACCENT, 0.85) if on else Color(Ui.INK, 0.5), true, -1.0, true)
-		draw_arc(c, r, 0, TAU, 48, Color(Ui.GOLD if name == "interact" else Ui.ACCENT if name == "touch" else Ui.TEXT, 0.95 if on or editing else 0.6), 2.5, true)
-		if ICONS.has(name):
-			draw_texture_rect(ICONS[name], Rect2(c - Vector2(r, r) * 0.46, Vector2(r, r) * 0.92), false, Color(Ui.TEXT, 0.95))
-			continue
-		var above := caption(name)
-		if above:
-			var at := c + Vector2(-FONT.get_string_size(above, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x / 2.0, -radius(name) - 9.0)
-			draw_string_outline(FONT, at, above, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Color(Ui.INK, 0.7))
-			draw_string(FONT, at, above, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Ui.TEXT)
-		var font_size := int(clampf(r * 0.40, 13.0, 26.0))
-		var text: String = BUTTONS[name][1]
-		var width := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		draw_string(FONT, c + Vector2(-width / 2.0, font_size * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Ui.TEXT)
+	f.draw_circle(Vector2.ZERO, r, Color(Ui.ACCENT, 0.85) if on else Color(Ui.INK, 0.5), true, -1.0, true)
+	f.draw_arc(Vector2.ZERO, r, 0, TAU, 48, Color(Ui.GOLD if name == "interact" else Ui.ACCENT if name == "touch" else Ui.TEXT, 0.95 if on or editing else 0.6), 2.5, true)
+	if ICONS.has(name):
+		f.draw_texture_rect(ICONS[name], Rect2(-Vector2(r, r) * 0.46, Vector2(r, r) * 0.92), false, Color(Ui.TEXT, 0.95))
+		return
+	var above: String = f.get_meta("above", "")
+	if above:
+		var at := Vector2(-FONT.get_string_size(above, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x / 2.0, -r - 9.0)
+		f.draw_string_outline(FONT, at, above, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Color(Ui.INK, 0.7))
+		f.draw_string(FONT, at, above, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Ui.TEXT)
+	var font_size := int(clampf(r * 0.40, 13.0, 26.0))
+	var text: String = BUTTONS[name][1]
+	var width := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	f.draw_string(FONT, Vector2(-width / 2.0, font_size * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Ui.TEXT)

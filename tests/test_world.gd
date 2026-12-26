@@ -136,17 +136,59 @@ func test_day_moves_on() -> void:
 
 
 ## Three pretend phones: how fast they draw a picture of the given height.
+## Shadows are baked for four positions of the sun: after a change to the city or the sun they have to be baked again.
+func test_the_baked_shade_fits_the_city() -> void:
+	await _open()
+	var map: Image = (load("res://assets/environment/shade.png") as Texture2D).get_image()
+	var ray := PhysicsRayQueryParameters3D.new()
+	ray.collision_mask = 1
+	for look: StringName in [&"golden", &"sunset", &"morning", &"day"]:
+		world.daylight.hold(look)
+		var channel: Vector4 = Daylight.LOOKS[look].shade
+		var fit := 0
+		var dark := 0
+		var all := 0
+		for x in range(-100, 101, 8):
+			for z in range(-70, 51, 8):
+				var spot := world._ground(Vector3(x, 0, z))
+				if spot.y > 0.5:
+					continue  # something stands there
+				ray.to = spot + Vector3.UP * 0.4
+				ray.from = ray.to + world.daylight.sun.basis.z * 200.0
+				var blocked := not world.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+				var c := map.get_pixelv(Vector2i((Vector2(x, z - 8.0) / 264.0 + Vector2(0.5, 0.5)) * map.get_size().x))
+				var shaded := Vector4(c.r, c.g, c.b, c.a).dot(channel) > sqrt((ray.to.y + 2.0) / 34.0)
+				all += 1
+				dark += int(blocked)
+				fit += int(shaded == blocked)
+		between(float(dark) / all, 0.1, 0.9, "%s has sun and shade" % look)
+		check(fit > all * 0.85, "%s: the shade is where the sun is blocked (%d of %d)" % [look, fit, all])
+
+
 func test_automatic_resolution_settles() -> void:
 	for phone: Array in [
-			["slow", func(lines: float) -> float: return minf(60.0, 60.0 * pow(500.0 / lines, 2)), 470, 540],
-			["fast", func(_lines: float) -> float: return 60.0, 1000, 1000],
-			["held back by its processor", func(_lines: float) -> float: return 24.0, 690, 690]]:
+			["slow", func(lines: float) -> float: return minf(60.0, 60.0 * pow(560.0 / lines, 2)), 510, 570],
+			["fast", func(_lines: float) -> float: return 60.0, 1080, 1080],
+			["held back by its processor", func(_lines: float) -> float: return 24.0, 720, 720]]:
 		var auto := AutoQuality.new()
 		var level: int = Settings.DEFAULTS.auto_level
 		for i in 60:
 			level = auto.judge(phone[1].call(Settings.LINES[level]), level)
 		between(Settings.LINES[level], phone[2], phone[3], "a phone that is %s: lines" % phone[0])
 		auto.free()
+	# the middle frame would call this 60 fps
+	var uneven := PackedFloat32Array()
+	for i in 90:
+		uneven.append(0.0166 if i % 5 < 3 else 0.0333)
+	uneven.append_array([0.2, 0.3, 0.4])
+	near(AutoQuality.rate(uneven), 43.0, 1.0, "a phone that shows every other frame late does not count as fast, single hitches do not count")
+
+
+func test_the_speed_test_picks_a_driver() -> void:
+	check(SpeedTest.fastest({"Vulkan": [24.0, 38.0], "OpenGL": [31.0, 52.0]}, "Vulkan") == "OpenGL", "the faster driver wins")
+	check(SpeedTest.fastest({"Vulkan": [30.0, 45.0], "OpenGL": [31.0, 45.5]}, "Vulkan") == "Vulkan", "a hair faster is not worth a change")
+	check(SpeedTest.fastest({"Vulkan": [24.0, 38.0], "OpenGL": [0.0, 0.0]}, "Vulkan") == "Vulkan", "a driver that does not start never wins")
+	check(Settings.LINES[SpeedTest.level_for(720)] == 720 and Settings.LINES[SpeedTest.level_for(480)] == 510, "the first resolution fits the result")
 
 
 ## Whether someone standing there is inside something solid.

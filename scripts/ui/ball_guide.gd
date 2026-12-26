@@ -11,6 +11,7 @@ var _path: PackedVector3Array = []
 var _hit := 0.0  ## a ring that opens where the ball was met, coloured by how well
 var _hit_at := Vector3.ZERO
 var _hit_quality := 0
+var _busy := false  ## there was something to draw
 
 
 func _ready() -> void:
@@ -34,7 +35,10 @@ func _physics_process(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_hit = maxf(_hit - delta / 0.32, 0.0)
-	queue_redraw()
+	var busy := play and (_hit > 0.0 or _wait < 0.5 or play.charge > 0.12 or play.mode == Freestyle.Mode.STALL)
+	if busy or _busy:
+		queue_redraw()
+	_busy = busy
 
 
 func _draw() -> void:

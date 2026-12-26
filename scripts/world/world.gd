@@ -12,6 +12,7 @@ const SPOT := preload("res://scenes/world/challenge_spot.tscn")
 const PICKUP := preload("res://scenes/world/pickup.tscn")
 const REACH := 1.9
 const TALK := 2.5  ## metres at which a person can be asked
+const AWAKE := 70.0  ## metres within which signs and golden balls move
 const DEMO: Array[StringName] = [&"toe_flick", &"around_the_world", &"crossover", &"thigh_juggle", &"hop_the_world", &"head_juggle", &"air_elastico", &"foot_stall", &"elastico", &"roulette"]
 
 var mode := Mode.MENU
@@ -157,6 +158,8 @@ func _explore() -> void:
 	var at := player.global_position
 	Progress.data.stats.distance += minf(at.distance_to(_walked), 5.0)
 	_walked = at
+	for n: Node3D in $Spots.get_children() + $Pickups.get_children():
+		n.process_mode = Node.PROCESS_MODE_INHERIT if at.distance_to(n.global_position) < AWAKE else Node.PROCESS_MODE_DISABLED
 	var d := Places.district(at)
 	if d != district:
 		district = d

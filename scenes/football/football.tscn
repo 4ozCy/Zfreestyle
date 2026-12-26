@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/football/ball_trail.gd" id="3_3wnq2"]
 [ext_resource type="Script" path="res://scripts/football/ball_feedback.gd" id="4_5l1ju"]
 [ext_resource type="Script" path="res://scripts/world/puffs.gd" id="5_dufl5"]
+[ext_resource type="Material" path="res://assets/materials/flat_shadow.tres" id="6_flat"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_w5s80"]
 friction = 0.6
@@ -16,6 +17,7 @@ radius = 0.11
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_tihy0"]
 resource_local_to_scene = true
 render_priority = 0
+next_pass = ExtResource("6_flat")
 shader = ExtResource("2_r87k8")
 shader_parameter/base_color = null
 shader_parameter/panel_color = null

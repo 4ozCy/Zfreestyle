@@ -6,7 +6,7 @@ const SCREENS := {
 	"menu": preload("res://scenes/ui/main_menu.tscn"), "pause": preload("res://scenes/ui/pause_menu.tscn"), "confirm": preload("res://scenes/ui/confirm.tscn"),
 	"trickbook": preload("res://scenes/ui/trickbook.tscn"), "challenges": preload("res://scenes/ui/challenges.tscn"), "card": preload("res://scenes/ui/challenge_card.tscn"),
 	"result": preload("res://scenes/ui/challenge_result.tscn"), "wardrobe": preload("res://scenes/ui/wardrobe.tscn"), "map": preload("res://scenes/ui/world_map.tscn"),
-	"stats": preload("res://scenes/ui/statistics.tscn"), "settings": preload("res://scenes/ui/settings.tscn"),
+	"stats": preload("res://scenes/ui/statistics.tscn"), "settings": preload("res://scenes/ui/settings.tscn"), "speed": preload("res://scenes/ui/speed_test.tscn"),
 }
 
 @export var world: World
@@ -28,7 +28,7 @@ func _ready() -> void:
 	Settings.device_changed.connect(_update)
 	Events.challenge_finished.connect(_on_challenge_finished)
 	$Touch.edit_finished.connect(finish_touch_edit)
-	open("menu")
+	_title()
 	_fade.color.a = 1.0
 	create_tween().tween_property(_fade, "color:a", 0.0, 0.7)
 
@@ -41,6 +41,12 @@ func _fit() -> void:
 		c.offset_right = -safe.right
 		c.offset_top = safe.top
 		c.offset_bottom = -safe.bottom
+
+
+func _title() -> void:
+	open("menu")
+	if SpeedTest.due():
+		open("speed")
 
 
 # --- screens -----------------------------------------------------------------------------------
@@ -156,7 +162,7 @@ func to_menu() -> void:
 		Progress.save()
 		close_all()
 		world.to_menu()
-		open("menu"))
+		_title())
 
 
 func _on_challenge_finished(c: Challenge, passed: bool, result: Dictionary) -> void:
@@ -225,7 +231,7 @@ static func safe_margins(c: Control) -> Dictionary:
 	var out := {"left": 0, "top": 0, "right": 0, "bottom": 0}
 	if not OS.has_feature("mobile"):
 		return out
-	var window := DisplayServer.window_get_size()
+	var window := Phone.screen()
 	var safe := DisplayServer.get_display_safe_area()
 	var k := c.get_viewport_rect().size.x / maxf(window.x, 1.0)
 	out.left = int(maxi(maxi(safe.position.x, window.x - safe.end.x), 0) * k)  # both sides alike: the phone may be turned round

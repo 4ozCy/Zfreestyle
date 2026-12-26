@@ -1,9 +1,15 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/ui/ball_guide.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/ui/minimap.gd" id="3"]
 [ext_resource type="Script" path="res://scripts/ui/challenge_panel.gd" id="4"]
+[ext_resource type="Shader" path="res://assets/materials/minimap.gdshader" id="5"]
+[ext_resource type="Texture2D" path="res://assets/environment/map.jpg" id="6"]
+
+[sub_resource type="ShaderMaterial" id="Plan"]
+shader = ExtResource("5")
+shader_parameter/picture = ExtResource("6")
 
 [node name="Hud" type="Control"]
 anchors_preset = 15
@@ -36,6 +42,14 @@ offset_right = 198.0
 offset_bottom = 176.0
 mouse_filter = 2
 script = ExtResource("3")
+
+[node name="Plan" type="ColorRect" parent="Where/Minimap"]
+material = SubResource("Plan")
+show_behind_parent = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
 
 [node name="Place" type="Label" parent="Where"]
 offset_top = 182.0

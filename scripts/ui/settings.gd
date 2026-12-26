@@ -27,8 +27,7 @@ const PAGES := {
 	"Graphics": [
 		["ui_size", "Interface size", "choice", ["Small", "Normal", "Large"]],
 		["auto_quality", "Automatic resolution", "toggle", "Finds the sharpest picture that still runs smoothly."],
-		["render_scale", "3D resolution", "range", 0.35, 1.0, 0.05, "Used while automatic is off."],
-		["shadows", "Shadows", "choice", ["Low", "Medium", "High"]],
+		["render_scale", "Resolution", "range", 0.45, 1.0, 0.05, "Used while automatic is off."],
 		["effects_quality", "Effects", "choice", ["Low", "Medium", "High"], "Edge smoothing, particles, glow and how many people are about."],
 	],
 	"Gamepad": [
@@ -69,6 +68,12 @@ func _show(name: String) -> void:
 		"Gameplay":
 			var line := _row("Saved progress")
 			Ui.button(line, "Reset progress", _reset)
+		"Graphics":
+			if Phone.here():
+				var line := _row("Speed test", "Finds the faster graphics driver. Takes half a minute and starts the game again.")
+				Ui.button(line, "Run it", func() -> void:
+					SpeedTest.forget()
+					interface.to_menu())
 		"Gamepad":
 			_bindings()
 		"Controls":

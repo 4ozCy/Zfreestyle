@@ -1,6 +1,8 @@
 shader_type spatial;
 // Sea. The beach is a plane of known slope, so depth, colour and foam come from the position alone.
-render_mode depth_draw_opaque, cull_disabled, diffuse_lambert;
+render_mode depth_draw_opaque, cull_disabled, specular_disabled;
+
+#include "shade.gdshaderinc"
 
 global uniform vec4 sky_color : source_color;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
@@ -35,7 +37,13 @@ void fragment() {
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	c = mix(c, sky_color.rgb, 0.08 + 0.30 * fres); // no real reflections, phones pay too much for them
 	ALBEDO = mix(c, foam_color, foam);
-	ROUGHNESS = mix(0.08, 0.8, foam);
-	SPECULAR = 0.6;
+	ROUGHNESS = foam;
+	sun = sunlight(at, vec3(0.0));
 	ALPHA = clamp(smoothstep(-0.1, 0.15, run) * mix(0.62 + depth * 0.55, 1.0, max(fres, foam)), 0.0, 1.0);
+}
+
+void light() {
+	float glitter = pow(max(dot(NORMAL, normalize(VIEW + LIGHT)), 0.0), 220.0) * 2.0 * (1.0 - ROUGHNESS);
+	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * (LIGHT_IS_DIRECTIONAL ? sun : ATTENUATION) * LIGHT_COLOR / PI;
+	SPECULAR_LIGHT += glitter * (LIGHT_IS_DIRECTIONAL ? sun : ATTENUATION) * LIGHT_COLOR;
 }

@@ -144,10 +144,10 @@ func _process(delta: float) -> void:
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), _fps.visible)
 	if _fps.visible:
 		var screen := get_viewport().get_viewport_rid()
-		_fps.text = "%d fps · %d lines · scripts %.0f+%.0f ms · drawing %.0f ms · graphics %.0f ms · %s" % [Engine.get_frames_per_second(), Settings.lines(),
+		_fps.text = "%d fps · %d lines · scripts %.0f+%.0f ms · drawing %.0f ms · graphics %.0f ms · %s · %s" % [Engine.get_frames_per_second(), Settings.lines(),
 				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
 				RenderingServer.viewport_get_measured_render_time_cpu(screen) + RenderingServer.get_frame_setup_time_cpu(),
-				RenderingServer.viewport_get_measured_render_time_gpu(screen), RenderingServer.get_video_adapter_name()]
+				RenderingServer.viewport_get_measured_render_time_gpu(screen), Phone.driver(), RenderingServer.get_video_adapter_name()]
 	if not is_visible_in_tree():
 		return
 	var play := world.player.play

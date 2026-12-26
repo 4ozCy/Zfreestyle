@@ -36,6 +36,8 @@ var _fall := {}  ## answers of fall() for the current position and velocity
 var _fall_key: Array[Vector3] = [Vector3.INF, Vector3.INF]
 var _ray := PhysicsRayQueryParameters3D.new()
 
+@onready var _mesh: MeshInstance3D = $Mesh
+
 
 func _ready() -> void:
 	_g = ProjectSettings.get_setting("physics/3d/default_gravity")
@@ -133,6 +135,7 @@ func _physics_process(_delta: float) -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(_ray)
 	if hit:
 		floor_y = hit.position.y
+		_mesh.set_instance_shader_parameter(&"ground", Vector4(hit.normal.x, hit.normal.y, hit.normal.z, hit.normal.dot(hit.position)))  # of its flat shadow
 	if global_position.y < -4.0:
 		lost.emit()
 

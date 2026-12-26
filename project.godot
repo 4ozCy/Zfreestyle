@@ -17,6 +17,7 @@ run/main_scene="res://scenes/ui/boot.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
 config/quit_on_go_back=false
+config/project_settings_override="user://renderer.cfg"
 boot_splash/bg_color=Color(0.07058824, 0.08627451, 0.10980392, 1)
 boot_splash/show_image=false
 
@@ -35,6 +36,7 @@ window/size/viewport_height=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
+window/frame_pacing/android/enable_frame_pacing=false
 
 [gui]
 
@@ -168,4 +170,20 @@ night={
 sky_color={
 "type": "color",
 "value": Color(0.6, 0.7, 0.8, 1)
+}
+shade_map={
+"type": "sampler2D",
+"value": "res://assets/environment/shade.png"
+}
+shade_mix={
+"type": "vec4",
+"value": Vector4(1, 0, 0, 0)
+}
+shade_tint={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+sun_way={
+"type": "vec3",
+"value": Vector3(0, -1, 0)
 }

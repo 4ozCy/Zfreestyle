@@ -1,6 +1,8 @@
 shader_type spatial;
 // City surfaces: vertex colour (with baked sky visibility) times a paving pattern picked by UV2.x, laid out in world space.
-render_mode specular_disabled, diffuse_lambert;
+render_mode specular_disabled;
+
+#include "matte.gdshaderinc"
 
 uniform sampler2DArray patterns : repeat_enable, filter_linear_mipmap; // tools/build_surfaces.py: red = brightness, green = mortar
 uniform sampler2D noise : repeat_enable, filter_linear, hint_default_white;
@@ -27,5 +29,6 @@ void fragment() {
 	vec2 p = a.y > max(a.x, a.z) ? wpos.xz : vec2(a.x > a.z ? wpos.z : wpos.x, wpos.y);
 	vec2 m = texture(patterns, vec3(p * layer.xy, layer.z)).rg;
 	vec3 mortar = vec3(0.52, 0.46, 0.40) * (0.4 + 0.6 * COLOR.g);
-	ALBEDO = mix(COLOR.rgb * m.r * 1.4, mortar, m.g);
+	ALBEDO = paint(mix(COLOR.rgb * m.r * 1.4, mortar, m.g));
+	sun = sunlight(wpos, wnormal);
 }

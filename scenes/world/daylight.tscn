@@ -41,10 +41,3 @@ ignore_occlusion_culling = true
 mesh = SubResource("dome")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-shadow_enabled = true
-shadow_normal_bias = 1.2
-shadow_blur = 1.2
-directional_shadow_mode = 1
-directional_shadow_split_1 = 0.22
-directional_shadow_max_distance = 95.0
-directional_shadow_fade_start = 0.85

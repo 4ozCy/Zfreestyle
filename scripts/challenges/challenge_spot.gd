@@ -8,7 +8,6 @@ const PASSED := Color("6fc3b0")
 
 var challenge: Challenge
 var _bob := randf() * TAU
-var _asleep := 0.0  ## seconds until a far sign looks again
 
 @onready var _player: Node3D = get_tree().get_first_node_in_group("player")
 @onready var ring: MeshInstance3D = $Ring
@@ -33,10 +32,12 @@ func refresh() -> void:
 		m.set_instance_shader_parameter("tint", PASSED if done else NEW)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DISABLED and sign_:  # the world puts far ones to sleep
+		sign_.visible = false
+
+
 func _process(delta: float) -> void:
-	_asleep -= delta
-	if _asleep > 0.0:
-		return
 	var camera := get_viewport().get_camera_3d()
 	if not visible or camera == null:
 		return
@@ -44,7 +45,6 @@ func _process(delta: float) -> void:
 	var clear := smoothstep(3.0, 5.0, far)  # never in the face of a camera that passes by
 	sign_.visible = clear > 0.01 and far < RANGE and _player.global_position.distance_to(global_position) > 2.4  # out of the way once you stand on it
 	if not sign_.visible:
-		_asleep = 0.4 if far > RANGE else 0.0
 		return
 	_bob += delta
 	gem.scale = Vector3.ONE * clear

@@ -60,3 +60,5 @@ func test_standing_feet_stand() -> void:
 	for i in 2:
 		check(feet[i].distance_to(p.avatar.rig.foot_world[i]) < 0.005, "foot %d slides %.3f m while standing" % [i, feet[i].distance_to(p.avatar.rig.foot_world[i])])
 		near(p.avatar.rig.foot_world[i].y, BodyRig.ANKLE, 0.02, "foot %d is on the floor" % i)
+	p.avatar.rig._process_modification_with_delta(0.0)  # two pictures of one instant, phones do that
+	check(p.avatar.rig.foot_world[0].is_finite() and p.avatar.rig.pose.pelvis.is_finite(), "no time between two pictures breaks nothing")

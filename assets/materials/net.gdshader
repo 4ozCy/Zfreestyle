@@ -1,6 +1,8 @@
 shader_type spatial;
 // Chain-link and goal nets: UV in metres.
-render_mode cull_disabled, depth_draw_never, shadows_disabled;
+render_mode cull_disabled, depth_draw_never, shadows_disabled, specular_disabled;
+
+#include "shade.gdshaderinc"
 
 uniform float mesh_size = 0.11;
 uniform float wire = 0.0065;
@@ -14,6 +16,5 @@ void fragment() {
 	float cover = max(l.x, l.y);
 	float mean = min(half_wire * 3.0, 1.0);
 	ALPHA = mix(cover * min(half_wire * 3.0 / max(aa.x, half_wire), 1.0), mean, smoothstep(0.35, 1.1, max(aa.x, aa.y))) * 0.9;
-	ALBEDO = COLOR.rgb;
-	ROUGHNESS = 0.6;
+	ALBEDO = paint(COLOR.rgb);
 }

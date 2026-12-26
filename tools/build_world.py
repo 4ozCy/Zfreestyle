@@ -56,7 +56,7 @@ def shopfront(x, z, w, face, shop, awning=True):
                 g.box(px + door / 2 + .38, 1.1, .08, .04, .30, .05, "d8b56a", skip="n")
                 px += door
             else:
-                g.box(px + pane / 2, .08, .04, pane, .50, .10, bg, skip="bn")
+                g.box(px + pane / 2, .08, .05, pane, .50, .12, bg, skip="bn")  # in front of the moulding, never flush with it
                 g.box(px + pane / 2, .62, .02, pane - .12, 1.95, .05, "2a3a45", mat="glass", skip="bn")
                 px += pane
         g.box(0, 2.62, .06, w, .10, .16, WHITE, skip="n")
@@ -834,12 +834,12 @@ def cage():
     for a, b in ((x0 + .5, x0 + 4.4), (x1 - 4.4, x1 - .5)):
         g.grid((a, y, cz + 3.6), (b, y, cz + 3.6), (b, y, cz - 3.6), (a, y, cz - 3.6), "dc6c4b", cell=2.0, pat=SPECKLE)
         for q in ((a, cz - 3.6, b, cz - 3.6), (a, cz + 3.6, b, cz + 3.6), ((b if a < cx else a), cz - 3.6, (b if a < cx else a), cz + 3.6)):
-            g.line(*q, y + .004, .09, WHITE)
+            g.line(*q, y + .006, .09, WHITE)
     for q in ((x0 + .5, z0 + .5, x1 - .5, z0 + .5), (x0 + .5, z1 - .5, x1 - .5, z1 - .5), (x0 + .5, z0 + .5, x0 + .5, z1 - .5), (x1 - .5, z0 + .5, x1 - .5, z1 - .5), (cx, z0 + .5, cx, z1 - .5)):
         g.line(*q, y + .003, .09, WHITE)
-    g.disc(cx, y + .002, cz, 3.1, "f0c14f", segs=40)
-    g.disc(cx, y + .003, cz, 2.95, "37789f", segs=40)
-    emblem(cx, cz, 1.7, y + .006)
+    g.disc(cx, y + .006, cz, 3.1, "f0c14f", segs=40)
+    g.disc(cx, y + .009, cz, 2.95, "37789f", segs=40)
+    emblem(cx, cz, 1.7, y + .012)
     H, B = 4.2, 1.0
     gap = 1.5
     fence([(x0, z0), (x1, z0)], .1, H, board=B, board_c="f3efe6")
@@ -930,9 +930,9 @@ def rooftop():
     # court
     y = h + .012
     g.grid((63, y, -59), (81, y, -59), (81, y, -75), (63, y, -75), "4f4a63", cell=2.0, pat=SPECKLE)
-    for r, c in ((5.6, "e0694a"), (5.45, "5d5777"), (3.6, "f0c14f"), (3.45, "4f4a63")):
-        g.disc(72, y + .004 + (6 - r) * .001, -67, r, c, segs=44)
-    emblem(72, -67, 2.2, y + .014)
+    for i, (r, c) in enumerate(((5.6, "e0694a"), (5.45, "5d5777"), (3.6, "f0c14f"), (3.45, "4f4a63"))):
+        g.disc(72, y + .004 + i * .003, -67, r, c, segs=44)  # closer layers of paint flicker in the distance
+    emblem(72, -67, 2.2, y + .017)
     for q in ((63, -59, 81, -59), (81, -59, 81, -75), (81, -75, 63, -75), (63, -75, 63, -59)):
         g.line(*q, y + .006, .10, WHITE)
     for a, b in (((60, -57), (84, -57)), ((60, -79), (84, -79)), ((60, -57), (60, -79)), ((84, -57), (84, -79))):

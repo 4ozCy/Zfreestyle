@@ -5,7 +5,6 @@ extends Node3D
 const TAKE := 1.0
 
 var id := ""
-var _asleep := 0.0  ## seconds until a far one looks again
 
 @onready var _mesh: MeshInstance3D = $Mesh
 @onready var _player: Freestyler = get_tree().get_first_node_in_group("player")
@@ -16,15 +15,8 @@ func _process(delta: float) -> void:
 	_mesh.position.y = sin(Time.get_ticks_msec() * 0.002 + position.x) * 0.06
 
 
-func _physics_process(delta: float) -> void:
-	_asleep -= delta
-	if _asleep > 0.0:
-		return
-	var far := minf(global_position.distance_to(_player.global_position), global_position.distance_to(_player.ball.global_position))
-	set_process(far < 50.0)
-	if far > 10.0:
-		_asleep = 0.2
-	elif _player.global_position.distance_to(global_position + Vector3.DOWN * 0.5) < TAKE or _player.ball.global_position.distance_to(global_position) < 0.34:
+func _physics_process(_delta: float) -> void:
+	if _player.global_position.distance_to(global_position + Vector3.DOWN * 0.5) < TAKE or _player.ball.global_position.distance_to(global_position) < 0.34:
 		set_physics_process(false)
 		Progress.collect(id)
 		Events.item_collected.emit(id)

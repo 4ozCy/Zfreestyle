@@ -29,8 +29,6 @@ func _ready() -> void:
 	sun.rotation_degrees = Vector3(-42, 32, 0)
 	sun.light_color = Color("ffe0bd")
 	sun.light_energy = 1.7
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 12.0
 	view.add_child(sun)
 	var rim := DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-18, -150, 0)
@@ -63,6 +61,8 @@ func _ready() -> void:
 	camera.fov = 34.0
 	view.add_child(camera)
 	build()
+	for g: GeometryInstance3D in view.find_children("*", "GeometryInstance3D", true, false):
+		g.set_instance_shader_parameter(&"studio", 1.0)  # out of the shade of the city
 
 
 ## Puts something on the stage. Overridden.

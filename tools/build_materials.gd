@@ -4,7 +4,7 @@ extends SceneTree
 func _initialize() -> void:
 	var noise: Texture2D = load("res://assets/materials/noise.png")
 	var made := {
-		"world": {"noise": noise, "patterns": load("res://assets/materials/patterns.png")}, "facade": {"windows": load("res://assets/materials/windows.png")}, "glass": {}, "glow": {}, "net": {}, "water": {"noise": noise},
+		"world": {"noise": noise, "patterns": load("res://assets/materials/patterns.png")}, "facade": {"windows": load("res://assets/materials/windows.png")}, "glass": {}, "glow": {}, "net": {}, "flat_shadow": {}, "water": {"noise": noise},
 		"art": {"atlas": load("res://assets/environment/art.jpg")}, "foliage": {"sway": 1.0}, "cloth": {"sway": 0.0, "through": 0.35},
 	}
 	for id: String in made:

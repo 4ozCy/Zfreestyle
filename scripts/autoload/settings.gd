@@ -5,19 +5,19 @@ signal changed(key: String)
 signal device_changed
 
 const PATH := "user://settings.json"
-const VERSION := 2
+const VERSION := 3
 const DEFAULTS := {
 	"version": VERSION,
 	"assist": 1, "hints": true,
 	"swipe_sensitivity": 1.0, "stick_sensitivity": 1.0, "invert_y": false, "camera_distance": 4.2, "camera_motion": 1.0, "ball_camera": true, "recenter": true,
 	"master": 0.9, "music": 0.55, "effects": 0.9, "environment": 0.7,
-	"ui_size": 2, "shadows": 0, "effects_quality": 1, "auto_quality": true, "auto_level": 3, "render_scale": 0.6, "show_fps": false, "show_physics": false,
+	"ui_size": 2, "effects_quality": 1, "auto_quality": true, "auto_level": 3, "render_scale": 0.7, "show_fps": false, "show_physics": false,
 	"unlock_all": false, "vibration": true, "touch_scale": 1.0, "touch_layout": {},
 	"shortcuts": ["around_the_world", "crossover", "elastico"],
 	"bindings": {},
 }
-const LINES: Array[int] = [1000, 880, 780, 690, 610, 540, 470, 400]  ## height of the 3D picture on each automatic level, see AutoQuality
-const COARSE := 620.0  ## 3D pictures this small belong to slow phones: they get the interface in 900 lines too, whatever the screen has
+const LINES: Array[int] = [1080, 960, 850, 720, 640, 570, 510]  ## height of the picture on each automatic level, see AutoQuality
+const FEWEST := 480  ## lines the interface can still be read in
 const UI_SIZES: Array[float] = [0.85, 1.0, 1.2]
 const BUSES := {"master": "Master", "music": "Music", "effects": "Effects", "environment": "Environment"}
 ## Gamepad actions the player may rebind, with their names on screen.
@@ -34,12 +34,18 @@ enum Device { TOUCH, GAMEPAD }
 var values := {}
 var device := Device.TOUCH
 var path := PATH
+var held_lines := 0:  ## a height that goes before the settings, for the speed test
+	set(value):
+		held_lines = value
+		_resolution()
 
 var _default_events := {}
+var _look := 0.0  ## seconds until the size of the screen is looked at again
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_window().window_input.connect(Phone.fit)
 	for a: String in ACTIONS:
 		_default_events[a] = InputMap.action_get_events(a)
 	reload()
@@ -47,18 +53,18 @@ func _ready() -> void:
 
 func reload() -> void:
 	values = SaveFile.read(path, DEFAULTS)
-	if values.version < 2:  # these were too much for most phones
-		for key: String in ["shadows", "effects_quality", "render_scale"]:
+	if values.version < 3:  # these were too much for most phones, and the resolution means the whole picture now
+		for key: String in ["effects_quality", "render_scale", "auto_quality", "auto_level"]:
 			values[key] = DEFAULTS[key]
 		values.version = VERSION
 	values.auto_level = clampi(values.auto_level, 0, LINES.size() - 1)
-	for key: String in ["assist", "ui_size", "shadows", "effects_quality"]:
+	for key: String in ["assist", "ui_size", "effects_quality"]:
 		values[key] = clampi(values[key], 0, 2)
 	for key: String in ["master", "music", "effects", "environment", "camera_motion"]:
 		values[key] = clampf(values[key], 0.0, 1.0)
 	if values.shortcuts.size() != DEFAULTS.shortcuts.size():
 		values.shortcuts = DEFAULTS.shortcuts.duplicate()
-	values.render_scale = clampf(values.render_scale, 0.35, 1.0)
+	values.render_scale = clampf(values.render_scale, 0.45, 1.0)
 	values.touch_scale = clampf(values.touch_scale, 0.7, 1.5)
 	_apply_bindings()
 	for key: String in values:
@@ -75,16 +81,33 @@ func set_value(key: String, value: Variant) -> void:
 	changed.emit(key)
 
 
-## Height of the 3D picture in pixels.
-func lines() -> float:
-	return minf(LINES[values.auto_level], get_window().size.y) if values.auto_quality else values.render_scale * get_window().size.y
+## Height of the picture in pixels.
+func lines() -> int:
+	var full := Phone.screen().y
+	var want: int = held_lines if held_lines else LINES[values.auto_level] if values.auto_quality else roundi(values.render_scale * full)
+	return mini(maxi(want, FEWEST), full)
+
+
+## The first automatic level that is not finer than the screen.
+func finest() -> int:
+	var i := 0
+	while i < LINES.size() - 1 and LINES[i + 1] >= Phone.screen().y:
+		i += 1
+	return i
 
 
 func _resolution() -> void:
-	var window := get_window()
-	var fine := lines() > COARSE or window.size.y <= window.content_scale_size.y
-	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if fine else Window.CONTENT_SCALE_MODE_VIEWPORT
-	window.scaling_3d_scale = clampf(lines() / maxf(window.size.y if fine else window.get_visible_rect().size.y, 1.0), 0.3, 1.0)
+	if Phone.here():
+		Phone.draw_in(lines())
+	else:  # without a phone only the 3D part gets coarser
+		get_window().scaling_3d_scale = clampf(lines() / maxf(get_window().size.y, 1.0), 0.3, 1.0)
+
+
+func _process(delta: float) -> void:
+	_look -= delta
+	if _look < 0.0:  # system bars come and go, and the view changes with them
+		_look = 1.0
+		_resolution()
 
 
 func save() -> void:
@@ -104,12 +127,8 @@ func _apply(key: String) -> void:
 				AudioServer.set_bus_mute(bus, values[key] <= 0.001)
 		"ui_size":
 			get_window().content_scale_factor = UI_SIZES[values.ui_size]
-			_resolution()
 		"render_scale", "auto_quality", "auto_level":
 			_resolution()
-		"shadows":
-			RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][values.shadows], true)
-			RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][values.shadows])
 		"effects_quality":
 			get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X][values.effects_quality]
 

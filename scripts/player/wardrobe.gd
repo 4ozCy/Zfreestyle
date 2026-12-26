@@ -33,10 +33,12 @@ const SHAPES := 12  ## different sets of clothes among the people in the city
 static var _parts := {}  ## name -> Mesh, everything the character model can wear
 static var _paint := {}  ## material name -> Color, roughness as alpha
 static var _skin: Skin
+const FLAT := preload("res://assets/materials/flat_shadow.tres")  ## the shadow, drawn with the mesh once more
+
 static var _sets := {}  ## garments -> one mesh of all of them
 
 
-## One mesh per person instead of up to 18 pieces that a phone has to pose and draw one by one, twice with shadows.
+## One mesh per person instead of up to 18 pieces that a phone has to pose and draw one by one.
 static func apply(model: Node3D, look: Dictionary) -> void:
 	var l := DEFAULT_LOOK.merged(look, true)
 	var skeleton: Node = model.find_children("*", "Skeleton3D")[0]
@@ -48,6 +50,8 @@ static func apply(model: Node3D, look: Dictionary) -> void:
 		outfit.skin = _skin
 		outfit.material_override = ShaderMaterial.new()
 		outfit.material_override.shader = preload("res://assets/materials/people.gdshader")
+		outfit.material_override.next_pass = FLAT
+		outfit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		skeleton.add_child(outfit)
 		outfit.skeleton = ^".."
 	outfit.mesh = _clothes(l)

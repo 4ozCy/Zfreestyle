@@ -2,9 +2,8 @@ extends SceneTree
 ## Assembles scenes/world/city.scn from assets/environment/{city,props}.glb and city.json.
 ## Run: godot --headless -s tools/build_world.gd (after tools/build_world.py and an import).
 
-const SHADE := "Shade"
-## layer -> tile size, pieces thinner than this belong here (for Shade: are left out), distance at which it stops being drawn
-const LAYERS := {"Base": [48.0, INF, INF], "Middle": [32.0, 0.35, 105.0], "Fine": [32.0, 0.12, 50.0], SHADE: [24.0, 0.14, INF]}
+## layer -> tile size, pieces thinner than this belong here, distance at which it stops being drawn
+const LAYERS := {"Base": [48.0, INF, INF], "Middle": [32.0, 0.35, 105.0], "Fine": [32.0, 0.12, 50.0]}
 ## Metres at which small props stop being drawn, whatever their pieces measure.
 const NEAR_ONLY := {"flowers": 50, "grass_tuft": 50, "towel1": 105, "towel2": 105, "towel3": 105, "cone": 105, "bin": 105, "crate": 105}
 
@@ -12,7 +11,6 @@ var city: Node3D
 var library: Node
 var data: Dictionary
 var tiles := {}  ## [layer, tile] -> material -> SurfaceTool
-var dark := StandardMaterial3D.new()  ## of the shadow meshes
 
 
 func own(node: Node, title: String, parent: Node = null) -> Node:
@@ -28,7 +26,6 @@ func _initialize() -> void:
 	city = Node3D.new()
 	city.name = "City"
 	library = load("res://assets/environment/props.glb").instantiate()
-	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
 	add_scenery()
 	add_colliders()
 	add_occluders()
@@ -42,15 +39,15 @@ func _initialize() -> void:
 
 
 ## The city and its props as one mesh per tile: phones choke on many small draws. Connected pieces are sorted by how
-## thick they are, so rails and slats are only drawn up close, and shadows get their own meshes without them.
+## thick they are, so rails and slats are only drawn up close.
 func add_scenery() -> void:
 	var blocks: Node3D = load("res://assets/environment/city.glb").instantiate()
 	for m: MeshInstance3D in blocks.get_children():
-		_add(m.mesh, m.transform, INF, true)
+		_add(m.mesh, m.transform, INF)
 	for d: Dictionary in data.props:
 		var mesh: Mesh = library.get_node(d.prop).mesh
 		var turn := Transform3D(Basis(Vector3.UP, deg_to_rad(d.yaw)).scaled(Vector3.ONE * d.scale), Vector3(d.p[0], d.p[1], d.p[2]))
-		_add(mesh, turn, NEAR_ONLY.get(d.prop, INF), mesh.get_aabb().size.length() >= 0.9)
+		_add(mesh, turn, NEAR_ONLY.get(d.prop, INF))
 	var holder := own(Node3D.new(), "Scenery")
 	for key: Array in tiles:
 		var layer: Array = LAYERS[key[0]]
@@ -59,7 +56,7 @@ func add_scenery() -> void:
 			var tool: SurfaceTool = tiles[key][material]
 			tool.index()
 			tool.optimize_indices_for_cache()
-			tool.commit(mesh, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if key[0] != SHADE else 0)
+			tool.commit(mesh, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 			mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 		var node := MeshInstance3D.new()
 		node.mesh = mesh
@@ -67,11 +64,11 @@ func add_scenery() -> void:
 		if layer[2] < INF:
 			node.visibility_range_end = layer[2] + layer[0] * 0.5
 			node.visibility_range_end_margin = 6.0
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if key[0] == SHADE else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		own(node, key[0], holder)
 
 
-func _add(mesh: Mesh, at: Transform3D, reach: float, shades: bool) -> void:
+func _add(mesh: Mesh, at: Transform3D, reach: float) -> void:
 	for i in mesh.get_surface_count():
 		var material := mesh.surface_get_material(i)
 		var arrays := mesh.surface_get_arrays(i)
@@ -81,7 +78,6 @@ func _add(mesh: Mesh, at: Transform3D, reach: float, shades: bool) -> void:
 		var boxes := _pieces(points, index)
 		var normals := at.basis.orthonormalized()
 		var plant := material.resource_path.ends_with("foliage.tres")
-		var solid := not material.resource_path.ends_with("net.tres")
 		for k in range(0, index.size(), 3):
 			var middle := (points[index[k]] + points[index[k + 1]] + points[index[k + 2]]) / 3.0
 			var box := boxes[k / 3]
@@ -90,9 +86,8 @@ func _add(mesh: Mesh, at: Transform3D, reach: float, shades: bool) -> void:
 			for l: String in ["Middle", "Fine"]:
 				if size < LAYERS[l][1] or reach <= LAYERS[l][2]:
 					title = l
-			var offset := Vector3.ZERO
 			var tool := _tool(title, middle, material)
-			offset = _origin(title, middle)
+			var offset := _origin(title, middle)
 			for n in 3:
 				var v := index[k + n]
 				tool.set_normal(normals * arrays[Mesh.ARRAY_NORMAL][v])
@@ -100,11 +95,6 @@ func _add(mesh: Mesh, at: Transform3D, reach: float, shades: bool) -> void:
 				tool.set_uv(arrays[Mesh.ARRAY_TEX_UV][v])
 				tool.set_uv2(Vector2(local[v].y, 0) if plant else arrays[Mesh.ARRAY_TEX_UV2][v])  # plants sway more the higher above their foot
 				tool.add_vertex(points[v] - offset)
-			if shades and solid and size > LAYERS[SHADE][1] and box.y > 0.16:  # paving has nothing to throw a shadow on
-				tool = _tool(SHADE, middle, dark)
-				offset = _origin(SHADE, middle)
-				for n in 3:
-					tool.add_vertex((points[index[k + n]] - offset).snappedf(0.004))
 
 
 func _origin(layer: String, at: Vector3) -> Vector3:

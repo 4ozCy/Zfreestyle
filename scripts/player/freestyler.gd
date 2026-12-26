@@ -108,6 +108,7 @@ func _physics_process(delta: float) -> void:
 	on_floor = is_on_floor()
 	if on_floor:
 		floor_y = global_position.y
+		avatar.stand_on(global_position, get_floor_normal())
 		_read_floor()
 		if not _was_on_floor:
 			landed.emit(clampf(fall / 8.0, 0.0, 1.0))

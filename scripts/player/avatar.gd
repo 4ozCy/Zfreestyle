@@ -16,6 +16,7 @@ var cadence := 0.0  ## strides per second
 var _gait := 0.0
 var _moving := 0.0
 var _strafe := 0.0
+var _outfit: MeshInstance3D  ## the one mesh of a dressed person
 
 
 func _ready() -> void:
@@ -27,10 +28,17 @@ func _ready() -> void:
 
 func wear(look: Dictionary) -> void:
 	Wardrobe.apply(model, look)
+	_outfit = rig.get_skeleton().get_node("Outfit")
 
 
 func outfit() -> MeshInstance3D:
-	return rig.get_skeleton().get_node("Outfit")
+	return _outfit
+
+
+## Where the flat shadow falls.
+func stand_on(point: Vector3, normal := Vector3.UP) -> void:
+	if _outfit:
+		_outfit.set_instance_shader_parameter(&"ground", Vector4(normal.x, normal.y, normal.z, normal.dot(point)))
 
 
 ## local_velocity: x = left, z = forward, metres per second. strafing keeps the body facing its heading.

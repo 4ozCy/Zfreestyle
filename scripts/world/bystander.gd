@@ -4,7 +4,6 @@ extends AnimatableBody3D
 
 const CHEER_RANGE := 16.0
 const WATCH_RANGE := 9.0
-const SHADOW_RANGE := 10.0
 const LEAD := 1.1  ## metres between a walker and the point of the route they head for
 const SPACE := 0.72  ## metres kept between two people
 const LANES: Array[float] = [0.0, 0.8, -0.8, 1.4, -1.4]  ## metres beside the route, tried in this order: pass on the right
@@ -26,7 +25,6 @@ var _home_yaw := 0.0
 var _gesture_in := 0.0
 var _watching := 0.0
 var _rng := RandomNumberGenerator.new()
-var _shadow := false
 var _pause := 1  ## physics steps between two poses, more for people far away
 var _steps := randi() % 8
 var _floor := 0.0
@@ -62,7 +60,6 @@ func enter(person: Dictionary) -> void:
 	_rng.seed = 100 + int(person.index)
 	look = Wardrobe.random_look(_rng)
 	avatar.wear(look)
-	_cast_shadow(false)
 	avatar.scale = Vector3.ONE * _rng.randf_range(0.93, 1.05)
 	_watching = 0.0
 	_gesture_in = _rng.randf_range(0.5, 4.0)
@@ -116,16 +113,10 @@ func home(from: Vector3) -> Vector3:
 	return curve.get_closest_point(Vector3(from.x, curve.get_point_position(0).y, from.z))
 
 
-## Only people close to the camera cast shadows and move at the full rate.
+## Only people close to the camera throw a shadow and move at the full rate.
 func set_distance(far: float) -> void:
 	_pause = 1 if far < 9.0 else 2 if far < 22.0 else 4
-	if (far < SHADOW_RANGE) != _shadow:
-		_cast_shadow(not _shadow)
-
-
-func _cast_shadow(on: bool) -> void:
-	_shadow = on
-	avatar.outfit().cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	avatar.outfit().material_override.next_pass = Wardrobe.FLAT if far < 25.0 else null
 
 
 ## How far along their route they have come.
@@ -162,6 +153,7 @@ func _physics_process(delta: float) -> void:
 				_:
 					avatar.gesture([&"hands_hips", &"listen", &"stretch"][_rng.randi() % 3])
 	if _steps % _pause == 0 and _seen.is_on_screen():
+		avatar.stand_on(global_position)
 		avatar.set_motion(Vector3(0, 0, _speed), false, true, delta * _pause)
 		avatar.tree.advance(delta * _pause)
 

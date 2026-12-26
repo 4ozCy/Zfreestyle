@@ -163,6 +163,7 @@ static func turn_between(a: Basis, b: Basis) -> Vector3:
 
 
 func _process_modification_with_delta(delta: float) -> void:
+	delta = maxf(delta, 0.0001)  # zero when the skeleton is updated twice in one frame, and speeds are divided by it
 	var sk := get_skeleton()
 	var root := sk.get_global_transform_interpolated().orthonormalized()
 	var p := pose
