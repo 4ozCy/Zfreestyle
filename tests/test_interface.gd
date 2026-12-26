@@ -219,6 +219,35 @@ func test_touch_buttons() -> void:
 		await seconds(0.3)
 
 
+## A thumb that draws on the Trick button: a circle in the air is a trip round the ball, on the ground a stepover.
+func test_drawing_on_a_button() -> void:
+	var touch := await _play()
+	world.player.recall_ball()
+	await seconds(1.5)
+	var done: Array[StringName] = []
+	var wrong: Array[String] = []
+	Events.trick_landed.connect(func(t: Trick, _q: int) -> void: done.append(t.id))
+	Events.trick_failed.connect(func(t: Trick, why: String) -> void: wrong.append(t.title + " " + why))
+	await _circle(touch, "trick")
+	await seconds(0.8)
+	check(done.any(func(id: StringName) -> bool: return id in [&"quick_stepover", &"quick_scissors"]), "a circle on the ground: %s" % [done])
+	world.player.play.perform(&"toe_flick")
+	await seconds(0.7)
+	await _circle(touch, "trick")
+	await seconds(1.2)
+	check(done.any(func(id: StringName) -> bool: return id in [&"around_the_world", &"reverse_around_the_world"]), "a circle in the air: %s" % [done])
+	check(wrong.is_empty(), "the press that begins a drawing is not judged: %s" % [wrong])
+
+
+func _circle(touch: TouchControls, name: String) -> void:
+	var from := touch.get_global_transform() * touch.center(name)
+	await _finger(0, from, true)
+	for i in 9:
+		var to := from + Vector2(0, -50) + Vector2.from_angle(PI / 2.0 + TAU * i / 8.0) * 50.0
+		await _slide(0, to, Vector2.ZERO)
+	await _finger(0, from, false)
+
+
 func test_touch_stick() -> void:
 	var touch := await _play()
 	var c := touch.center("stick")

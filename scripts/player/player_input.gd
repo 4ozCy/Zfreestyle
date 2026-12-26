@@ -45,6 +45,21 @@ func _press(button: String) -> void:
 	play.press(button, Input.is_action_pressed("control"), direction())
 
 
+## The thumb draws on a button (see Stroke): turned from the screen into the body's own left and right.
+func draw(button: String, strokes: Array[Vector2i], control: bool) -> void:
+	if not enabled or benched:
+		return
+	var facing := signf(body.global_basis.x.dot(-camera.global_basis.x)) if absf(body.global_basis.x.dot(camera.global_basis.x)) > 0.05 else 1.0
+	for k in strokes:
+		var circle := absi(k.x) == 2  # clockwise from the bottom goes to the left of the screen first
+		body.play.draw(button, Vector2i(int(k.x * facing) * (1 if circle else -1), k.y), control)
+
+
+func sketch(button: String, control: bool) -> void:
+	if enabled and not benched:
+		body.play.sketch(button, control)
+
+
 func _shortcut(id: String) -> void:
 	if not Tricks.by_id.has(id):
 		return
@@ -79,7 +94,7 @@ func _physics_process(delta: float) -> void:
 	body.wish = view * Vector3(v.x, 0, v.y)
 	body.aim = view * Vector3.FORWARD
 	body.sprinting = Input.is_action_pressed("sprint") and not benched
-	body.close_control = Input.is_action_pressed("control") and not benched and body.play.mode in [Freestyle.Mode.FREE, Freestyle.Mode.GROUND]
+	body.close_control = Input.is_action_pressed("control") and not benched
 	var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	if look != Vector2.ZERO:
 		camera.turn(look * look.length() * TURN_PAD * delta * float(Settings.values.stick_sensitivity))

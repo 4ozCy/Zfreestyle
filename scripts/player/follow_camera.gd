@@ -35,6 +35,7 @@ var trauma := 0.0
 var _focus := Vector3.ZERO
 var _clear := 4.2  ## distance after collision
 var _framing := 0.0  ## 0 = walking, 1 = juggling
+var _sky := 0.0  ## 1 = the ball is far up: from further away, to have both in the picture
 var _side := 0.0  ## +1 or -1 once a side view has been chosen for this juggle
 var _idle := 0.0
 var _recenter := 0.0
@@ -180,15 +181,19 @@ func _process(delta: float) -> void:
 	var k := smoothstep(0.0, 1.0, _framing)
 
 	var target := here + Vector3.UP * 1.35
+	var high := 0.0
 	if who.ball:
 		var ball := who.ball.get_global_transform_interpolated().origin
 		var up := clampf(ball.y - here.y, 0.4, 2.6)
+		high = clampf((ball.y - here.y - 1.6) / 1.8, 0.0, 1.0) * k if juggling else 0.0
 		var middle := here.lerp(Vector3(ball.x, here.y, ball.z), 0.35)
 		if play.mate:  # both in the picture
 			middle = here.lerp(play.mate.body.get_global_transform_interpolated().origin, 0.45)
 		target = target.lerp(middle + Vector3.UP * (0.85 + up * 0.18), k)
 		if along != INF:
 			target = target.lerp(Vector3(ball.x, target.y, ball.z), 0.3)
+	_sky = lerpf(_sky, high, 1.0 - exp((-7.0 if high > _sky else -2.5) * delta))
+	target.y += 0.55 * _sky
 	# vertical motion is filtered harder so steps and hops do not bob the view
 	var ease := 1.0 - exp(-14.0 * delta)
 	_focus.x = lerpf(_focus.x, target.x, ease)
@@ -196,11 +201,11 @@ func _process(delta: float) -> void:
 	_focus.y = lerpf(_focus.y, target.y, 1.0 - exp((-5.0 if who.is_on_floor() else -9.0) * delta))
 
 	var behind := angle_difference(yaw, who.heading + PI)
-	if juggling and _side == 0.0 and _idle > 0.8:
+	if juggling and _side == 0.0 and _idle > 0.8 and who.wish == Vector3.ZERO:
 		_side = 1.0 if behind < 0.0 else -1.0
 		if play.mate and _reach(who, who.heading + PI - _side * BESIDE) > _reach(who, who.heading + PI + _side * BESIDE) + 0.5:
 			_side = -_side
-	elif not juggling:
+	elif not juggling or who.wish != Vector3.ZERO:  # whoever runs with it needs up to stay up
 		_side = 0.0
 	var round := BESIDE if play.mate else FRONT
 	if _side != 0.0 and absf(behind) < round:
@@ -223,6 +228,7 @@ func _process(delta: float) -> void:
 			yaw += behind * delta * 0.7
 	var p := lerpf(pitch, 0.14, k) if _side != 0.0 else pitch
 	var want := maxf(distance, 6.2) if along != INF else lerpf(distance, clampf(distance, 2.8, 3.4) if play.mate == null else maxf(distance, 5.2), k)
+	want += 1.7 * _sky
 	var view_yaw := yaw
 	if not _shot.is_empty():
 		_shot_time += delta

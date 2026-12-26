@@ -214,3 +214,54 @@ func test_ground_tricks_go_where_the_stick_points() -> void:
 		ways.append(p.ball.linear_velocity)
 	check(ways[0].x < ways[1].x - 0.4 or ways[2].x > ways[1].x + 0.4, "%s" % [ways])
 	check(ways[2].x > ways[0].x + 1.0, "left and right differ: %s" % [ways])
+
+
+## What fingers draw: circles of any size, swipes, corners, and presses that slip a little.
+func test_reading_strokes() -> void:
+	var arc := func(center: Vector2, r: float, from: float, turns: float, wobble := 0.0) -> Array[Vector2]:
+		var out: Array[Vector2] = []
+		for i in int(absf(turns) * 22) + 1:
+			var a := from + i / 22.0 * TAU * signf(turns)
+			out.append(center + Vector2.from_angle(a) * (r + sin(i * 2.7) * wobble) * Vector2(1.0, 0.8))
+		return out
+	var line := func(a: Vector2, b: Vector2) -> Array[Vector2]:
+		var out: Array[Vector2] = []
+		for i in 9:
+			out.append(a.lerp(b, i / 8.0))
+		return out
+	for r: float in [28.0, 45.0, 80.0, 130.0]:
+		for from: float in [0.0, 1.3, 2.9, 4.4]:
+			check(_read(arc.call(Vector2.ZERO, r, from, 1.0, r * 0.05)) == [OUT], "one circle of %d from %.1f: %s" % [r, from, _read(arc.call(Vector2.ZERO, r, from, 1.0, r * 0.05))])
+			check(_read(arc.call(Vector2.ZERO, r, from, -3.0)) == [BACK, BACK, BACK], "three circles the other way: %s" % [_read(arc.call(Vector2.ZERO, r, from, -3.0))])
+	for i in 8:
+		var way := Vector2.from_angle(i * PI / 4.0 + 0.2)
+		var want := Vector2i(roundi(cos(i * PI / 4.0)), -roundi(sin(i * PI / 4.0)))
+		for far: float in [55.0, 260.0]:
+			check(_read(line.call(Vector2.ZERO, way * far)) == [want], "a swipe of %d that way: %s, not %s" % [far, want, _read(line.call(Vector2.ZERO, way * far))])
+	var zigzag: Array[Vector2] = line.call(Vector2.ZERO, Vector2(120, 0))
+	zigzag.append_array(line.call(Vector2(120, 0), Vector2(0, 10)))
+	check(_read(zigzag) == [Vector2i(1, 0), Vector2i(-1, 0)], "there and back are two swipes: %s" % [_read(zigzag)])
+	check(_read(line.call(Vector2.ZERO, Vector2(12, 9))).is_empty(), "a press that slips is a press")
+
+
+func _read(points: Array[Vector2]) -> Array[Vector2i]:
+	var stroke := Stroke.new()
+	var out: Array[Vector2i] = []
+	for p in points:
+		out.append_array(stroke.feed(p))
+	out.append_array(stroke.finish())
+	return out
+
+
+## A thumb that trembles must not lose the trick the press asked for.
+func test_a_slip_is_still_a_press() -> void:
+	floor_box()
+	var p := await _juggling()
+	await until(func() -> bool: return p.ball.fall(Tricks.FOOT.y).w < 0.16, 2.0)
+	p.play.press("trick", false, "N")
+	await seconds(0.03)
+	p.play.sketch("trick")
+	await seconds(0.03)
+	p.play.lift("trick")
+	await seconds(0.5)
+	check(p.play.combo.sequence.has(&"crossover"), "%s" % [p.play.combo.sequence])

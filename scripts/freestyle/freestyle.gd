@@ -19,6 +19,7 @@ signal poked  ## a tackle reaches where the ball should be
 
 enum Mode { FREE, GROUND, AIR, STALL }
 
+const HOLD := 0.14  ## seconds a press that is too early waits, because it may become a drawing
 const BUFFER := 0.45
 const KICKS: Array[StringName] = [&"strike", &"pass"]
 const TAP := 0.12  ## seconds the button is held for a pass; longer and the player winds up for a shot
@@ -86,6 +87,7 @@ var shot := Callable()  ## (power, without a miss) -> velocity: where a strike g
 var rng := RandomNumberGenerator.new()
 
 var _request: Request
+var _tap: Request  ## the press that may still turn out to be the beginning of a drawing
 var _held := {}
 var _fired: Array[bool] = []
 var _done := false
@@ -128,6 +130,7 @@ func press(button: String, control := false, direction := "N") -> void:
 	r.control = control
 	r.direction = direction
 	_request = r
+	_tap = r
 
 
 func release(button: String) -> void:
@@ -146,10 +149,14 @@ func sketch(button: String, control := false) -> void:
 	if foe and hands_off or charge >= 0.0:
 		return
 	_lifted = 99.0
-	if button != "touch" and cur and cur.button == button and cur.ball == Trick.Ball.AIR and t < 0.06:
-		cur = null
 	if button == "touch" and cur and cur.is_basic():
 		return
+	if cur and cur.button == button and (t < 0.06 if cur.ball == Trick.Ball.AIR else t < 0.2 and not _pushed):
+		cur = null
+	_open_sheet(button, control)
+
+
+func _open_sheet(button: String, control: bool) -> void:
 	_request = Request.new()
 	_request.button = button
 	_request.control = control
@@ -160,24 +167,27 @@ func sketch(button: String, control := false) -> void:
 func draw(button: String, stroke: Vector2i, control := false) -> void:
 	if foe and hands_off or charge >= 0.0:
 		return
-	if button == "touch" and stroke.y >= 0 and absi(stroke.x) < 2 and cur and cur.is_basic() and t < 0.15:
-		_bend = Vector2(stroke)
-		if t >= 0.0:
-			_launch(cur.events[0].apex, cur.events[0].to, true)
-		return
+	if button == "touch" and cur and cur.is_basic() and t < 0.15:
+		if stroke.y >= 0 and absi(stroke.x) < 2:
+			_bend = Vector2(stroke)
+			if t >= 0.0:
+				_launch(cur.events[0].apex, cur.events[0].to, true)
+			return
+		if t < 0.0:  # catch it instead
+			cur = null
 	if _request == null or not _request.drawn or _request.button != button:
-		sketch(button, control)
-	if _request == null:
-		sketch.call_deferred(button, control)
-		return
+		_open_sheet(button, control)
 	_request.strokes.append(stroke)
 	_request.age = 0.0
 
 
 func lift(button: String) -> void:
 	_lifted = 0.0
-	if _request and _request.drawn and _request.button == button and _request.strokes.is_empty():
-		_request = null
+	if _request and _request.drawn and _request.button == button and _request.strokes.is_empty():  # it was a press after all, by a thumb that slipped
+		if _tap and _tap.button == button:
+			_tap.age += _request.age
+		_request = _tap
+	_tap = null
 	if _by_hand and cur and t >= 0.0:  # a moment late is still good
 		quality = maxi(quality, _timing(t))
 
@@ -442,6 +452,9 @@ func _choose_air(r: Request) -> void:
 		error -= maxf(best.meet.y - ball.height(), 0.0) / maxf(absf(ball.linear_velocity.y), 1.0)
 	quality = rate(error)
 	if quality < best.min_quality:
+		if error > 0.0 and r == _tap and r.age < HOLD:
+			_request = r
+			return
 		trick_failed.emit(best, "Too early" if error > 0.0 else "Too late")
 		best = Tricks.get_trick(&"instep_juggle")
 		when = ball.fall(best.meet.y)

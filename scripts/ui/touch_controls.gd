@@ -1,6 +1,7 @@
 class_name TouchControls
 extends Control
-## On-screen stick, buttons and camera swipe. They press ordinary input actions, so nothing else knows about touch.
+## On-screen stick, buttons and camera swipe. They press ordinary input actions, so nothing else knows about touch;
+## only what is drawn on the ball buttons goes to the player directly.
 
 signal edit_finished
 
@@ -22,6 +23,8 @@ const FONT := preload("res://assets/fonts/barlow-semibold.ttf")
 const NAMES := preload("res://assets/fonts/barlow-condensed-bold.ttf")
 const TONES := {"touch": Ui.ACCENT, "trick": Ui.GOOD, "jump": Ui.GOLD, "interact": Ui.GOLD, "replay": Ui.GOLD}
 const SWIPE := 0.0052
+const DRAWN: Array[String] = ["touch", "trick", "jump"]  ## buttons that can be drawn on
+const TRAIL := 0.45  ## seconds a drawn line stays to be seen
 
 var world: World
 var editing := false
@@ -34,12 +37,16 @@ var _stale := 0.0  ## seconds until the captions are looked up again
 var _give := {}  ## button name -> 0..1, how far it is pushed in
 var _faces := {}  ## button name -> its picture: drawn once, then only moved and scaled, as new shapes in every frame are slow on phones
 var _knob: Control
+var _strokes := {}  ## finger index -> Stroke, for fingers on one of DRAWN
+var _trail: Array[Vector3] = []  ## what was drawn last: x, y, and seconds it has been there
+var _ink: Control
 
 
 func _ready() -> void:
 	visibility_changed.connect(_release_all)
 	for name: String in BUTTONS:
 		_faces[name] = _face(self, _paint.bind(name))
+	_ink = _face(self, _paint_trail)
 	_knob = _face(_faces.stick, func() -> void:
 		_knob.draw_circle(Vector2.ZERO, radius("stick") * 0.44, Color(Ui.ACCENT, 0.72) if _faces.stick.get_meta("on", false) else Color(Ui.TEXT, 0.38), true, -1.0, true))
 
@@ -110,6 +117,7 @@ func _input(event: InputEvent) -> void:
 		if not _fingers.has(finger):
 			return
 		_drag(_fingers[finger], event.position, event.relative)
+		_read(finger, event.position)
 	elif event.pressed:
 		_lift(finger)  # in case its last release got lost
 		var name := _at(event.position)
@@ -117,10 +125,31 @@ func _input(event: InputEvent) -> void:
 			return
 		_fingers[finger] = name
 		if not editing:
+			var control := _on.has("control")
 			_press(name, event.position)
+			if name in DRAWN:
+				_strokes[finger] = Stroke.new()
+				_strokes[finger].control = control
+				_read(finger, event.position)
 	elif not _lift(finger):
 		return
 	get_viewport().set_input_as_handled()
+
+
+## Follows a finger that may be drawing.
+func _read(finger: int, at: Vector2) -> void:
+	var stroke: Stroke = _strokes.get(finger)
+	if stroke == null:
+		return
+	var before := stroke.drawing
+	var found := stroke.feed(at)
+	if not stroke.drawing:
+		return
+	var name: String = _fingers[finger]
+	if not before:
+		world.control.sketch(name, stroke.control)
+	_trail.append(Vector3(at.x, at.y, 0.0))
+	world.control.draw(name, found, stroke.control)
 
 
 func _drag(name: String, at: Vector2, by: Vector2) -> void:
@@ -164,6 +193,12 @@ func _lift(finger: int) -> bool:
 		if _mod_used:
 			_switch(name, false)
 	elif name != "sprint":
+		var stroke: Stroke = _strokes.get(finger)
+		_strokes.erase(finger)
+		if stroke and stroke.drawing:
+			world.control.draw(name, stroke.finish(), stroke.control)
+			world.player.play.lift(name)
+			_trail.append(Vector3.INF)
 		_send(name, false)
 	return true
 
@@ -226,6 +261,23 @@ func _process(delta: float) -> void:
 			f.queue_redraw()
 			_knob.queue_redraw()
 	_knob.position = _tilt * radius("stick") * 0.62
+	if not _trail.is_empty():
+		for i in _trail.size():
+			_trail[i].z += delta
+		while not _trail.is_empty() and _trail[0].z > TRAIL:
+			_trail.pop_front()
+		_ink.queue_redraw()
+
+
+## The line under the thumb, thin and gone at its old end.
+func _paint_trail() -> void:
+	for i in range(1, _trail.size()):
+		var a := _trail[i - 1]
+		var b := _trail[i]
+		if a == Vector3.INF or b == Vector3.INF:
+			continue
+		var fresh := 1.0 - a.z / TRAIL
+		_ink.draw_line(Vector2(a.x, a.y), Vector2(b.x, b.y), Color(Ui.ACCENT, fresh), 3.0 + 7.0 * fresh, true)
 
 
 ## What a button does right now, written above it.
@@ -248,6 +300,8 @@ func caption(name: String) -> String:
 			return "Pass over"
 		if play.mode == Freestyle.Mode.STALL:
 			return "Set down" if _on.has("control") and play.stall_part == &"foot" else "Pop up"
+	if name == "trick" and play.sketched():
+		return play.sketched()
 	var trick := play.preview(name, _on.has("control"), PlayerInput.direction())
 	return trick.title if trick else ""
 
