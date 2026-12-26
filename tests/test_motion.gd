@@ -172,3 +172,16 @@ func test_the_library_finds_what_was_asked() -> void:
 		var found := lib.search(ask, 1, INF)
 		worst = maxf(worst, lib.distance(found, ask))
 	check(worst < 0.001, "a recorded moment finds itself, not %.3f away" % worst)
+
+
+func test_nobody_leaves_with_a_search_still_running() -> void:  # that crashed Godot on the way out
+	floor_box()
+	var p := new_player()
+	var motion := p.avatar.motion
+	for i in 60:
+		await get_tree().process_frame
+		if motion._task >= 0:
+			break
+	check(motion._task >= 0, "a search is on its way")
+	p.free()
+	check(motion._task == -1, "it is over when the body goes")

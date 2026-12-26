@@ -110,14 +110,14 @@ godot --headless --fixed-fps 60 -s tests/run_tests.gd -- tricks save   # some su
 
 The tests run far faster than play. On an overloaded computer that can crash Godot itself, in its audio thread (it frees a sound's old volume after two frames, however short they are); run the suite again then.
 
-Last full run: 2488 checks, 0 failed.
+Last full run: 2490 checks, 0 failed.
 
 | Suites | Checks | What they look at |
 |---|---|---|
 | ball, player, combo | 61 | bounce, roll, spin and flight; no tunnelling through walls; movement, recovery; scoring rules |
-| motion | 97 | the animated body frame by frame through all tricks and dribbling: no joint flips over, standing feet stay where they are, gestures, celebrations, eyes and breath |
+| motion | 99 | the animated body frame by frame through all tricks and dribbling: no joint flips over, standing feet stay where they are, gestures, celebrations, eyes and breath |
 | lines | 442 | drawing: every line of up to three strokes lands with either foot, strokes added in flight, letting go in time, stalls from part to part, what a thumb draws is read right |
-| tricks | 357 | every trick is started by its own input, flows into a follow-up, hits the ball where the foot is, ends safely, and fails when mistimed; shots meet the ball standing and running, and stay under the bar |
+| tricks | 376 | every trick is started by its own input, flows into a follow-up, dribbles travel with the ball, hits the ball where the foot is, ends safely, and fails when mistimed; shots meet the ball standing and running, and stay under the bar |
 | challenges | 346 | valid data, no reward for just standing there, timers, drops, areas, restarts, rewards paid once, battles and duels |
 | runs | 45 | a bot plays every challenge to the end with the real ball, including all daily ones |
 | people, replay | 77 | passes come back; keepy uppy together; shows, tips; the replay shows what happened |
@@ -127,8 +127,8 @@ Last full run: 2488 checks, 0 failed.
 
 ## Good to know
 
-- **Little tested on a phone.** 0.8.0 ran at a steady 60 fps at the highest settings on the one phone it was tried on. This version has not been on a phone yet, so how drawing feels under a real thumb is not known. The package builds and is signed; touch was tested with simulated fingers, camera cutout included, and the look with both phone renderers on a computer.
-- **A picture costs what it did in 0.8.0** (measured on a computer without graphics chip). If a phone cannot keep up, the automatic resolution goes down a step. *Settings, Gameplay, Show frame rate* writes the numbers at the bottom left.
+- **Little tested on a phone.** 0.9.0 ran at a steady 60 fps at the highest settings on the one phone it was tried on. This version has not been on a phone yet. The package builds and is signed; touch was tested with simulated fingers, camera cutout included, and the look with both phone renderers on a computer.
+- **A picture costs what it did in 0.9.0** (measured on a computer without graphics chip). If a phone cannot keep up, the automatic resolution goes down a step. *Settings, Gameplay, Show frame rate* writes the numbers at the bottom left.
 - **Nobody has listened to the audio yet.** Songs and effects are computed by code, the crowd is cut from recordings; all of it was checked by measurement only: tuning, loops, levels.
 - Gamepad input was tested with simulated events, not with a pad in hand.
 - If the game is killed rather than closed, up to 20 seconds of progress are lost.
