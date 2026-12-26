@@ -1,0 +1,202 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/shout.gd" id="shout"]
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/ui/ball_guide.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/ui/challenge_panel.gd" id="4"]
+
+[ext_resource type="Script" path="res://scripts/ui/versus.gd" id="7"]
+
+[node name="Hud" type="Control"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="BallGuide" type="Control" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("2")
+
+[node name="Show" type="PanelContainer" parent="."]
+visible = false
+anchor_left = 0.5
+anchor_right = 0.5
+offset_top = 18.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_type_variation = &"Chip"
+
+[node name="Row" type="HBoxContainer" parent="Show"]
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Challenge" type="PanelContainer" parent="."]
+offset_left = 36.0
+offset_top = 34.0
+offset_right = 436.0
+mouse_filter = 2
+theme_type_variation = &"Chip"
+script = ExtResource("4")
+
+[node name="Column" type="VBoxContainer" parent="Challenge"]
+theme_override_constants/separation = 5
+
+[node name="Head" type="HBoxContainer" parent="Challenge/Column"]
+
+[node name="Title" type="Label" parent="Challenge/Column/Head"]
+size_flags_horizontal = 3
+theme_type_variation = &"Accent"
+
+[node name="Time" type="Label" parent="Challenge/Column/Head"]
+theme_type_variation = &"Heading"
+
+[node name="Goal" type="Label" parent="Challenge/Column"]
+custom_minimum_size = Vector2(370, 0)
+theme_type_variation = &"Strong"
+autowrap_mode = 3
+
+[node name="Bar" type="ProgressBar" parent="Challenge/Column"]
+custom_minimum_size = Vector2(0, 6)
+max_value = 1.0
+step = 0.0
+show_percentage = false
+
+[node name="Foot" type="HBoxContainer" parent="Challenge/Column"]
+
+[node name="Status" type="Label" parent="Challenge/Column/Foot"]
+size_flags_horizontal = 3
+theme_type_variation = &"Muted"
+
+[node name="Score" type="Label" parent="Challenge/Column/Foot"]
+theme_type_variation = &"Muted"
+
+[node name="Hint" type="Label" parent="Challenge/Column"]
+custom_minimum_size = Vector2(370, 0)
+autowrap_mode = 3
+
+[node name="Versus" type="VBoxContainer" parent="."]
+visible = false
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -260.0
+offset_top = 18.0
+offset_right = 260.0
+grow_horizontal = 2
+script = ExtResource("7")
+
+[node name="Shout" type="Control" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -90.0
+offset_right = 90.0
+mouse_filter = 2
+script = ExtResource("shout")
+
+[node name="Pop" type="VBoxContainer" parent="."]
+anchor_left = 0.5
+anchor_top = 0.09
+anchor_right = 0.5
+anchor_bottom = 0.09
+offset_left = -260.0
+offset_right = 260.0
+offset_bottom = 76.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Title" type="Label" parent="Pop"]
+size_flags_horizontal = 4
+theme_type_variation = &"Heading"
+theme_override_font_sizes/font_size = 40
+horizontal_alignment = 1
+uppercase = true
+
+[node name="Line" type="Label" parent="Pop"]
+size_flags_horizontal = 4
+theme_type_variation = &"Subheading"
+theme_override_font_sizes/font_size = 23
+horizontal_alignment = 1
+
+[node name="Bottom" type="VBoxContainer" parent="."]
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -420.0
+offset_top = -220.0
+offset_right = 420.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="Combo" type="PanelContainer" parent="Bottom"]
+visible = false
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_type_variation = &"Chip"
+
+[node name="Column" type="VBoxContainer" parent="Bottom/Combo"]
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Row" type="HBoxContainer" parent="Bottom/Combo/Column"]
+mouse_filter = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="Score" type="Label" parent="Bottom/Combo/Column/Row"]
+theme_type_variation = &"Score"
+theme_override_font_sizes/font_size = 44
+
+[node name="Multiplier" type="Label" parent="Bottom/Combo/Column/Row"]
+size_flags_vertical = 4
+theme_type_variation = &"Heading"
+
+[node name="Sequence" type="Label" parent="Bottom/Combo/Column"]
+theme_type_variation = &"Small"
+horizontal_alignment = 1
+
+[node name="Prompt" type="PanelContainer" parent="Bottom"]
+visible = false
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_type_variation = &"Chip"
+
+[node name="Row" type="HBoxContainer" parent="Bottom/Prompt"]
+
+[node name="Status" type="Label" parent="Bottom"]
+theme_type_variation = &"Overlay"
+horizontal_alignment = 1
+
+[node name="HintChip" type="PanelContainer" parent="Bottom"]
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_type_variation = &"Chip"
+
+[node name="Hints" type="HBoxContainer" parent="Bottom/HintChip"]
+mouse_filter = 2
+theme_override_constants/separation = 24
+
+[node name="Fps" type="Label" parent="."]
+visible = false
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -28.0
+offset_right = 124.0
+offset_bottom = -6.0
+theme_override_colors/font_color = Color(0.96, 0.95, 0.92, 1)
+theme_override_colors/font_outline_color = Color(0.08, 0.1, 0.13, 0.85)
+theme_override_constants/outline_size = 6
+theme_type_variation = &"Small"
