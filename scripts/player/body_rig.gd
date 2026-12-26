@@ -23,7 +23,7 @@ const PATCH := {
 
 ## Centre of a ball resting on a body part: bone and offset in the rest pose. "thigh" is mirrored per leg.
 const REST_SPOT := {
-	&"chest": [&"UpperChest", Vector3(0, 0.09, 0.225)], &"head": [&"Head", Vector3(0, 0.33, 0.122)],
+	&"chest": [&"UpperChest", Vector3(0, 0.09, 0.225)], &"head": [&"Head", Vector3(0, 0.286, 0.113)],
 	&"neck": [&"UpperChest", Vector3(0, 0.19, -0.21)], &"thigh": [&"UpperLeg", Vector3(0, -0.28, 0.195)],
 }
 

@@ -7,10 +7,10 @@ import numpy as np
 
 UP, FWD = (0, 1, 0), (0, 0, 1)
 _side = [  # name, parent, head, tail, z axis - written for the left (+X) side
-    ("Shoulder", "UpperChest", (.025, 1.430, -.005), (.165, 1.435, -.015), FWD),
-    ("UpperArm", "Shoulder", (.165, 1.435, -.015), (.445, 1.435, -.015), FWD),
-    ("LowerArm", "UpperArm", (.445, 1.435, -.015), (.700, 1.435, -.015), FWD),
-    ("Hand", "LowerArm", (.700, 1.435, -.015), (.880, 1.435, -.015), FWD),
+    ("Shoulder", "UpperChest", (.025, 1.430, -.005), (.185, 1.435, -.0164), FWD),
+    ("UpperArm", "Shoulder", (.185, 1.435, -.0164), (.465, 1.435, -.0164), FWD),
+    ("LowerArm", "UpperArm", (.465, 1.435, -.0164), (.720, 1.435, -.0164), FWD),
+    ("Hand", "LowerArm", (.720, 1.435, -.0164), (.900, 1.435, -.0164), FWD),
     ("UpperLeg", "Hips", (.092, .930, .000), (.092, .500, .000), FWD),
     ("LowerLeg", "UpperLeg", (.092, .500, .000), (.092, .085, .000), FWD),
     ("Foot", "LowerLeg", (.092, .085, .000), (.092, .025, .130), UP),
@@ -21,8 +21,8 @@ BONES = [
     ("Spine", "Hips", (0, 1.060, 0), (0, 1.180, 0), FWD),
     ("Chest", "Spine", (0, 1.180, 0), (0, 1.310, 0), FWD),
     ("UpperChest", "Chest", (0, 1.310, 0), (0, 1.480, -.015), FWD),
-    ("Neck", "UpperChest", (0, 1.480, -.015), (0, 1.575, .005), FWD),
-    ("Head", "Neck", (0, 1.575, .005), (0, 1.800, .005), FWD),
+    ("Neck", "UpperChest", (0, 1.480, -.015), (0, 1.619, .0143), FWD),
+    ("Head", "Neck", (0, 1.619, .0143), (0, 1.844, .0143), FWD),
 ]
 _center = {"UpperChest", "Hips"}
 for _s, _k in (("Left", 1), ("Right", -1)):
@@ -48,3 +48,7 @@ def rest_basis(i):
 
 
 REST = np.array([rest_basis(i) for i in range(len(BONES))])
+
+
+def length(name):
+    return np.linalg.norm(TAIL[INDEX[name]] - HEAD[INDEX[name]])

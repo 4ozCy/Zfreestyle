@@ -14,7 +14,7 @@ func setup(_args: Dictionary) -> void:
 	_tabs = Ui.row(left, 0)
 	var group := ButtonGroup.new()
 	for slot: String in ["skin"] + Closet.SLOTS.keys():
-		var b := Ui.button(_tabs, Closet.SLOTS.get(slot, "Skin"), _show_slot.bind(slot), "Tab")
+		var b := Ui.button(_tabs, Closet.SLOTS.get(slot, "Face"), _show_slot.bind(slot), "Tab")
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = slot == _slot
@@ -34,6 +34,7 @@ func _show_slot(slot: String) -> void:
 func _refresh() -> void:
 	Ui.clear(_items)
 	if _slot == "skin":
+		_faces()
 		_swatches("skin", Wardrobe.SKIN_TONES)
 		return
 	var grid := GridContainer.new()
@@ -45,6 +46,39 @@ func _refresh() -> void:
 	for key: String in Closet.COLORS[_slot]:
 		if _slot != "accessory" or worn != "None":
 			_swatches(key, Wardrobe.HAIR_COLORS if key == "hair_color" else Closet.CLOTH)
+	if _slot == "top" and worn != "Hoodie":
+		_shirt_number()
+
+
+func _faces() -> void:
+	var grid := GridContainer.new()
+	grid.columns = 4
+	_items.add_child(grid)
+	for i in Wardrobe.FACES.size():
+		var b := Ui.button(grid, "Face %d" % (i + 1), _choose.bind("face", Wardrobe.FACES[i]))
+		b.custom_minimum_size = Vector2(157, 64)
+		b.toggle_mode = true
+		b.set_pressed_no_signal(Progress.look().face == Wardrobe.FACES[i])
+
+
+## 0 leaves the shirt without a number.
+func _shirt_number() -> void:
+	Ui.label(_items, "Number", "Muted")
+	var row := Ui.row(_items, 8)
+	var now: int = Progress.look().number
+	for step: int in [-10, -1, 0, 1, 10]:
+		if step == 0:
+			var l := Ui.label(row, str(now) if now > 0 else "None", "Title")
+			l.custom_minimum_size.x = 90
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		else:
+			Ui.button(row, "%+d" % step, _choose.bind("number", posmod(now + step, 100))).custom_minimum_size = Vector2(72, 52)
+
+
+func _choose(key: String, value: Variant) -> void:
+	Progress.wear(key, value)
+	_preview.refresh()
+	_refresh()
 
 
 func _card(grid: GridContainer, item: Dictionary, worn: bool) -> void:
@@ -107,7 +141,7 @@ func _swatches(key: String, colors: Array[Color]) -> void:
 	_items.add_child(flow)
 	var now: Color = Progress.look()[key]
 	for c in colors:
-		var b := Ui.button(flow, "", _paint.bind(key, c))
+		var b := Ui.button(flow, "", _choose.bind(key, c))
 		b.custom_minimum_size = Vector2(46, 46)
 		b.tooltip_text = "#" + c.to_html(false)
 		for state: String in ["normal", "hover", "pressed"]:
@@ -117,12 +151,6 @@ func _swatches(key: String, colors: Array[Color]) -> void:
 				s.set_border_width_all(3)
 				s.border_color = Ui.TEXT if c.get_luminance() < 0.6 else Ui.ACCENT
 			b.add_theme_stylebox_override(state, s)
-
-
-func _paint(key: String, color: Color) -> void:
-	Progress.wear(key, color)
-	_preview.refresh()
-	_refresh()
 
 
 func first_focus() -> Control:

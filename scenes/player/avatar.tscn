@@ -4,12 +4,12 @@
 [ext_resource type="PackedScene" path="res://assets/characters/freestyler.glb" id="2_nbrfo"]
 [ext_resource type="Script" path="res://scripts/player/body_rig.gd" id="3_ttxyn"]
 
-[node name="Avatar" type="Node3D" unique_id=1304018178]
+[node name="Avatar" type="Node3D" unique_id=1310748619]
 script = ExtResource("1_n2twt")
 
-[node name="Freestyler" parent="." unique_id=2137183369 instance=ExtResource("2_nbrfo")]
+[node name="Freestyler" parent="." unique_id=689758095 instance=ExtResource("2_nbrfo")]
 
-[node name="BodyRig" type="SkeletonModifier3D" parent="Freestyler/Freestyler/Skeleton3D" parent_id_path=PackedInt32Array(2137183369, 642569573) index="24" unique_id=1585757231]
+[node name="BodyRig" type="SkeletonModifier3D" parent="Freestyler/Freestyler/Skeleton3D" parent_id_path=PackedInt32Array(689758095, 628424599) index="56" unique_id=1059291071]
 unique_name_in_owner = false
 process_mode = 0
 process_priority = 0

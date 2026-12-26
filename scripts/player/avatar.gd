@@ -5,6 +5,7 @@ extends Node3D
 signal footstep(foot: int)
 signal posed  ## the captured pose of this frame is on the skeleton, the rig comes after it
 
+const FINGERS := {"Fingers": 1.3, "Fingertips": 1.7, "Thumb": 0.4, "Thumbtip": 0.7}  ## how far each part bends for a fist, radians
 const LOOPS: Array[StringName] = [&"hands_hips", &"talk", &"listen", &"cheer", &"sit"]
 
 @onready var model: Node3D = $Freestyler
@@ -22,6 +23,16 @@ func _ready() -> void:
 	var sk := rig.get_skeleton()
 	for name in MotionPlayer.LIBRARY.bones:
 		_bones.append(sk.find_bone(name))
+	curl(0.4)
+
+
+## Closes the hands: 0 flat, 1 a fist.
+func curl(amount: float) -> void:
+	var sk := rig.get_skeleton()
+	for i in 2:
+		for part: String in FINGERS:
+			var bone := sk.find_bone(["Left", "Right"][i] + part)
+			sk.set_bone_pose_rotation(bone, sk.get_bone_rest(bone).basis.get_rotation_quaternion() * Quaternion(Vector3.BACK, -BodyRig.SIDE[i] * FINGERS[part] * amount))
 
 
 func wear(look: Dictionary) -> void:

@@ -27,7 +27,7 @@ func refresh() -> void:
 
 ## Moves in on what is being changed.
 func show_slot(slot: String) -> void:
-	var frame: Array = {"hair": [Vector3(0, 1.58, 0), 1.7], "accessory": [Vector3(0, 1.45, 0), 2.2], "boots": [Vector3(0, 0.22, 0.1), 1.9], "socks": [Vector3(0, 0.35, 0.1), 2.0],
+	var frame: Array = {"skin": [Vector3(0, 1.62, 0), 1.3], "hair": [Vector3(0, 1.60, 0), 1.5], "accessory": [Vector3(0, 1.45, 0), 2.2], "boots": [Vector3(0, 0.22, 0.1), 1.9], "socks": [Vector3(0, 0.35, 0.1), 2.0],
 		"ball": [Vector3(-0.42, 0.14, 0.3), 1.5]}.get(slot, [Vector3(0, 0.95, 0), 4.3])
 	var t := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	t.tween_property(self, "focus", frame[0], 0.45)

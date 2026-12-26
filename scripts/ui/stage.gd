@@ -14,6 +14,7 @@ func _ready() -> void:
 	stretch = true
 	view.own_world_3d = true
 	view.msaa_3d = get_viewport().msaa_3d
+	view.mesh_lod_threshold = 0.2
 	view.physics_object_picking = false
 	add_child(view)
 	var env := WorldEnvironment.new()
@@ -31,7 +32,7 @@ func _ready() -> void:
 	var rim := DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-18, -150, 0)
 	rim.light_color = Color("ff9a70")
-	rim.light_energy = 0.7
+	rim.light_energy = 0.4
 	rim.light_cull_mask = 1  # not the floor
 	view.add_child(rim)
 	var floor_body := StaticBody3D.new()

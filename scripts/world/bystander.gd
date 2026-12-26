@@ -119,7 +119,7 @@ func home() -> Vector3:
 ## Only people close to the camera throw a shadow and move at the full rate.
 func set_distance(far: float) -> void:
 	_pause = 1 if far < 9.0 else 2 if far < 22.0 else 4
-	avatar.outfit().material_override.next_pass = Wardrobe.FLAT if far < 25.0 else null
+	Wardrobe.shade(avatar.outfit(), far < 25.0)
 
 
 func leave() -> void:

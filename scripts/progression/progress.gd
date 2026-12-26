@@ -275,6 +275,10 @@ func look() -> Dictionary:
 			out[k] = Wardrobe.DEFAULT_LOOK[k]
 		elif Wardrobe.DEFAULT_LOOK[k] is Color:
 			out[k] = Color.from_string(v, Wardrobe.DEFAULT_LOOK[k])
+		elif k == "face":
+			out[k] = StringName(v) if StringName(v) in Wardrobe.FACES else Wardrobe.DEFAULT_LOOK[k]
+		elif k == "number":
+			out[k] = clampi(int(v), 0, 99)
 		else:
 			var item := Closet.find(k, v)  # clothes worn with the cheat stay in the closet without it
 			out[k] = StringName(v) if not item.is_empty() and owns(item) else Wardrobe.DEFAULT_LOOK[k]
