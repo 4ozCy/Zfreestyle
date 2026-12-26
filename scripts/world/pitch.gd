@@ -51,8 +51,8 @@ func _ready() -> void:
 	_wall(Vector3.DOWN * 0.5, Vector3(60, 1, 80), 0.0, floor_)
 	_wall(Vector3.UP * (HALL.y + 0.5), Vector3(60, 1, 80), 0.0, _netting)
 	add_child(floor_)
+	_emblem()  # before the floor, so that what it hides is not drawn
 	_floor()
-	_emblem()
 	_markings()
 	for z: float in [-1.0, 1.0]:
 		_goal(z * SIZE.y / 2.0, GOAL, PALE, RED)
@@ -142,15 +142,15 @@ func _emblem() -> void:
 	var disc := _arc(Vector2.ZERO, 3.0, 0.0, TAU, 96)
 	var out := _arc(Vector2.ZERO, 2.3, 0.0, TAU, 60)
 	var inner := _arc(Vector2.ZERO, 0.95, PI / 2.0, PI / 2.0 + TAU, 5)
-	for i in 96:
-		_tile([disc[i], disc[i + 1], Vector2.ZERO, Vector2.ZERO], AREA, 0.003)
-	for i in 60:
-		_tile([out[i], out[i + 1], Vector2.ZERO, Vector2.ZERO], EMBLEM, 0.005)
 	for i in 5:
 		_tile([inner[i], inner[i + 1], Vector2.ZERO, Vector2.ZERO], AREA, 0.007)
 		var way := inner[i].normalized()
 		var side := way.orthogonal() * 0.13
 		_tile([inner[i] - side, inner[i] + side, way * 2.31 + side, way * 2.31 - side], AREA, 0.007)
+	for i in 60:
+		_tile([out[i], out[i + 1], Vector2.ZERO, Vector2.ZERO], EMBLEM, 0.005)
+	for i in 96:
+		_tile([disc[i], disc[i + 1], Vector2.ZERO, Vector2.ZERO], AREA, 0.003)
 
 
 func _markings() -> void:

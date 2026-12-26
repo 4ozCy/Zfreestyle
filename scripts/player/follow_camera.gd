@@ -14,6 +14,7 @@ const BESIDE := 1.15  ## the same with a partner to show as well
 const LENS := 50.0  ## degrees, long enough that people do not bend at the edges
 const ASIDE := 0.55  ## radians between the line to somebody else and the body standing around there
 const STAR_FAR := 4.4  ## metres to whoever celebrates
+const STAR_AIM := Vector3(0, 1.2, 0)
 const SHOULDER := 0.34  ## metres the body stands left of the centre while walking
 
 ## Somebody else to look at for a while.
@@ -44,6 +45,8 @@ var _star_aside := 0.0
 var _star: Freestyler  ## who the television shows right now
 var _star_yaw := 0.0
 var _star_left := 0.0
+var _star_time := 0.0
+var _star_far := STAR_FAR
 var _noise := FastNoiseLite.new()
 var _clock := 0.0
 var _sphere := SphereShape3D.new()
@@ -103,17 +106,28 @@ func cinematic(seconds: float) -> void:
 
 ## Cuts to somebody's front, as television does after a goal, until snap or for some seconds; `aside` metres left of the middle.
 func star(who: Freestyler, seconds: float, aside := 0.0) -> void:
-	var most := 0.0
-	for off: float in [0.45, -0.45, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3]:
-		var room := minf(_reach(who, who.heading + off), STAR_FAR)
-		if room > most + 0.1:
-			most = room
-			_star_yaw = who.heading + off
-	_clear = most
+	var people := PhysicsShapeQueryParameters3D.new()
+	people.shape = SphereShape3D.new()
+	people.shape.radius = 1.6
+	people.collision_mask = 8
+	people.exclude = [who.get_rid()]
+	var most := -INF
+	for far: float in [STAR_FAR, STAR_FAR - 1.4]:
+		for off: float in [0.45, -0.45, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3]:
+			var way := Basis(Vector3.UP, who.heading + off)
+			var room := minf(_reach(who, who.heading + off), far)
+			people.transform.origin = who.global_position + Vector3.UP + way.z * room + way.x * aside
+			var worth := room if get_world_3d().direct_space_state.intersect_shape(people, 1).is_empty() else room - FAR
+			if worth > most + 0.1:
+				most = worth
+				_star_far = room
+				_star_yaw = who.heading + off
+	_clear = _star_far
+	_star_time = 0.0
 	_star = who
 	_star_left = seconds
 	_star_aside = aside
-	_focus = who.global_position + Vector3.UP
+	_focus = who.global_position + STAR_AIM
 
 
 ## Back to the player, if somebody is being shown.
@@ -127,10 +141,10 @@ func _follow_star(delta: float) -> void:
 	if _star_left < 0.0 or not is_instance_valid(_star):
 		snap()
 		return
-	_focus = _focus.lerp(_star.get_global_transform_interpolated().origin + Vector3.UP, 1.0 - exp(-5.0 * delta))
-	_star_yaw += delta * 0.10
-	basis = Basis(Vector3.UP, _star_yaw) * Basis(Vector3.RIGHT, -0.02)
-	global_position = _focus + basis.z * minf(STAR_FAR - 0.5 + 0.18 * _star_left, _clear)
+	_focus = _focus.lerp(_star.get_global_transform_interpolated().origin + STAR_AIM, 1.0 - exp(-5.0 * delta))
+	_star_time += delta
+	basis = Basis(Vector3.UP, _star_yaw + 0.15 * sin(_star_time * 0.67)) * Basis(Vector3.RIGHT, -0.02)
+	global_position = _focus + basis.z * minf(_star_far - 0.5 + 0.18 * minf(_star_left, 3.0), _clear)
 	fov = 40.0
 	h_offset = _star_aside
 	v_offset = 0.0

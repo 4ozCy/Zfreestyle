@@ -175,3 +175,31 @@ func test_the_speed_test_picks_a_driver() -> void:
 	picture.fill_rect(Rect2i(0, 80, 320, 60), Pitch.COURT)
 	check(SpeedTest.shows_hall(picture), "the pitch is")
 	check(Settings.LINES[SpeedTest.level_for(720)] == 720 and Settings.LINES[SpeedTest.level_for(480)] == 510, "the first resolution fits the result")
+
+
+func test_nobody_stands_in_front_of_the_star() -> void:
+	var before: int = Settings.values.effects_quality
+	Settings.set_value("effects_quality", 2)
+	await _open()
+	world.enter()
+	world.runner.start(ChallengeLibrary.find(&"rook"))
+	await seconds(2.0)
+	world.runner.process_mode = Node.PROCESS_MODE_DISABLED  # the match would take the camera back
+	world.rival.process_mode = Node.PROCESS_MODE_DISABLED
+	var people: Array[Node3D] = []
+	people.assign(world.get_node("Crowd").bodies().filter(func(b: Bystander) -> bool: return b.visible))
+	check(people.size() >= 7, "%d people round the court" % people.size())
+	var middle := world.runner.challenge.at
+	for i in 12:
+		var at := middle + Vector3([-2.5, 0.0, 2.5][i % 3], 0.05, [-4.0, -1.5, 1.5, 4.0][i / 3])
+		world.player.recover(Transform3D(Basis(Vector3.UP, i * 2.4), at))
+		world.camera.star(world.player, INF, 1.2 * (i % 2))
+		var closest := INF
+		for step in 10:
+			await seconds(0.5)
+			var eye := world.camera.global_position + world.camera.basis.x * world.camera.h_offset
+			for b in people:
+				closest = minf(closest, (b.global_position - eye).slide(Vector3.UP).length())
+		check(world.camera._star == world.player and closest > 0.8, "%.1f m to the next one at %s" % [closest, at])
+	world.camera.cut_back()
+	Settings.set_value("effects_quality", before)
