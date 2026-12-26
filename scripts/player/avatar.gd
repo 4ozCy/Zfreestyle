@@ -49,7 +49,7 @@ func set_motion(velocity: Vector3, on_floor: bool, guarding := false, path := Pa
 		stop_gesture()
 	if path.is_empty():
 		for i in 3:
-			var t := MotionPlayer.LIBRARY.horizon[i]
+			var t: float = MotionPlayer.LIBRARY.horizon[i]
 			motion.want[i * 2] = velocity.x * t
 			motion.want[i * 2 + 1] = velocity.z * t
 			motion.want[6 + i * 2] = 0.0

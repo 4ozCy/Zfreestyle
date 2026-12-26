@@ -11,8 +11,8 @@ config_version=5
 [application]
 
 config/name="Zfreestyle"
-config/description="Open-world football freestyle"
-config/version="0.5.2"
+config/description="Football freestyle in a futsal hall"
+config/version="0.6.0"
 run/main_scene="res://scenes/ui/boot.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"

@@ -153,7 +153,7 @@ func _plan(way: float) -> void:
 	var back := Basis(Vector3.UP, -heading)
 	var gap := angle_difference(way, heading)
 	for i in 3:
-		var t := MotionPlayer.LIBRARY.horizon[i]
+		var t: float = MotionPlayer.LIBRARY.horizon[i]
 		var to := back * ahead(t)
 		var turn := way - heading + (gap + (_spin + gap * turn_rate) * t) * exp(-turn_rate * t)
 		_path[i * 2] = to.x

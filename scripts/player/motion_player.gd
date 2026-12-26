@@ -136,7 +136,7 @@ func _bone(at: float, bone: int, flip: bool) -> Quaternion:
 
 func _hips(at: float, flip: bool) -> Vector3:
 	var i := int(at)
-	var v := LIBRARY.hips[i].lerp(LIBRARY.hips[i + mini(LIBRARY.left[i], 1)], at - i)
+	var v: Vector3 = LIBRARY.hips[i].lerp(LIBRARY.hips[i + mini(LIBRARY.left[i], 1)], at - i)
 	return v * Vector3(-1, 1, 1) if flip else v
 
 

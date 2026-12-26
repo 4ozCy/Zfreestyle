@@ -17,6 +17,12 @@ func _open() -> void:
 
 func test_everybody_stands_on_the_floor() -> void:
 	await _open()
+	for b: Bystander in world.find_children("*", "Bystander", true, false):
+		if not b.visible:
+			continue
+		var sk := b.avatar.rig.get_skeleton()
+		var arm := sk.find_bone("LeftUpperArm")
+		check(sk.get_bone_pose_rotation(arm).angle_to(sk.get_bone_rest(arm).basis.get_rotation_quaternion()) > 0.4, "%s has a pose before anybody looks" % b.name)
 	for c in ChallengeLibrary.all():
 		world.player.recover(Transform3D(Basis(Vector3.UP, deg_to_rad(c.yaw)), c.at))
 		await seconds(0.4)

@@ -73,6 +73,9 @@ func enter(person: Dictionary) -> void:
 func _appear() -> void:
 	_speed = 0.0
 	reset_physics_interpolation()
+	avatar.stand_on(global_position)
+	avatar.set_motion(Vector3.ZERO, true)
+	avatar.advance(0.1)  # or they stand there with their arms out until the camera has seen them once
 	show()
 	process_mode = Node.PROCESS_MODE_INHERIT
 	collision_layer = 8
