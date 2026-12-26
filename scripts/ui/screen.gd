@@ -6,6 +6,7 @@ extends Control
 @export var shows_hud := false
 
 var interface: Interface
+var covers := false  ## nothing of the hall is to be seen, so it need not be drawn
 var _coins: Label
 var _focus_at := Vector2.INF  ## centre of the last focused control
 var _unfocused := 0  ## frames without any focus
@@ -27,10 +28,11 @@ func first_focus() -> Control:
 
 func enter() -> void:
 	modulate.a = 0.0
-	position.x = 26.0
+	position.x = 60.0
 	var t := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	t.tween_property(self, "modulate:a", 1.0, 0.18)
 	t.tween_property(self, "position:x", 0.0, 0.26)
+	t.chain().tween_callback(interface.look)
 	focus()
 
 
@@ -78,16 +80,11 @@ func leave() -> void:
 
 ## The frame of full-size pages: title and coins on top, content, input hints below. Returns the content row.
 func page(title: String, line := "") -> HBoxContainer:
-	var back_panel := PanelContainer.new()
-	back_panel.theme_type_variation = "Sheet"
-	back_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(back_panel)
-	var margin := MarginContainer.new()
-	var safe := Interface.safe_margins(self)
-	for side: String in safe:
-		margin.add_theme_constant_override("margin_" + side, safe[side])
-	back_panel.add_child(margin)
-	var v := Ui.column(margin, 18)
+	covers = true
+	var ground := Backdrop.new()
+	ground.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(ground)
+	var v := frame(40, 28, 18)
 	var head := Ui.row(v, 18)
 	var b := Ui.button(head, "", interface.back, "Icon")
 	b.icon = Ui.icon("back")
@@ -96,7 +93,7 @@ func page(title: String, line := "") -> HBoxContainer:
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.focus_mode = Control.FOCUS_NONE
 	b.tooltip_text = "Back"
-	Ui.label(head, title, "Title")
+	Ui.label(head, title, "Title").uppercase = true
 	var l := Ui.label(head, line, "Muted")
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	Ui.spacer(head)
@@ -104,6 +101,20 @@ func page(title: String, line := "") -> HBoxContainer:
 	var body := Ui.row(v, 32)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	return body
+
+
+## A column over the whole screen that keeps clear of its edges, notches included.
+func frame(aside: int, above: int, gap: int) -> VBoxContainer:
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var safe := Interface.safe_margins(self)
+	for side: String in safe:
+		margin.add_theme_constant_override("margin_" + side, safe[side] + (aside if side in ["left", "right"] else above))
+	add_child(margin)
+	var v := Ui.column(margin, gap)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return v
 
 
 func coins(parent: Node) -> void:

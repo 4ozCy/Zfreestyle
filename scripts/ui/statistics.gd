@@ -8,16 +8,16 @@ func setup(_args: Dictionary) -> void:
 	var t := Progress.open_tier()
 	var body := page("Statistics")
 	var left := Ui.column(body, 16)
-	left.custom_minimum_size.x = 520
+	left.custom_minimum_size.x = 460
 	var card := Ui.panel(left)
 	Ui.label(card, "Reputation", "Accent")
-	Ui.label(card, Progress.TIERS[t], "Title")
+	Ui.label(card, Progress.TIERS[t], "Title").uppercase = true
 	Ui.bar(card, Progress.tier_ratio(), 7)
 	Ui.label(card, "%s XP" % Ui.number(d.xp) + (", %s to %s" % [Ui.number(Progress.TIER_XP[t + 1] - d.xp), Progress.TIERS[t + 1]] if t < 4 else ", Legend with the cheat" if Settings.values.unlock_all else ", as far as it goes"), "Muted")
 	if t < 4:
 		var opens := Tricks.all.filter(func(x: Trick) -> bool: return x.tier == t + 1).map(func(x: Trick) -> String: return x.title)
 		var runs := ChallengeLibrary.all().filter(func(c: Challenge) -> bool: return c.tier == t + 1).size()
-		Ui.paragraph(card, "%s opens %s%d coins." % [Progress.TIERS[t + 1], ("%s, " % ", ".join(opens) if opens else "") + ("%d challenges and " % runs if runs else ""), Progress.TIER_COINS * (t + 1)], "", 460)
+		Ui.paragraph(card, "%s opens %s%d coins." % [Progress.TIERS[t + 1], ("%s, " % ", ".join(opens) if opens else "") + ("%d challenges and " % runs if runs else ""), Progress.TIER_COINS * (t + 1)], "", 400)
 	var ladder := Ui.panel(left)
 	for i in Progress.TIERS.size():
 		var r := Ui.row(ladder, 12)
@@ -28,9 +28,9 @@ func setup(_args: Dictionary) -> void:
 	var right := Ui.column(body, 16)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 16)
-	grid.add_theme_constant_override("v_separation", 16)
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
 	right.add_child(grid)
 	_figure(grid, "Best combo", Ui.number(s.best_combo))
 	_figure(grid, "Longest juggle", "%s touches" % Ui.number(s.best_juggle))
@@ -62,5 +62,5 @@ func _figure(parent: Node, title: String, value: String) -> void:
 	var v := Ui.panel(parent, "Inset")
 	v.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 0)
-	Ui.label(v, value, "Heading")
+	Ui.label(v, value, "Title").add_theme_font_size_override("font_size", 38)
 	Ui.label(v, title, "Small")

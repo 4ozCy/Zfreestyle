@@ -7,6 +7,10 @@ func setup(_args: Dictionary) -> void:
 	var runner := world.runner
 	var busy := runner.active()
 	$Side/Column.get_parent().offset_left -= Interface.safe_margins(self).left
+	$Dim.draw.connect(func() -> void:
+		var wide: float = $Side.offset_right + 60.0
+		Ui.stroke($Dim, Vector2(-400, 0), 400.0 + wide - $Dim.size.y * Ui.LEAN * 0.5, $Dim.size.y, Color(Ui.INK, 0.95))
+		Ui.stroke($Dim, Vector2(wide - $Dim.size.y * Ui.LEAN * 0.5 + 10.0, 0), 8.0, $Dim.size.y, Ui.ACCENT))
 	$Side/Column/Where.text = "Free play"
 	_entry("Resume", interface.close_all)
 	if busy:
@@ -39,6 +43,8 @@ func setup(_args: Dictionary) -> void:
 func _entry(text: String, pressed: Callable) -> void:
 	var b := Ui.button($Side/Column/Entries, text, pressed, "MenuEntry")
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.custom_minimum_size.x = 330
 
 
 func first_focus() -> Control:

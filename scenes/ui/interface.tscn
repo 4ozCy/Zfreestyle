@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/interface.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="2"]
 [ext_resource type="Script" path="res://scripts/ui/toasts.gd" id="3"]
 [ext_resource type="Script" path="res://scripts/ui/touch_controls.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/ui/wipe.gd" id="5"]
 
 [node name="Interface" type="CanvasLayer"]
 script = ExtResource("1")
@@ -41,9 +42,9 @@ grow_horizontal = 0
 mouse_filter = 2
 script = ExtResource("3")
 
-[node name="Fade" type="ColorRect" parent="."]
+[node name="Wipe" type="Control" parent="."]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
-color = Color(0.047, 0.059, 0.078, 1)
+script = ExtResource("5")

@@ -4,6 +4,7 @@ extends Screen
 const FILTERS: Array[String] = ["All", "Ground", "Juggling", "Aerial", "Flick-ups", "Body & stalls", "Favourites"]
 
 var _filter := 0
+var _picks: ButtonGroup
 var _trick: Trick
 var _list: VBoxContainer
 var _tabs: HBoxContainer
@@ -15,14 +16,8 @@ func setup(_args: Dictionary) -> void:
 	var body := page("Trickbook", "%d of %d landed, %d mastered" % [Progress.data.tricks.size(), Tricks.all.size(), Progress.mastered_count()])
 	var left := Ui.column(body, 12)
 	left.custom_minimum_size.x = 640
-	_tabs = Ui.row(left, 0)
-	var group := ButtonGroup.new()
-	for i in FILTERS.size():
-		var b := Ui.button(_tabs, FILTERS[i], _show_filter.bind(i), "Tab")
-		b.toggle_mode = true
-		b.button_group = group
-		b.button_pressed = i == 0
-	_list = Ui.scroll(left)
+	_tabs = Ui.tabs(left, FILTERS, "All", func(name: String) -> void: _show_filter(FILTERS.find(name)))
+	_list = Ui.scroll(left, 4)
 	var right := Ui.column(body, 14)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_demo = TrickDemo.new()
@@ -35,6 +30,7 @@ func setup(_args: Dictionary) -> void:
 
 func _show_filter(i: int) -> void:
 	_filter = i
+	_picks = ButtonGroup.new()
 	Ui.clear(_list)
 	for t in Tricks.all:
 		if i in range(1, 6) and t.category != i - 1 or i == 6 and not String(t.id) in Progress.data.favourites:
@@ -49,14 +45,14 @@ func _show_filter(i: int) -> void:
 func _row(t: Trick) -> void:
 	var open := t.tier <= Progress.open_tier()
 	var b := Ui.button(_list, "", _select.bind(t), "Row")
-	b.custom_minimum_size.y = 46
-	b.focus_entered.connect(_select.bind(t))
-	var r := HBoxContainer.new()
-	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE)
-	r.offset_left = 14
-	r.offset_right = -14
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(r)
+	b.custom_minimum_size.y = 50
+	b.toggle_mode = true
+	b.button_group = _picks
+	b.set_pressed_no_signal(t == _trick or _trick == null and t == Tricks.all[0])
+	b.focus_entered.connect(func() -> void:
+		b.set_pressed_no_signal(true)
+		_select(t))
+	var r := Ui.inside(b, 16)
 	Ui.label(r, t.title, "", Color.TRANSPARENT if open else Ui.MUTED).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if String(t.id) in Progress.data.favourites:
 		Ui.picture(r, "star", 16, Ui.GOLD)
@@ -102,7 +98,7 @@ func _describe() -> void:
 	star.icon = Ui.icon("star" if fav else "star_line")
 	star.expand_icon = true
 	star.add_theme_color_override("icon_normal_color", Ui.GOLD if fav else Ui.TEXT)
-	star.custom_minimum_size.x = 150
+	star.custom_minimum_size.x = 172
 	if open and not t.is_basic() and not Settings.use_touch():
 		Ui.label(r, "Shortcut", "Muted").size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		for i in Settings.values.shortcuts.size():

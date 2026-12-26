@@ -15,7 +15,7 @@ const SCREENS := {
 var stack: Array[Screen] = []
 
 @onready var hud: Hud = $Hud
-@onready var _fade: ColorRect = $Fade
+@onready var _wipe: Wipe = $Wipe
 
 
 func _ready() -> void:
@@ -31,8 +31,7 @@ func _ready() -> void:
 	Events.challenge_finished.connect(_on_challenge_finished)
 	$Touch.edit_finished.connect(finish_touch_edit)
 	_title()
-	_fade.color.a = 1.0
-	create_tween().tween_property(_fade, "color:a", 0.0, 0.7)
+	_wipe.to(2.0, 0.8)
 
 
 ## Keeps the HUD and the buttons clear of cutouts, also after the system has finished resizing the window.
@@ -107,7 +106,13 @@ func _update() -> void:
 	world.control.enabled = playing() and free
 	hud.visible = playing() and (free or stack[-1].shows_hud)
 	$Touch.visible = $Touch.editing or playing() and free and Settings.use_touch()
+	get_viewport().disable_3d = false
 	$Corner/Toasts.position.y = 112 if $Touch.visible else 34  # below the round buttons
+
+
+## A page has come to rest: whatever is behind it need not be drawn any more.
+func look() -> void:
+	get_viewport().disable_3d = not stack.is_empty() and stack[-1].covers
 
 
 ## Lets the player drag the on-screen buttons, then returns to the settings.
@@ -126,13 +131,13 @@ func finish_touch_edit() -> void:
 
 
 # --- moving between menu and play ---------------------------------------------------------------------
-## Dips to dark, runs the change, comes back.
+## Runs the change while a wipe hides the picture.
 func through_dark(change: Callable) -> void:
-	var t := create_tween()
-	t.tween_property(_fade, "color:a", 1.0, 0.16)
+	_wipe.at = 0.0
+	var t := _wipe.to(1.0, 0.26)
 	t.tween_callback(change)
-	t.tween_interval(0.06)
-	t.tween_property(_fade, "color:a", 0.0, 0.3)
+	t.tween_interval(0.07)
+	t.tween_property(_wipe, "at", 2.0, 0.34).set_ease(Tween.EASE_OUT)
 
 
 func play() -> void:

@@ -8,6 +8,7 @@ const TEXT := Color("f3f0ea")
 const MUTED := Color("a3aeb9")
 const ACCENT := Color("ff7a52")
 const DARK := Color("20130e")
+const SLANT := 0.2  ## of buttons and chips, a little less than the stroke of the Z
 
 var theme := Theme.new()
 
@@ -35,30 +36,35 @@ func _initialize() -> void:
 	theme.set_color("font_outline_color", "Overlay", Color(INK, 0.6))
 
 	# buttons: default, primary, list row, menu entry, tab
-	_button("Button", strong, 20, box(RAISED, 8, 18, 10), box(Color("2e3945"), 8, 18, 10), box(Color("1f2731"), 8, 18, 10), TEXT, TEXT)
-	_button("Primary", strong, 21, box(ACCENT, 8, 24, 12), box(Color("ff9370"), 8, 24, 12), box(Color("e5653f"), 8, 24, 12), DARK, DARK)
-	_button("Row", body, 19, box(Color(1, 1, 1, 0.0), 6, 14, 9), box(Color(1, 1, 1, 0.06), 6, 14, 9), box(Color(1, 1, 1, 0.11), 6, 14, 9), TEXT, TEXT)
-	var bar := box(Color(0, 0, 0, 0), 0, 22, 3)
-	var lit := box(Color(0, 0, 0, 0), 0, 22, 3)
-	lit.border_width_left = 5
-	lit.border_color = ACCENT
-	_button("MenuEntry", title, 36, bar, lit, lit, Color(TEXT, 0.82), TEXT)
-	theme.set_stylebox("focus", "MenuEntry", lit)
-	var tab := box(Color(0, 0, 0, 0), 0, 14, 8)
-	var tab_on := box(Color(0, 0, 0, 0), 0, 14, 8)
-	tab_on.border_width_bottom = 3
-	tab_on.border_color = ACCENT
-	_button("Tab", sub, 24, tab, tab, tab_on, MUTED, TEXT)
-	theme.set_color("font_pressed_color", "Tab", TEXT)
-	_button("Icon", body, 18, box(Color(1, 1, 1, 0.05), 8, 10, 8), box(Color(1, 1, 1, 0.12), 8, 10, 8), box(Color(1, 1, 1, 0.18), 8, 10, 8), TEXT, TEXT)
+	_button("Button", strong, 20, slab(RAISED, 24, 11), slab(Color("33404e"), 24, 11), slab(Color("3d4c5c"), 24, 11), TEXT, TEXT)
+	_button("Primary", title, 26, slab(ACCENT, 34, 9), slab(Color("ff9370"), 34, 9), slab(Color("e5653f"), 34, 9), DARK, DARK)
+	var row_on := box(Color(1, 1, 1, 0.10), 2, 14, 9)
+	row_on.border_width_left = 5
+	row_on.border_color = ACCENT
+	_button("Row", body, 19, box(Color(1, 1, 1, 0.035), 2, 14, 9), box(Color(1, 1, 1, 0.07), 2, 14, 9), row_on, TEXT, TEXT)
+	_button("MenuEntry", title, 32, slab(Color(1, 1, 1, 0.0), 22, 3), slab(Color(1, 1, 1, 0.09), 22, 3), slab(ACCENT, 22, 3), Color(TEXT, 0.88), TEXT)
+	theme.set_color("font_pressed_color", "MenuEntry", DARK)
+	_button("Tab", sub, 24, slab(Color(0, 0, 0, 0), 17, 6), slab(Color(1, 1, 1, 0.06), 17, 6), slab(ACCENT, 17, 6), MUTED, TEXT)
+	for c in ["font_pressed_color", "font_hover_pressed_color"]:
+		theme.set_color(c, "Tab", DARK)
+	_button("Icon", body, 18, slab(Color(1, 1, 1, 0.08), 12, 9), slab(Color(1, 1, 1, 0.15), 12, 9), slab(Color(1, 1, 1, 0.24), 12, 9), TEXT, TEXT)
+	var item_on := box(Color(1, 1, 1, 0.12), 3, 10, 8)
+	item_on.set_border_width_all(3)
+	item_on.border_color = ACCENT
+	_button("Item", body, 18, box(Color(1, 1, 1, 0.05), 3, 10, 8), box(Color(1, 1, 1, 0.09), 3, 10, 8), item_on, TEXT, TEXT)
+	_button("Swatch", body, 18, slab(TEXT, 0, 0), slab(TEXT, 0, 0), slab(TEXT, 0, 0), TEXT, TEXT)
+	_button("Tile", title, 30, box(Color(INK, 0.80), 3, 18, 14), box(Color("28333f"), 3, 18, 14), box(Color("33404e"), 3, 18, 14), TEXT, TEXT)
+	_button("Poster", title, 30, box(Color(INK, 0.0), 3, 18, 14), box(Color(INK, 0.0), 3, 18, 14), box(Color(INK, 0.0), 3, 18, 14), TEXT, TEXT)
 
 	# containers
-	theme.set_stylebox("panel", "PanelContainer", box(PANEL, 12, 24, 22))
-	for p: Array in [["Sheet", Color(INK, 0.94), 0, 40, 32], ["Card", PANEL, 12, 26, 22], ["Chip", Color(INK, 0.62), 8, 14, 7], ["Keycap", Color(TEXT, 0.14), 5, 8, 1], ["Inset", Color(0, 0, 0, 0.22), 10, 14, 12]]:
+	theme.set_stylebox("panel", "PanelContainer", box(PANEL, 4, 24, 22))
+	for p: Array in [["Sheet", INK, 0, 40, 32], ["Card", Color(PANEL, 0.96), 4, 26, 22], ["Keycap", Color(TEXT, 0.14), 3, 8, 1], ["Inset", Color(1, 1, 1, 0.045), 3, 16, 12]]:
 		theme.set_type_variation(p[0], "PanelContainer")
 		theme.set_stylebox("panel", p[0], box(p[1], p[2], p[3], p[4]))
-	var drawer := box(Color(INK, 0.94), 0, 40, 44)
-	drawer.content_margin_left = 104
+	theme.set_type_variation("Chip", "PanelContainer")
+	theme.set_stylebox("panel", "Chip", slab(Color(INK, 0.76), 20, 7))
+	var drawer := box(Color(0, 0, 0, 0), 0, 40, 44)  # the menu draws its slanted edge itself
+	drawer.content_margin_left = 92
 	theme.set_type_variation("Drawer", "PanelContainer")
 	theme.set_stylebox("panel", "Drawer", drawer)
 	for c: Array in [["HBoxContainer", 12], ["VBoxContainer", 10]]:
@@ -77,8 +83,8 @@ func _initialize() -> void:
 	theme.set_constant("separation", "HSeparator", 14)
 
 	# bars and sliders
-	theme.set_stylebox("background", "ProgressBar", box(Color(1, 1, 1, 0.12), 3, 0, 0))
-	theme.set_stylebox("fill", "ProgressBar", box(ACCENT, 3, 0, 0))
+	theme.set_stylebox("background", "ProgressBar", box(Color(1, 1, 1, 0.14), 0, 0, 0))
+	theme.set_stylebox("fill", "ProgressBar", box(ACCENT, 0, 0, 0))
 	theme.set_font_size("font_size", "ProgressBar", 1)
 	var rail := box(Color(1, 1, 1, 0.14), 3, 0, 3)
 	theme.set_stylebox("slider", "HSlider", rail)
@@ -113,6 +119,12 @@ func box(color: Color, radius: int, h: float, v: float) -> StyleBoxFlat:
 	return s
 
 
+func slab(color: Color, h: float, v: float) -> StyleBoxFlat:
+	var s := box(color, 2, h, v)
+	s.skew.x = SLANT
+	return s
+
+
 func knob(color: Color, size: int) -> GradientTexture2D:
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.86, 1.0])
@@ -141,8 +153,8 @@ func _button(type: String, font: Font, size: int, normal: StyleBox, hover: Style
 	theme.set_stylebox("disabled", type, off)
 	var focus := hover.duplicate() as StyleBoxFlat
 	focus.draw_center = false
-	focus.set_border_width_all(2)
-	focus.border_color = ACCENT if type != "Primary" else TEXT
+	focus.set_border_width_all(3)
+	focus.border_color = ACCENT if not type in ["Primary", "Tab", "MenuEntry"] else TEXT
 	theme.set_stylebox("focus", type, focus)
 	theme.set_color("font_color", type, color)
 	for c in ["font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:

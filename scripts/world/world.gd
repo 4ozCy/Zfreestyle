@@ -175,3 +175,4 @@ func _process(delta: float) -> void:
 	menu_camera.set_meta("placed", true)
 	menu_camera.look_at(focus)
 	menu_camera.h_offset = -0.95
+	menu_camera.v_offset = -0.30  # the feet above the tiles

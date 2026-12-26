@@ -12,7 +12,10 @@ var focus := Vector3(0, 0.95, 0)
 
 func _ready() -> void:
 	stretch = true
+	material = ShaderMaterial.new()
+	material.shader = preload("res://assets/materials/fade_out.gdshader")
 	view.own_world_3d = true
+	view.transparent_bg = true
 	view.msaa_3d = get_viewport().msaa_3d
 	view.mesh_lod_threshold = 0.2
 	view.physics_object_picking = false
@@ -42,20 +45,21 @@ func _ready() -> void:
 	shape.shape = box
 	shape.position.y = -0.5
 	floor_body.add_child(shape)
-	var disc := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 2.6
-	mesh.bottom_radius = 2.6
-	mesh.height = 0.02
-	mesh.radial_segments = 64
-	disc.mesh = mesh
-	disc.position.y = -0.01
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("323d49")
-	mat.roughness = 0.9
-	disc.material_override = mat
-	disc.layers = 2
-	floor_body.add_child(disc)
+	for ring: Array in [[1.75, -0.01, Pitch.COURT], [1.80, -0.018, Ui.TEXT], [1.92, -0.024, Pitch.COURT]]:  # cut out of the middle of the pitch
+		var disc := MeshInstance3D.new()
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = ring[0]
+		mesh.bottom_radius = ring[0]
+		mesh.height = 0.02
+		mesh.radial_segments = 64
+		disc.mesh = mesh
+		disc.position.y = ring[1]
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = ring[2]
+		mat.roughness = 0.9
+		disc.material_override = mat
+		disc.layers = 2
+		floor_body.add_child(disc)
 	view.add_child(floor_body)
 	camera.fov = 34.0
 	view.add_child(camera)

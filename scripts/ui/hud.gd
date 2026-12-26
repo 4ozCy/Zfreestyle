@@ -48,6 +48,8 @@ var _watched := 0  ## people of a street show, to notice a change
 
 func _ready() -> void:
 	_pop.modulate.a = 0.0
+	$Pop/Title.add_theme_stylebox_override("normal", Ui.slab(Color(Ui.INK, 0.86), 26, 0))
+	$Pop/Line.add_theme_color_override("font_color", Ui.INK)
 	Events.combo_changed.connect(_on_combo_changed)
 	Events.combo_banked.connect(_on_combo_banked)
 	Events.trick_done.connect(func(t: Trick, q: int) -> void:
@@ -99,7 +101,7 @@ func _on_combo_changed(combo: Combo) -> void:
 	_combo.show()
 	_combo.modulate.a = 1.0
 	_multiplier.text = "×%.1f" % combo.multiplier
-	_multiplier.add_theme_color_override("font_color", Ui.ACCENT.lerp(Ui.GOLD, inverse_lerp(1.0, 5.0, combo.multiplier)))
+	_sign(_multiplier, Ui.ACCENT.lerp(Ui.GOLD, inverse_lerp(1.0, 5.0, combo.multiplier)))
 	var names := combo.sequence.slice(-4).map(func(id: StringName) -> String: return Tricks.get_trick(id).title)
 	var font := _sequence.get_theme_font("font")
 	while names.size() > 1 and font.get_string_size("  +  ".join(names), HORIZONTAL_ALIGNMENT_LEFT, -1, _sequence.get_theme_font_size("font_size")).x > _room:
@@ -120,7 +122,7 @@ func _on_combo_banked(combo: Combo, points: int, clean: bool) -> void:
 		return
 	_score.text = Ui.number(points)
 	_multiplier.text = "Clean finish" if clean else "Dropped: the multiplier is gone" if combo.multiplier > 1.3 else "Dropped"
-	_multiplier.add_theme_color_override("font_color", Ui.GOOD if clean else Ui.MUTED)
+	_sign(_multiplier, Ui.GOOD if clean else Ui.MUTED)
 	if _combo_fade:
 		_combo_fade.kill()
 	_combo_fade = create_tween()
@@ -149,14 +151,24 @@ func _on_show(people: int, tips: int) -> void:
 	_watched = people
 
 
+## Dark writing on a slanted plate in a colour.
+func _sign(l: Label, color: Color) -> void:
+	l.add_theme_color_override("font_color", Ui.INK)
+	l.add_theme_stylebox_override("normal", Ui.slab(color, 18, 0))
+
+
 func _show_pop(title: String, line: String, color: Color, seconds := 0.9) -> void:
 	$Pop/Title.text = title
 	$Pop/Line.text = line
-	$Pop/Line.add_theme_color_override("font_color", color)
+	$Pop/Line.visible = line != ""
+	_sign($Pop/Line, color)
 	if _pop_fade:
 		_pop_fade.kill()
 	_pop.modulate.a = 1.0
 	Ui.pop(_pop, 1.10)
+	_pop.offset_transform_enabled = true
+	_pop.offset_transform_position.x = -46.0
+	_pop.create_tween().tween_property(_pop, "offset_transform_position:x", 0.0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_pop_fade = create_tween()
 	_pop_fade.tween_interval(seconds)
 	_pop_fade.tween_property(_pop, "modulate:a", 0.0, 0.35)

@@ -14,16 +14,16 @@ script = ExtResource("1")
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -40.0
+offset_left = -70.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.047, 0.059, 0.078, 0.55)
+color = Color(0.047, 0.059, 0.078, 0.45)
 
 [node name="Side" type="PanelContainer" parent="."]
 anchor_bottom = 1.0
 offset_left = -40.0
-offset_right = 500.0
+offset_right = 520.0
 theme_type_variation = &"Drawer"
 
 [node name="Column" type="VBoxContainer" parent="Side"]
@@ -32,13 +32,14 @@ theme_override_constants/separation = 6
 [node name="Title" type="Label" parent="Side/Column"]
 theme_type_variation = &"Title"
 text = "Paused"
+uppercase = true
 
 [node name="Where" type="Label" parent="Side/Column"]
 theme_type_variation = &"Muted"
 text = "Free play"
 
 [node name="Gap" type="Control" parent="Side/Column"]
-custom_minimum_size = Vector2(0, 26)
+custom_minimum_size = Vector2(0, 14)
 mouse_filter = 2
 
 [node name="Entries" type="VBoxContainer" parent="Side/Column"]

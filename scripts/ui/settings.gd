@@ -48,13 +48,7 @@ func setup(_args: Dictionary) -> void:
 	var body := page("Settings")
 	var column := Ui.column(body, 18)
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tabs = Ui.row(column, 0)
-	var group := ButtonGroup.new()
-	for name: String in PAGES:
-		var b := Ui.button(_tabs, name, _show.bind(name), "Tab")
-		b.toggle_mode = true
-		b.button_group = group
-	_tabs.get_child(0).button_pressed = true
+	_tabs = Ui.tabs(column, PAGES.keys(), "Gameplay", _show)
 	_content = Ui.scroll(column, 6)
 	_show("Gameplay")
 

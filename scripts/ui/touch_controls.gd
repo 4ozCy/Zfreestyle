@@ -19,6 +19,8 @@ const ICONS := {
 	"replay": preload("res://assets/ui/replay.svg"),
 }
 const FONT := preload("res://assets/fonts/barlow-semibold.ttf")
+const NAMES := preload("res://assets/fonts/barlow-condensed-bold.ttf")
+const TONES := {"touch": Ui.ACCENT, "trick": Ui.GOOD, "jump": Ui.GOLD, "interact": Ui.GOLD, "replay": Ui.GOLD}
 const SWIPE := 0.0052
 
 var world: World
@@ -253,20 +255,25 @@ func _paint(name: String) -> void:
 	var r := radius(name)
 	var on: bool = f.get_meta("on", false)
 	if name == "stick":
-		f.draw_circle(Vector2.ZERO, r, Color(Ui.INK, 0.30), true, -1.0, true)
-		f.draw_arc(Vector2.ZERO, r, 0, TAU, 64, Color(Ui.TEXT, 0.9 if on or editing else 0.5), 2.5, true)
+		f.draw_circle(Vector2.ZERO, r, Color(Ui.INK, 0.34), true, -1.0, true)
+		f.draw_arc(Vector2.ZERO, r, 0, TAU, 64, Color(Ui.TEXT, 0.9 if on or editing else 0.45), 2.5, true)
+		for i in 4:  # it goes everywhere, but this says what it is
+			var way := Vector2.from_angle(TAU * i / 4.0)
+			f.draw_polyline(PackedVector2Array([way * r * 0.80 + way.orthogonal() * r * 0.09, way * r * 0.89, way * r * 0.80 - way.orthogonal() * r * 0.09]), Color(Ui.TEXT, 0.7), 3.0, true)
 		return
-	f.draw_circle(Vector2.ZERO, r, Color(Ui.ACCENT, 0.85) if on else Color(Ui.INK, 0.5), true, -1.0, true)
-	f.draw_arc(Vector2.ZERO, r, 0, TAU, 48, Color(Ui.GOLD if name in ["interact", "replay"] else Ui.ACCENT if name == "touch" else Ui.TEXT, 0.95 if on or editing else 0.6), 2.5, true)
+	var main := name == "touch"
+	var tone: Color = TONES.get(name, Ui.TEXT)
+	f.draw_circle(Vector2.ZERO, r, Color(tone, 0.95) if on else Color(Ui.ACCENT, 0.62) if main else Color(Ui.INK, 0.62), true, -1.0, true)
+	f.draw_arc(Vector2.ZERO, r - 1.5, 0, TAU, 48, Color(Ui.TEXT if main else tone, 1.0 if on or editing else 0.75), 3.0, true)
 	if ICONS.has(name):
-		f.draw_texture_rect(ICONS[name], Rect2(-Vector2(r, r) * 0.46, Vector2(r, r) * 0.92), false, Color(Ui.TEXT, 0.95))
+		f.draw_texture_rect(ICONS[name], Rect2(-Vector2(r, r) * 0.46, Vector2(r, r) * 0.92), false, Ui.INK if on else Color(Ui.TEXT, 0.95))
 		return
 	var above: String = f.get_meta("above", "")
 	if above:
 		var at := Vector2(-FONT.get_string_size(above, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x / 2.0, -r - 9.0)
 		f.draw_string_outline(FONT, at, above, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Color(Ui.INK, 0.7))
 		f.draw_string(FONT, at, above, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Ui.TEXT)
-	var font_size := int(clampf(r * 0.40, 13.0, 26.0))
-	var text: String = BUTTONS[name][1]
-	var width := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	f.draw_string(FONT, Vector2(-width / 2.0, font_size * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Ui.TEXT)
+	var font_size := int(clampf(r * 0.54, 16.0, 34.0))
+	var text := String(BUTTONS[name][1]).to_upper()
+	var width := NAMES.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	f.draw_string(NAMES, Vector2(-width / 2.0, font_size * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Ui.INK if on else Ui.TEXT)

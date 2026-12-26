@@ -20,7 +20,7 @@ func _buttons(s: Node) -> Array[Button]:
 
 func _press(text: String) -> bool:
 	for b in _buttons(ui.stack[-1]):
-		if b.text == text:
+		if text in [b.text, b.tooltip_text]:
 			b.pressed.emit()
 			await seconds(0.6)
 			return true
@@ -407,7 +407,7 @@ func test_focus_survives() -> void:
 	Progress.reset()
 	Settings.device = Settings.Device.GAMEPAD
 	await _open()
-	var entry: Button = _buttons(ui.stack[-1]).filter(func(b: Button) -> bool: return b.text == "Statistics")[0]
+	var entry: Button = _buttons(ui.stack[-1]).filter(func(b: Button) -> bool: return b.tooltip_text == "Statistics")[0]
 	entry.grab_focus()
 	await seconds(0.2)
 	entry.pressed.emit()

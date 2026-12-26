@@ -1,5 +1,5 @@
 class_name Versus
-extends PanelContainer
+extends VBoxContainer
 ## The two sides of a battle or a duel: who is on, how long still, the score, and whom each judge prefers right now.
 
 const BAR := 8.0
@@ -8,31 +8,30 @@ var world: World
 var _names: Array[Label] = []
 var _points: Array[Label] = []
 var _time: Label
-var _row: Control  ## of the judges
+var _judging: PanelContainer
 var _judges: Array[Control] = []
 var _shares: Array[float] = [0.5, 0.5, 0.5]  ## the player's part of every bar
 var _ticked := 0
 
 
 func _ready() -> void:
-	theme_type_variation = "Chip"
 	mouse_filter = MOUSE_FILTER_IGNORE
-	var column := Ui.column(self, 8)
-	var head := Ui.row(column, 14)
+	add_theme_constant_override("separation", 4)
+	var head := Ui.row(self, 3)
 	for i in 2:
-		_names.append(Ui.label(null, "", "Subheading"))
-		_points.append(Ui.label(null, "0", "Heading"))
-		_names[i].custom_minimum_size.x = 120
-		_names[i].horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
-	_time = Ui.label(null, "", "Heading")
-	_time.custom_minimum_size.x = 96
-	_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_names.append(_plate("", "Subheading", Color(Ui.INK, 0.86), Ui.TEXT, 150))
+		_points.append(_plate("0", "Heading", Ui.TEXT, Ui.INK, 62))
+	_time = _plate("", "Heading", Color(Ui.INK, 0.86), Ui.TEXT, 104)
 	for l: Label in [_names[0], _points[0], _time, _points[1], _names[1]]:
-		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		head.add_child(l)
-	_row = Ui.row(column, 14)
+	_names[0].uppercase = true
+	_names[1].uppercase = true
+	_judging = PanelContainer.new()
+	_judging.add_theme_stylebox_override("panel", Ui.slab(Color(Ui.INK, 0.76), 26, 6))
+	add_child(_judging)
+	var row := Ui.row(_judging, 14)
 	for i in Battle.JUDGES.size():
-		var c := Ui.column(_row, 3)
+		var c := Ui.column(row, 3)
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		Ui.label(c, Battle.JUDGES[i], "Small", Ui.MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var bar := Control.new()
@@ -41,6 +40,25 @@ func _ready() -> void:
 		bar.draw.connect(_paint.bind(bar, i))
 		c.add_child(bar)
 		_judges.append(bar)
+
+
+func _plate(text: String, style: String, color: Color, writing: Color, wide: float) -> Label:
+	var l := Ui.label(null, text, style, writing)
+	l.custom_minimum_size.x = wide
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.size_flags_vertical = Control.SIZE_FILL
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL if wide > 120 else Control.SIZE_FILL
+	l.add_theme_stylebox_override("normal", Ui.slab(color, 12, 2))
+	return l
+
+
+## Whose turn or whose ball it is.
+func _mark(i: int, on: bool) -> void:
+	if not _names[i].has_meta("on") or _names[i].get_meta("on") != on:
+		_names[i].set_meta("on", on)
+		_names[i].add_theme_stylebox_override("normal", Ui.slab(Ui.ACCENT if on else Color(Ui.INK, 0.86), 12, 2))
+		_names[i].add_theme_color_override("font_color", Ui.INK if on else Ui.TEXT)
 
 
 ## The player's part in the accent colour from the left, the rival's from the right.
@@ -55,7 +73,7 @@ func _process(delta: float) -> void:
 	visible = (o is Battle or o is Duel) and world.runner.state != ChallengeRunner.State.IDLE
 	if not visible:
 		return
-	_row.visible = o is Battle
+	_judging.visible = o is Battle
 	if o is Battle:
 		_battle(o, delta)
 	else:
@@ -69,7 +87,7 @@ func _duel(o: Duel) -> void:
 	for i in 2:
 		_put(_names[i], "You" if i == 0 else o.name)
 		_put(_points[i], str(o.points[i]))
-		_names[i].modulate = Ui.ACCENT if o.owner == i else Color.WHITE
+		_mark(i, o.owner == i)
 
 
 func _battle(o: Battle, delta: float) -> void:
@@ -95,9 +113,11 @@ func _battle(o: Battle, delta: float) -> void:
 	for i in 2:
 		_put(_names[i], "You" if i == 0 else o.name)
 		_put(_points[i], str(ahead[i]))
-		_names[i].modulate = Ui.ACCENT if not over and o.whose() == i else Color.WHITE
+		_mark(i, not over and o.whose() == i)
 
 
 static func _put(l: Label, text: String) -> void:
 	if l.text != text:
 		l.text = text
+		if l.text.is_valid_int() and l.text != "0":  # a point
+			Ui.pop(l, 1.5)

@@ -11,13 +11,9 @@ func setup(_args: Dictionary) -> void:
 	var body := page("Customization", "Coins come from challenges, tiers and tips.")
 	var left := Ui.column(body, 14)
 	left.custom_minimum_size.x = 700
-	_tabs = Ui.row(left, 0)
-	var group := ButtonGroup.new()
-	for slot: String in ["skin"] + Closet.SLOTS.keys():
-		var b := Ui.button(_tabs, Closet.SLOTS.get(slot, "Face"), _show_slot.bind(slot), "Tab")
-		b.toggle_mode = true
-		b.button_group = group
-		b.button_pressed = slot == _slot
+	var slots: Array = ["skin"] + Closet.SLOTS.keys()
+	var names := slots.map(func(slot: String) -> String: return Closet.SLOTS.get(slot, "Face"))
+	_tabs = Ui.tabs(left, names, Closet.SLOTS[_slot], func(name: String) -> void: _show_slot(slots[names.find(name)]))
 	_items = Ui.scroll(left, 14)
 	_preview = Preview.new()
 	_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -55,10 +51,7 @@ func _faces() -> void:
 	grid.columns = 4
 	_items.add_child(grid)
 	for i in Wardrobe.FACES.size():
-		var b := Ui.button(grid, "Face %d" % (i + 1), _choose.bind("face", Wardrobe.FACES[i]))
-		b.custom_minimum_size = Vector2(157, 64)
-		b.toggle_mode = true
-		b.set_pressed_no_signal(Progress.look().face == Wardrobe.FACES[i])
+		_shelf(grid, "skin_%s" % Wardrobe.FACES[i], "Face %d" % (i + 1), Vector2(158, 124), _choose.bind("face", Wardrobe.FACES[i]), Progress.look().face == Wardrobe.FACES[i])
 
 
 ## 0 leaves the shirt without a number.
@@ -82,18 +75,14 @@ func _choose(key: String, value: Variant) -> void:
 
 
 func _card(grid: GridContainer, item: Dictionary, worn: bool) -> void:
-	var b := Ui.button(grid, "", _pick.bind(item))
-	b.custom_minimum_size = Vector2(214, 78)
-	b.toggle_mode = true
-	b.set_pressed_no_signal(worn)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 2)
+	var b := _shelf(grid, "%s_%s" % [item.slot, item.id], item.title, Vector2(214, 158), _pick.bind(item), worn)
+	var v := Ui.column(b, 0)
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	v.offset_left = 16
-	v.offset_right = -12
-	v.offset_top = 10
+	v.offset_left = 14
+	v.offset_right = -8
+	v.offset_bottom = -8
+	v.alignment = BoxContainer.ALIGNMENT_END
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(v)
 	Ui.label(v, item.title, "Strong")
 	var r := Ui.row(v, 6)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -111,6 +100,26 @@ func _card(grid: GridContainer, item: Dictionary, worn: bool) -> void:
 	else:
 		Ui.picture(r, "ball", 16, Ui.GOLD)
 		Ui.label(r, "%d / %d goals" % [Progress.data.stats.goals, item.goals], "Small").add_theme_font_size_override("font_size", 14)
+
+
+## A picture to choose.
+func _shelf(grid: GridContainer, picture: String, title: String, room: Vector2, choose: Callable, worn: bool) -> Button:
+	var b := Ui.button(grid, "", choose, "Item")
+	b.custom_minimum_size = room
+	b.tooltip_text = title
+	b.accessibility_name = title
+	b.toggle_mode = true
+	b.set_pressed_no_signal(worn)
+	var t := TextureRect.new()
+	t.texture = load("res://assets/closet/%s.png" % picture)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
+	if room.y > 150:
+		t.offset_bottom = -50
+	b.add_child(t)
+	return b
 
 
 func _pick(item: Dictionary) -> void:
@@ -141,8 +150,8 @@ func _swatches(key: String, colors: Array[Color]) -> void:
 	_items.add_child(flow)
 	var now: Color = Progress.look()[key]
 	for c in colors:
-		var b := Ui.button(flow, "", _choose.bind(key, c))
-		b.custom_minimum_size = Vector2(46, 46)
+		var b := Ui.button(flow, "", _choose.bind(key, c), "Swatch")
+		b.custom_minimum_size = Vector2(48, 44)
 		b.tooltip_text = "#" + c.to_html(false)
 		for state: String in ["normal", "hover", "pressed"]:
 			var s := (b.get_theme_stylebox(state) as StyleBoxFlat).duplicate() as StyleBoxFlat
