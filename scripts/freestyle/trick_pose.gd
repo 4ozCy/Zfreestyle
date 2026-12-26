@@ -26,6 +26,7 @@ var _driven: Array[int] = [Foot.STAND, Foot.STAND]
 var _tricks := 0
 var _lead := 0  ## the foot in front during a jump
 var _air_time := 0.0
+var _poise := 0.0  ## 1 = holding the ball on one leg: arms and torso balance as they were recorded
 var _still := 0.0  ## seconds the body and the ball have been resting
 var _clock := 0.0
 var _settle := 0.0  ## time left to straighten up slowly after a stall, so the ball clears the body
@@ -90,6 +91,9 @@ func _process(delta: float) -> void:
 	p.stance = smoothstep(0.0, 1.0, _planted)
 	p.body = smoothstep(0.0, 1.0, maxf(_playing, _flying)) * (1.0 - 0.75 * _stride)
 	p.arms = smoothstep(0.0, 1.0, maxf(_playing, _flying)) * (1.0 - 0.6 * _stride)
+	_poise = move_toward(_poise, 1.0 if play.mode == Freestyle.Mode.STALL and play.stall_part in [&"foot", &"thigh"] else 0.0, delta / 0.4)
+	p.body *= 1.0 - 0.55 * _poise
+	p.arms *= 1.0 - 0.55 * _poise
 	var contact := inv * play.contact if cur and cur.ball == Trick.Ball.AIR else ball
 	for i in 2:
 		_foot(i, cur, t, flying, ball, contact, root, delta, p)

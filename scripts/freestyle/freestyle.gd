@@ -178,6 +178,7 @@ func draw(button: String, stroke: Vector2i, control := false) -> void:
 	if _request == null or not _request.drawn or _request.button != button:
 		_open_sheet(button, control)
 	_request.strokes.append(stroke)
+	_tap = null
 	_request.age = 0.0
 
 
@@ -1017,6 +1018,9 @@ func _catch() -> void:
 	body.ball.kicked.emit(1.2, stall_part)
 	if stall_part != &"sole":
 		touched.emit(stall_part, side, quality)
+	if stall_part in [&"foot", &"thigh"] and _clip == &"":  # on one leg, the way somebody really stands on one
+		_clip = &"balance"
+		body.avatar.gesture(_clip, side == 0)
 	_land_pending()
 
 
@@ -1034,7 +1038,7 @@ func _hold(delta: float) -> void:
 			_release_sole()
 			return
 	else:
-		var k: float = s[0] * BALANCE_SCALE[assist]
+		var k: float = s[0] * BALANCE_SCALE[assist] * minf(stall_time / 1.6, 1.0)  # time to look round first
 		var wobble := Vector2(sin(stall_time * 2.3 + side), cos(stall_time * 1.7)) * 0.5
 		_balance_v += (balance * k + wobble - _balance_v * 2.5 + Vector2(local.x, local.z) * 9.0) * delta
 		balance += _balance_v * delta

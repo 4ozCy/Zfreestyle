@@ -234,7 +234,9 @@ func test_drawing_on_a_button() -> void:
 	world.player.play.perform(&"toe_flick")
 	await seconds(0.7)
 	await _circle(touch, "trick")
-	await seconds(1.2)
+	await seconds(0.3)
+	world.player.play.perform(&"instep_juggle")  # it counts once the next touch has the ball again
+	await seconds(1.0)
 	check(done.any(func(id: StringName) -> bool: return id in [&"around_the_world", &"reverse_around_the_world"]), "a circle in the air: %s" % [done])
 	check(wrong.is_empty(), "the press that begins a drawing is not judged: %s" % [wrong])
 
