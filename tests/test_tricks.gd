@@ -175,3 +175,66 @@ func test_stall_needs_balance() -> void:
 		held[steer] = best[0]
 	check(held[true] > 5.0, "steering holds the stall (%.1f s)" % held[true])
 	check(held[false] < 4.0, "doing nothing loses it (%.1f s)" % held[false])
+
+
+## Holding the button winds up beside the ball, letting go brings foot and ball together, standing and on the run.
+func test_shots_and_passes() -> void:
+	floor_box()
+	for run: bool in [false, true]:
+		for hold: float in [0.05, 0.4, 0.9]:
+			var p := new_player()
+			var play := p.play
+			var what := "%s, held %.2f s" % ["on the run" if run else "standing", hold]
+			await seconds(0.6)
+			p.aim = Vector3.BACK
+			p.wish = Vector3.BACK if run else Vector3.ZERO
+			await seconds(1.0)
+			var gaps: Array[float] = []
+			var speed: Array[float] = []
+			p.ball.kicked.connect(func(strength: float, part: StringName) -> void:
+				if part == &"strike":
+					gaps.append((p.avatar.rig.get_skeleton().global_transform * p.avatar.rig.foot_out[play.side].origin).distance_to(p.ball.global_position))
+					speed.append(strength))
+			play.press("touch")
+			await seconds(hold)
+			if not run and hold > 0.5:
+				check(play.cur.id == &"strike" and p.avatar.rig.foot_out[play.side].origin.z < -0.4, "%s: the leg is drawn back" % what)
+			play.release("touch")
+			check(await until(func() -> bool: return not gaps.is_empty(), 0.6), "%s: the ball is hit soon" % what)
+			if gaps:
+				check(gaps[0] < 0.42, "%s: with the foot, %.2f m away" % [what, gaps[0]])
+				check((speed[0] < 7.0) == (hold < 0.1), "%s: %.1f m/s" % [what, speed[0]])
+			p.ball.free()
+			p.free()
+
+
+func test_a_wind_up_can_be_a_fake() -> void:
+	floor_box()
+	var p := new_player()
+	await seconds(1.0)
+	p.play.press("touch")
+	await seconds(0.4)
+	check(p.play.cur.id == &"strike", "winding up")
+	p.play.press("trick")
+	await seconds(0.1)
+	check(p.play.cur != null and p.play.cur.id == &"stepover" and p.play.charge < 0.0, "a trick instead")
+	await seconds(1.0)
+	p.play.release("touch")
+	await seconds(0.4)
+	check(p.play.ball_distance() < 1.5, "and the ball stays")
+	p.play.press("touch")
+	await seconds(0.4)
+	p.wish = Vector3.BACK
+	await seconds(0.1)
+	check(p.play.cur == null and p.play.charge > 0.0, "running off keeps the power")
+
+
+func test_full_power_stays_under_the_bar() -> void:
+	floor_box()
+	var p := new_player()
+	for metres: float in [5.0, 7.0, 9.0, 11.0]:
+		var top := 0.0
+		for q in p.ball.predict(90, Vector3(0, 0.11, 0), p.play.strike_velocity(Vector3.BACK, 1.0)):
+			if q.z < metres:
+				top = q.y
+		between(top, 0.5, Pitch.GOAL.y - Football.RADIUS, "height after %d metres" % metres)

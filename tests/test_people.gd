@@ -30,15 +30,14 @@ func _strike(power := 0.0) -> void:
 	var play := world.player.play
 	var to := world.partner.body.global_position if world.partner.state != Partner.State.AWAY else home
 	world.player.aim = (to - world.player.global_position).slide(Vector3.UP).normalized()
-	play._power = power
-	play.perform(&"strike")
+	play.strike(power)
 
 
 func test_a_pass_comes_back() -> void:
 	await _open(5.0)
 	var at_once := 0
 	var tricks := [0]
-	world.partner.body.play.trick_started.connect(func(t: Trick) -> void: tricks[0] += int(not t.is_basic() and t.id != &"strike"))
+	world.partner.body.play.trick_started.connect(func(t: Trick) -> void: tricks[0] += int(not t.is_basic() and t.id != &"pass"))
 	for i in 8:
 		var before: int = tricks[0]
 		var play := world.player.play

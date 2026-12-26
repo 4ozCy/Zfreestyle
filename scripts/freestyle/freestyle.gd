@@ -19,6 +19,9 @@ signal poked  ## a tackle reaches where the ball should be
 enum Mode { FREE, GROUND, AIR, STALL }
 
 const BUFFER := 0.45
+const KICKS: Array[StringName] = [&"strike", &"pass"]
+const TAP := 0.12  ## seconds the button is held for a pass; longer and the player winds up for a shot
+const FULL := 0.8  ## seconds to full power
 const LEAD := 0.10  ## ideal time between the press and the contact
 const EARLIEST := 0.55
 const WINDOWS: Array[float] = [0.045, 0.09, 0.16]  ## perfect, great, good
@@ -112,15 +115,18 @@ func press(button: String, control := false, direction := "N") -> void:
 func release(button: String) -> void:
 	_held[button] = false
 	if button == "touch" and charge >= 0.0:
-		_power = clampf(charge / 0.8, 0.0, 1.0)
+		var held := charge
 		charge = -1.0
-		perform(&"strike")
+		if cur and cur.id == &"strike":
+			_power = clampf(held / FULL, 0.0, 1.0)  # wound up already, now it swings through
+		else:
+			strike(held / FULL)
 
 
 ## Kicks the ball away at once, power 0..1.
 func strike(power: float) -> void:
-	_power = power
-	perform(&"strike")
+	_power = clampf(power, 0.0, 1.0)
+	perform(&"strike" if _power > TAP / FULL else &"pass")
 
 
 ## Reaches for the other one's ball.
@@ -197,6 +203,12 @@ func step(delta: float) -> void:
 		combo.duration += delta
 	if charge >= 0.0:
 		charge += delta
+		if _request and cur:  # any other button while winding up makes it a fake
+			cur = null
+			charge = -1.0
+		elif charge > TAP and cur == null and mode == Mode.GROUND and body.wish == Vector3.ZERO:
+			var shot_ := Tricks.get_trick(&"strike")
+			_begin(shot_, shot_.keys.foot[0][0], _pick_side(shot_, Request.new()))
 	if mate and cur == null and (mode == Mode.AIR or mode == Mode.FREE and body.wish == Vector3.ZERO):
 		var over := mate.body.global_position - body.global_position
 		body.heading = rotate_toward(body.heading, atan2(over.x, over.z), 5.0 * delta)
@@ -386,7 +398,7 @@ func _choose_ground(r: Request) -> void:
 	quality = 3 if miss < 0.2 else 2 if miss < 0.36 else 1
 	if not trick.follows.is_empty() or since_previous < 0.25:  # chained in rhythm
 		quality = mini(quality + 1, 3)
-	_begin(trick, 0.0, foot)
+	_begin(trick, -0.56 * clampf(miss - 0.15, 0.0, 0.5) if trick.id in KICKS else 0.0, foot)  # a kick on the run needs a last long step
 
 
 ## 0 = left, 1 = right. A held direction decides; otherwise the nearer or the fresher foot.
@@ -443,11 +455,23 @@ func _begin(trick: Trick, start: float, foot: int) -> void:
 func _run(delta: float) -> void:
 	var trick := cur
 	t += delta
+	if trick.id in KICKS:
+		if charge >= 0.0:
+			t = minf(t, float(trick.keys.foot[0][0]) * (1.0 - clampf((charge - TAP) / (FULL - TAP), 0.0, 1.0)) ** 2)  # the harder, the further back
+			if body.wish != Vector3.ZERO or ball_distance() > 1.7:  # off again, still charging
+				cur = null
+				return
+		elif t < 0.0:
+			t = minf(t + delta * 1.5, 0.0)
+		if not _pushed and body.aim != Vector3.ZERO:
+			body.heading = rotate_toward(body.heading, atan2(body.aim.x, body.aim.z), 11.0 * delta)
 	if trick.ball == Trick.Ball.GROUND and mode != Mode.AIR and not trick.stall:
 		if not _pushed:
-			_approach(trick, side, 4.5)
+			_approach(trick, side, 7.0 if trick.id in KICKS else 4.5)
 		else:
 			root_motion = body.wish * body.target_speed()
+			if trick.id == &"strike" and body.wish == Vector3.ZERO:  # the swing takes the body along
+				root_motion = body.global_basis.z * lerpf(0.9, 0.0, t / trick.duration)
 			root_accel = 14.0
 	for i in trick.events.size():
 		var e := trick.events[i]
@@ -577,7 +601,7 @@ func _land_pending() -> void:
 func _complete() -> void:
 	previous = cur.id
 	since_previous = 0.0
-	if cur.is_basic() or cur.id in [&"strike", &"poke"]:
+	if cur.is_basic() or cur.id in [&"strike", &"pass", &"poke"]:
 		return
 	var airborne := mode == Mode.AIR
 	var good := mode == Mode.STALL if cur.stall else body.ball.height() > 0.14 if airborne else ball_distance() < 2.1
@@ -605,9 +629,9 @@ func _strike() -> void:
 	mode = Mode.FREE
 
 
-## Tap = firm pass along the floor, full charge = lofted shot.
+## Tap = firm pass along the floor, full charge = a shot that stays under the bar.
 func strike_velocity(aim: Vector3, power: float) -> Vector3:
-	return (aim * lerpf(6.0, 19.0, power) + Vector3.UP * lerpf(0.0, 7.8, smoothstep(0.1, 1.0, power))) * body.ball.touch_strength
+	return (aim * lerpf(6.0, 19.0, power) + Vector3.UP * lerpf(0.0, 6.0, smoothstep(0.1, 1.0, power))) * body.ball.touch_strength
 
 
 # --- keeping the ball ---------------------------------------------------------------------------------

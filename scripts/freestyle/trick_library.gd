@@ -16,10 +16,23 @@ const FALLBACK := {"FS": ["FS", "F", "S", "N"], "BS": ["BS", "B", "S", "N"], "F"
 const FOOT_UP := {"t": 0.0, "do": "launch", "apex": 0.62, "to": Vector3(-0.05, FOOT.y, FOOT.z)}
 
 ## Passing, shooting and tackling use the same runner but are no tricks.
-const STRIKE := {"id": &"strike", "title": "Strike", "button": "touch", "meet": Vector3(0.10, 0.11, 0.36), "reach": 0.9, "events": [{"t": 0.13, "do": "strike"}], "duration": 0.40, "recover": 0.26,
-	"keys": {"foot": [[0.0, "s"], [0.065, "r", Vector3(0.02, 0.20, -0.30), Vector3(-0.5, 0, 0)], [0.13, "b", Vector3(0, -0.02, -0.112), Vector3(-0.25, 0.1, 0)], [0.21, "r", Vector3(-0.05, 0.34, 0.50), Vector3(0.2, 0, 0)], [0.40, "h"]],
-		"chest": [[0.0, Vector3.ZERO], [0.07, Vector3(-0.05, 0.25, 0)], [0.16, Vector3(0.20, -0.2, 0)], [0.40, Vector3.ZERO]],
-		"hand2": [[0.0, Vector3(0.36, -0.36, 0.08)], [0.08, Vector3(0.46, -0.02, 0.18)], [0.22, Vector3(0.36, -0.22, -0.15)], [0.40, Vector3(0.36, -0.36, 0.08)]]}}
+## The shot follows captured kicks (CMU 10_01 to 11_01): the other foot beside the ball, a leg drawn back to knee height, leaning back at the
+## contact, the opposite arm sweeping across. Before 0 it winds up, and waits there for as long as the button is held.
+const STRIKE := {"id": &"strike", "title": "Strike", "button": "touch", "meet": Vector3(0.20, 0.11, 0.14), "reach": 0.9, "events": [{"t": 0.17, "do": "strike"}], "duration": 0.68, "recover": 0.40,
+	"keys": {"foot": [[-0.28, "s"], [-0.12, "r", Vector3(0.20, 0.22, -0.40), Vector3(-1.2, 0.3, 0.2)], [0.0, "r", Vector3(0.19, 0.46, -0.60), Vector3(-2.0, 0.2, 0.3)], [0.07, "r", Vector3(0.26, 0.44, -0.50), Vector3(-1.9, 0.2, 0.3)],
+			[0.12, "r", Vector3(0.30, 0.27, -0.28), Vector3(-1.2, 0.3, 0)], [0.17, "b", Vector3(0, -0.03, -0.112), Vector3(-0.45, 0.3, 0)], [0.178, "r", Vector3(0.20, 0.07, 0.02), Vector3(-0.40, 0.3, 0)],
+			[0.22, "r", Vector3(0.24, 0.14, 0.46), Vector3(0.0, 0.25, 0)], [0.28, "r", Vector3(0.16, 0.36, 0.68), Vector3(0.3, 0.1, 0)], [0.36, "r", Vector3(0.02, 0.52, 0.66), Vector3(0.3, -0.1, 0)], [0.48, "r", Vector3(-0.02, 0.34, 0.46), Vector3(0.1, -0.1, 0)], [0.68, "h"]],
+		"pelvis": [[-0.28, Vector3.ZERO, Vector3.ZERO], [-0.10, Vector3(-0.02, -0.03, 0), Vector3(0.10, 0.30, -0.22)], [0.0, Vector3(-0.03, -0.05, 0.02), Vector3(-0.08, 0.32, -0.30)], [0.07, Vector3(-0.04, -0.07, 0.03), Vector3(-0.18, 0.25, -0.22)],
+			[0.17, Vector3(-0.05, -0.10, 0.02), Vector3(-0.30, 0.10, -0.02)], [0.27, Vector3(-0.05, -0.07, 0.04), Vector3(-0.30, 0.06, 0.10)], [0.42, Vector3(-0.03, -0.04, 0.03), Vector3(-0.22, -0.15, 0.10)], [0.68, Vector3.ZERO, Vector3.ZERO]],
+		"chest": [[-0.28, Vector3.ZERO], [-0.10, Vector3(0, 0, 0.25)], [0.0, Vector3(0, -0.05, 0.36)], [0.10, Vector3(0.08, 0, 0.26)], [0.17, Vector3(0.20, 0.06, 0.14)], [0.27, Vector3(0.30, 0.25, 0.10)], [0.40, Vector3(0.28, 0.45, 0.02)], [0.68, Vector3.ZERO]],
+		"hand": [[-0.28, Vector3(0.20, -0.39, 0.15)], [-0.10, Vector3(0.22, -0.12, 0.30)], [0.0, Vector3(0.28, -0.16, 0.24)], [0.17, Vector3(0.26, -0.38, 0.08)], [0.27, Vector3(0.22, -0.44, -0.06)], [0.42, Vector3(0.20, -0.44, -0.16)], [0.68, Vector3(0.20, -0.39, 0.15)]],
+		"hand2": [[-0.28, Vector3(0.20, -0.39, 0.15)], [-0.12, Vector3(0.47, -0.18, 0.02)], [0.0, Vector3(0.50, -0.07, -0.10)], [0.10, Vector3(0.46, -0.14, -0.02)], [0.17, Vector3(0.32, -0.32, 0.16)], [0.25, Vector3(0.12, -0.36, 0.30)], [0.36, Vector3(-0.10, -0.26, 0.34)], [0.50, Vector3(0.05, -0.30, 0.28)], [0.68, Vector3(0.20, -0.39, 0.15)]]}}
+const PASS := {"id": &"pass", "title": "Pass", "button": "touch", "meet": Vector3(0.13, 0.11, 0.30), "reach": 0.9, "events": [{"t": 0.15, "do": "strike"}], "duration": 0.48, "recover": 0.28,
+	"keys": {"foot": [[0.0, "s"], [0.07, "r", Vector3(0.18, 0.17, -0.34), Vector3(-0.4, 0.9, 0)], [0.15, "b", Vector3(0, -0.01, -0.115), Vector3(0.08, 1.3, 0), &"inside"], [0.157, "r", Vector3(0.07, 0.055, 0.13), Vector3(0.08, 1.3, 0)],
+			[0.24, "r", Vector3(0.05, 0.20, 0.42), Vector3(0.15, 1.1, 0)], [0.33, "r", Vector3(0.05, 0.16, 0.34), Vector3(0.1, 0.8, 0)], [0.48, "h"]],
+		"pelvis": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.08, Vector3(-0.02, -0.03, 0), Vector3(-0.10, 0.30, -0.06)], [0.18, Vector3(-0.03, -0.03, 0.02), Vector3(-0.16, 0.15, 0)], [0.48, Vector3.ZERO, Vector3.ZERO]],
+		"chest": [[0.0, Vector3.ZERO], [0.08, Vector3(-0.08, -0.18, 0.06)], [0.20, Vector3(-0.02, 0.05, 0.02)], [0.48, Vector3.ZERO]],
+		"hand": [[0.0, Vector3(0.20, -0.39, 0.15)], [0.08, Vector3(0.26, -0.30, 0.22)], [0.20, Vector3(0.30, -0.36, -0.08)], [0.44, Vector3(0.20, -0.39, 0.15)]], "hand2": [[0.0, Vector3(0.20, -0.39, 0.15)], [0.08, Vector3(0.42, -0.20, -0.06)], [0.20, Vector3(0.26, -0.28, 0.24)], [0.44, Vector3(0.20, -0.39, 0.15)]]}}
 const POKE := {"id": &"poke", "title": "Tackle", "button": "touch", "meet": Vector3(0.12, 0.11, 0.62), "reach": 1.2, "events": [{"t": 0.13, "do": "poke"}], "duration": 0.62, "recover": 0.24,
 	"keys": {"foot": [[0.0, "s"], [0.06, "r", Vector3(0.10, 0.12, 0.10), Vector3(0.1, 0.2, 0)], [0.13, "r", Vector3(0.10, 0.06, 0.74), Vector3(0.35, 0.25, 0.1)], [0.30, "r", Vector3(0.12, 0.02, 0.66), Vector3(0.3, 0.25, 0.1)], [0.62, "h"]],
 		"pelvis": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.13, Vector3(0.02, -0.13, 0.16), Vector3(0.05, 0.2, 0)], [0.32, Vector3(0.02, -0.12, 0.12), Vector3(0.08, 0.15, 0)], [0.62, Vector3.ZERO, Vector3.ZERO]],
@@ -31,7 +44,7 @@ var by_id := {}
 
 
 func _ready() -> void:
-	for t in _juggling() + _aerial() + _body() + _flicks() + _ground() + [STRIKE, POKE]:
+	for t in _juggling() + _aerial() + _body() + _flicks() + _ground() + [STRIKE, PASS, POKE]:
 		var trick := Trick.new()
 		for k: String in t:
 			assert(k in trick, "unknown trick field " + k)
@@ -40,7 +53,7 @@ func _ready() -> void:
 			else:
 				trick[k] = t[k]
 		by_id[trick.id] = trick
-		if not t in [STRIKE, POKE]:
+		if not t in [STRIKE, PASS, POKE]:
 			all.append(trick)
 
 

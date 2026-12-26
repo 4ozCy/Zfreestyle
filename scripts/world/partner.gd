@@ -229,7 +229,7 @@ func _play() -> void:
 	if rng.randf() < 0.55:
 		var tricks := IN_THE_AIR if in_air or together or rng.randf() < 0.3 else ON_THE_GROUND
 		routine.assign(tricks[rng.randi() % tricks.size()])
-	routine.append(&"instep_juggle" if together else &"strike")
+	routine.append(&"instep_juggle" if together else &"pass")
 	_enter(State.PLAY)
 	bot.start(routine)
 

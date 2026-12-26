@@ -32,7 +32,7 @@ func _physics_process(_delta: float) -> void:
 		_wait = ball.fall(FOOT_HEIGHT).w - Freestyle.LEAD
 	if play.charge > 0.12:
 		var aim := play.body.aim if play.body.aim != Vector3.ZERO else play.body.global_basis.z
-		var power := clampf(play.charge / 0.8, 0.0, 1.0)
+		var power := clampf(play.charge / Freestyle.FULL, 0.0, 1.0)
 		_path = ball.predict(70, ball.global_position, play.shot.call(power, true) if play.shot.is_valid() else play.strike_velocity(aim, power))
 	var duel := runner.objective as Duel
 	_legs = duel.legs(1) + Vector3.UP * 0.12 if duel and duel.owner == 0 and duel.panna_on(0) else Vector3.INF
@@ -81,7 +81,7 @@ func _draw() -> void:
 			break
 		draw_circle(camera.unproject_position(_path[i]), 3.0 - i * 0.03, Color(Ui.TEXT, 0.75 - i * 0.008), true, -1.0, true)
 	if play.charge > 0.12:
-		draw_arc(c, r + 8.0, -PI / 2, -PI / 2 + TAU * clampf(play.charge / 0.8, 0.02, 1.0), 40, Ui.ACCENT, 5.0, true)
+		draw_arc(c, r + 8.0, -PI / 2, -PI / 2 + TAU * clampf(play.charge / Freestyle.FULL, 0.02, 1.0), 40, Ui.ACCENT, 5.0, true)
 
 
 ## The dot shows where the ball is slipping, seen from the camera; steer against it.
