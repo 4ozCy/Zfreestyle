@@ -120,6 +120,7 @@ func home() -> Vector3:
 func set_distance(far: float) -> void:
 	_pause = 1 if far < 9.0 else 2 if far < 22.0 else 4
 	Wardrobe.shade(avatar.outfit(), far < 25.0)
+	avatar.life.active = far < 12.0
 
 
 func leave() -> void:

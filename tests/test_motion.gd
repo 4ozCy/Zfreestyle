@@ -34,6 +34,39 @@ func test_no_joint_flips_in_tricks() -> void:
 		check(_worst[name] < LIMIT, "%s: a leg turns %d degrees in one frame" % [name, _worst[name]])
 
 
+func test_knees_stay_below_the_chest() -> void:
+	floor_box()
+	var p := new_player()
+	bot(p, [&"around_the_world"])
+	var rig := p.avatar.rig
+	var sk := rig.get_skeleton()
+	var highest: Array[float] = [-1.0]
+	rig.modification_processed.connect(func() -> void:
+		var hips := sk.get_bone_global_pose(sk.find_bone("Hips"))
+		var up := hips.basis * sk.get_bone_global_rest(sk.find_bone("Hips")).basis.inverse() * Vector3.UP
+		for side: String in ["Left", "Right"]:
+			var thigh := sk.get_bone_global_pose(sk.find_bone(side + "LowerLeg")).origin - sk.get_bone_global_pose(sk.find_bone(side + "UpperLeg")).origin
+			highest[0] = maxf(highest[0], thigh.dot(up)))
+	await seconds(5)
+	check(highest[0] > 0.0 and highest[0] < BodyRig.KNEE_TOP + 0.10, "a knee gets %.2f m above the hip" % highest[0])
+
+
+func test_people_blink_and_breathe() -> void:
+	floor_box()
+	var p := new_player()
+	var sk := p.avatar.rig.get_skeleton()
+	var lids := sk.find_bone("Lids")
+	var chest := sk.find_bone("UpperChest")
+	var seen: Array[float] = [0.0, INF, -INF]
+	p.avatar.life.modification_processed.connect(func() -> void:
+		seen[0] = maxf(seen[0], sk.get_bone_pose_rotation(lids).angle_to(sk.get_bone_rest(lids).basis.get_rotation_quaternion()))
+		seen[1] = minf(seen[1], sk.get_bone_pose_scale(chest).z + sk.get_bone_pose_rotation(chest).x)
+		seen[2] = maxf(seen[2], sk.get_bone_pose_scale(chest).z + sk.get_bone_pose_rotation(chest).x))
+	await seconds(9)
+	check(seen[0] > 0.4, "the eyes close, by %.2f" % seen[0])
+	check(seen[2] - seen[1] > 0.002, "the chest moves, by %.4f" % (seen[2] - seen[1]))
+
+
 func test_no_joint_flips_on_the_move() -> void:
 	floor_box()
 	var p := new_player()

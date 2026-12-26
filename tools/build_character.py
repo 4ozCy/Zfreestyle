@@ -38,13 +38,13 @@ def person(sex, muscle=.35, extra=(), **races):
 
 # name, picture of the skin, eyebrows, targets
 FACES = [
-    ("M1", "ML", 1, person("male", caucasian=.55, african=.45, extra=[("head/head-oval", .5), ("chin/chin-width-incr", .3)])),
+    ("M1", "ML", 12, person("male", caucasian=.55, african=.45, extra=[("head/head-oval", .5), ("chin/chin-width-incr", .3)])),
     ("M2", "MD", 9, person("male", african=1, extra=[("head/head-square", .5), ("nose/nose-width2-decr", .3)])),
     ("M3", "ML", 4, person("male", asian=.8, caucasian=.2, extra=[("head/head-diamond", .4), ("nose/nose-hump-incr", .2)])),
     ("M4", "MB", 11, person("male", caucasian=1, extra=[("head/head-rectangular", .5), ("chin/chin-prominent-incr", .3), ("nose/nose-hump-incr", .4)])),
-    ("F1", "FL", 6, person("female", caucasian=.6, african=.4, extra=[("head/head-oval", .6), ("mouth/mouth-lowerlip-volume-incr", .3)])),
-    ("F2", "FD", 6, person("female", african=1, extra=[("head/head-oval", .4), ("cheek/l-cheek-bones-incr", .4), ("cheek/r-cheek-bones-incr", .4)])),
-    ("F3", "FL", 8, person("female", asian=.9, caucasian=.1, extra=[("head/head-round", .3)])),
+    ("F1", "FL", 2, person("female", caucasian=.6, african=.4, extra=[("head/head-oval", .6), ("mouth/mouth-lowerlip-volume-incr", .3)])),
+    ("F2", "FD", 3, person("female", african=1, extra=[("head/head-oval", .4), ("cheek/l-cheek-bones-incr", .4), ("cheek/r-cheek-bones-incr", .4)])),
+    ("F3", "FL", 4, person("female", asian=.9, caucasian=.1, extra=[("head/head-round", .3)])),
     ("F4", "FL", 8, person("female", caucasian=1, extra=[("nose/nose-scale-depth-decr", .4), ("nose/nose-point-up", .4), ("chin/chin-triangle", .3)])),
 ]
 SKINS = {"ML": "young_caucasian_male/young_lightskinned_male_diffuse.png", "MD": "young_african_male/young_darkskinned_male_diffuse.png",
@@ -299,7 +299,7 @@ def build_limbs(body, cells, other):
     whole = decimated(side((x > .270) & ~palm & (y > 1.33), *cells["arm"]).join(hand).welded(), .42, True)
     whole.v -= whole.normals() * (step(.325, .305, np.abs(whole.v[:, 0])) * .007)[:, None]
     legs = side((x > 0) & (y > .10) & (y < .72) & (x < .4), *cells["leg"])
-    legs.v -= legs.normals() * (step(.57, .62, legs.v[:, 1]) * .010)[:, None]
+    legs.v -= legs.normals() * (step(.57, .62, legs.v[:, 1]) * .016)[:, None]
     return {"Arms": whole, "Shoulders": chest, "Hands": decimated(hand, .36), "Legs": decimated(legs, .7)}
 
 
@@ -327,7 +327,7 @@ def strands(folder, size, dark=1.0, sharp=1.0):
     solid = im[..., 3] > .5
     shade = np.where(solid, lum / max(np.mean(lum[solid]), 1e-3), 1.0)
     shade = atlas.spread(np.clip(shade, .12, 3), solid) ** .8 * dark
-    small = atlas.cut(np.dstack([atlas.keep(shade), np.zeros_like(shade), np.zeros_like(shade), np.clip((im[..., 3] - .5) * sharp + .5, 0, 1)]), (0, 0, 1, 1), size)
+    small = atlas.cut(np.dstack([atlas.keep(shade), np.zeros_like(shade), np.zeros_like(shade), np.clip(im[..., 3] * sharp, 0, 1)]), (0, 0, 1, 1), size)
     small[..., 1:3] = 0
     return small
 
@@ -356,6 +356,8 @@ def build_heads(ref, cells, shirts):
         v = ref.v * s + body.v * (1 - s)
         base = body_piece(body, head, cells[skin], v)
         tuck(base, shirts[name[0] == "F"])
+        covered = base.v[:, 1] - hairline(np.arctan2(base.v[:, 2] - .015, base.v[:, 0]))
+        base.v -= base.normals() * (step(.012, .030, covered) * .007)[:, None]  # or it shines through the coarse hair of people far away
         lids = body.w[:, body.names.index("Lids")]
         base = base.join(body_piece_flat(body, teeth, cells["white"], v))
         e = hung(eyes, body, cells["eye"], "Plain")
@@ -366,6 +368,7 @@ def build_heads(ref, cells, shirts):
             brows[brow] = KIT.cell(128, 128)
             brows[brow].put(strands(f"{MH}/data/eyebrows/eyebrow{brow:03d}", (128, 128), .45, 2.2))
         cut = hung(Garment(f"eyebrows/eyebrow{brow:03d}"), body, brows[brow], "Hair")
+        cut.v += (v - body.v)[cKDTree(body.v).query(cut.v)[1]]  # the skull is that of all heads
         cut.v += cut.normals() * np.sign((cut.normals() * [0, 0, 1]).sum()) * .0016
         l = hung(Garment("eyelashes/eyelashes02"), body, lash, "Hair")
         near = cKDTree(body.v[lids > 0]).query(l.v)[1]
@@ -632,6 +635,7 @@ def build_bottoms(bodies):
     dress(suit.cell, at, shade, stripe, tilt(suit.normal, atlas.bumps(grain, .10)))
     for tail, body in bodies.items():
         long = suit.piece(body, "Bottom")
+        long.v -= long.normals() * [1, 0, 1] * (step(.94, .99, long.v[:, 1]) * .014)[:, None]  # the waist stays under a swinging shirt
         c = long.v
         low = step(.50, .16, c[:, 1])
         cuff = step(.185, .150, c[:, 1])

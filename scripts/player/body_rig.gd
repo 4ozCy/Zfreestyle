@@ -14,6 +14,8 @@ const ANKLE := 0.085
 const LEG := (THIGH + SHIN) * 0.985  ## a standing leg is never locked straight
 const SLACK := 0.26  ## metres the clip may get ahead of a pinned foot before it takes another step
 const TOUCH := 0.145  ## ball radius and half a shoe, minus a little squeeze
+const FASTEST := 18.0  ## metres per second a foot can do, about a hard kick
+const KNEE_TOP := 0.13  ## metres a knee gets above the hip, a little more on the way up
 const SOFT := 0.03  ## the last centimetres of reach are eased, a knee that snaps straight looks broken
 ## Points on the shoe relative to the ankle, for the left foot (x mirrors for the right).
 const PATCH := {
@@ -78,6 +80,7 @@ var _target: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _slip: Array[Spring] = [Spring.new(), Spring.new()]  ## what is left of the previous motion after such a change
 var _twist: Array[Spring] = [Spring.new(), Spring.new()]
 var _knee: Array[float] = [0.0, 0.0]  ## eased knee_out
+var _open: Array[float] = [0.0, 0.0]  ## radians each knee is turned out to stay below the chest
 var _foot_speed: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _foot_spin: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 
@@ -126,6 +129,7 @@ func stance_foot(i: int, root: Transform3D) -> Transform3D:
 ## Tells the rig that this foot gets a new target: the old motion then fades out instead of being cut off.
 func release_foot(i: int) -> void:
 	_jump[i] = true
+	_lock[i] = Vector3.INF
 
 
 func _carry_over(i: int, f: Transform3D, delta: float) -> Transform3D:
@@ -147,6 +151,7 @@ func _carry_over(i: int, f: Transform3D, delta: float) -> Transform3D:
 	if left.length() > 0.001:
 		f.basis = Basis(left.normalized(), left.length()) * f.basis
 	f.origin = _beside_ball(f, ground[i])
+	f.origin = foot_out[i].origin.move_toward(f.origin, FASTEST * delta)
 	_foot_speed[i] = ((f.origin - foot_out[i].origin) / delta).limit_length(9.0)
 	_foot_spin[i] = (turn_between(foot_out[i].basis, f.basis) / delta).limit_length(20.0)
 	foot_out[i] = f
@@ -233,8 +238,8 @@ func _process_modification_with_delta(delta: float) -> void:
 		_look(sk, root, p, delta)
 	for i in 2:
 		_knee[i] = lerpf(_knee[i], p.knee_out[i] * p.foot_weight[i], 1.0 - exp(-18.0 * delta))
-	_leg(sk, 0, &"LeftUpperLeg", &"LeftLowerLeg", &"LeftFoot", feet[0], p)
-	_leg(sk, 1, &"RightUpperLeg", &"RightLowerLeg", &"RightFoot", feet[1], p)
+	_leg(sk, 0, &"LeftUpperLeg", &"LeftLowerLeg", &"LeftFoot", feet[0], delta)
+	_leg(sk, 1, &"RightUpperLeg", &"RightLowerLeg", &"RightFoot", feet[1], delta)
 	for i in 2:
 		foot_world[i] = root * feet[i].origin
 	if p.stance > 0.0:
@@ -307,9 +312,9 @@ func _locked(i: int, f: Transform3D, root: Transform3D) -> Transform3D:
 	var down := contact[i] and grounded and pose.stance < 0.5
 	if down and _lock[i] == Vector3.INF:
 		var here := root * (foot_out[i] * at + _foot_speed[i] * get_process_delta_time())
-		var late := (here - ball_at).slide(Vector3.UP).length()
-		_jump[i] = late > 0.015 and late < SLACK * 0.7  # still on its way to the clip's foot: it stands where it is
-		_lock[i] = here if _jump[i] else ball_at
+		var late := (here - ball_at).slide(Vector3.UP)  # still on its way to the clip's foot: it stands where it is, or nearly
+		_jump[i] = _jump[i] or late.length() > 0.015
+		_lock[i] = ball_at + late.limit_length(SLACK * 0.7)
 		_lock_yaw[i] = yaw
 	elif _lock[i] != Vector3.INF and (not down or (_lock[i] - ball_at).slide(Vector3.UP).length() > SLACK or absf(angle_difference(yaw, _lock_yaw[i])) > 0.7):
 		_lock[i] = Vector3.INF
@@ -339,7 +344,26 @@ static func _joint(a: Vector3, c: Vector3, l1: float, l2: float, pole: Vector3) 
 	return a + u * along + side * sqrt(maxf(l1 * l1 - along * along, 0.0))
 
 
-func _leg(sk: Skeleton3D, i: int, up: StringName, low: StringName, foot: StringName, f: Transform3D, p: Pose) -> void:
+## A thigh does not go far above level: when the foot is that high, the knee turns out instead.
+func _below_chest(i: int, knee: Vector3, hip: Vector3, down: Vector3, pelvis: Basis, delta: float) -> Vector3:
+	var along := (knee - hip).dot(down)
+	var bow := knee - hip - down * along
+	var r := bow.length()
+	if r < 0.01:
+		return knee
+	var front := bow / r
+	var out := down.cross(front)
+	out *= signf(out.dot(pelvis.x) * SIDE[i])
+	var turn := 0.0
+	if (knee - hip).dot(pelvis.y) > KNEE_TOP:
+		var tilt := Vector2(front.dot(pelvis.y), out.dot(pelvis.y))
+		var level := (KNEE_TOP - along * down.dot(pelvis.y)) / r
+		turn = clampf(tilt.angle() + acos(clampf(level / tilt.length(), -1.0, 1.0)), 0.0, 1.25)
+	_open[i] = lerpf(_open[i], turn, 1.0 - exp(-60.0 * delta))
+	return hip + down * along + (front * cos(_open[i]) + out * sin(_open[i])) * r
+
+
+func _leg(sk: Skeleton3D, i: int, up: StringName, low: StringName, foot: StringName, f: Transform3D, delta: float) -> void:
 	var hip := sk.get_bone_global_pose(_b[up]).origin
 	var reach := f.origin - hip
 	var easy := THIGH + SHIN - SOFT
@@ -351,6 +375,7 @@ func _leg(sk: Skeleton3D, i: int, up: StringName, low: StringName, foot: StringN
 	var pole := (Quaternion(-pelvis.y.normalized(), down) * pelvis.z * 0.6 + down.cross(f.basis.x) * 0.6).normalized()
 	pole = pole.rotated(down, -SIDE[i] * _knee[i])
 	var knee := _joint(hip, f.origin, THIGH, SHIN, pole)
+	knee = _below_chest(i, knee, hip, down, pelvis, delta)
 	var a := (knee - hip)
 	var c := (f.origin - knee)
 	var face := a.normalized() - c.normalized() + pole * 0.05

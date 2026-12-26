@@ -171,7 +171,11 @@ func _dribble_foot(i: int, ball: Vector3, delta: float, p: BodyRig.Pose) -> floa
 	var near := 0.0
 	if i == d.foot and _playing < 0.5 and play.mode == Freestyle.Mode.GROUND and ball.length() < 1.1:
 		near = maxf(smoothstep(0.14, 0.0, d.next_touch), smoothstep(0.16, 0.03, d.since_touch))
-	_touching[i] = move_toward(_touching[i], near, delta / 0.09)
+	if _touching[i] > 0.0 and rig.contact[i] and (near <= 0.0 or d.since_touch > 0.02 and d.since_touch < d.next_touch):  # comes down where it is after the touch
+		_touching[i] = 0.0
+		rig.release_foot(i)
+	else:
+		_touching[i] = move_toward(_touching[i], near, delta / 0.09)
 	var w := smoothstep(0.0, 1.0, _touching[i])
 	if w <= 0.0:
 		return 0.0
@@ -247,6 +251,10 @@ func _torso(cur: Trick, t: float, inv: Transform3D, delta: float, p: BodyRig.Pos
 			pelvis_rot.y += BodyRig.SIDE[i] * -0.10 * lift
 			chest.z -= BodyRig.SIDE[i] * 0.07 * lift
 			chest.y += BodyRig.SIDE[i] * 0.16 * lift
+			var high := smoothstep(0.45, 0.95, p.foot_xf[i].origin.y) * p.foot_weight[i]  # the body leans back against a leg that goes up
+			pelvis_rot.x -= 0.10 * high
+			chest.x -= 0.10 * high
+			pelvis.z += 0.03 * high
 			hands[1 - i] += Vector3(0.02, 0.09, 0.09) * lift
 			hands[i] += Vector3(0.10, 0.03, -0.20) * lift
 	if cur and cur.ball == Trick.Ball.GROUND:
@@ -277,6 +285,11 @@ func _torso(cur: Trick, t: float, inv: Transform3D, delta: float, p: BodyRig.Pos
 			hands[1].y -= b.x * 0.22
 			hands[0].z -= b.y * 0.15
 			hands[1].z -= b.y * 0.15
+	# nobody balances without moving
+	var drift := Vector3(sin(_clock * 1.7), sin(_clock * 2.3 + 1.0), sin(_clock * 1.1 + 2.0))
+	chest += Vector3(drift.y, drift.z, drift.x) * 0.018
+	hands[0] += drift * 0.022
+	hands[1] += Vector3(drift.z, drift.x, drift.y) * 0.022
 	# loose arms: they lag behind the body and float up when it drops
 	var drag := (inv.basis * _motion.speed).limit_length(14.0) * -0.005
 	for i in 2:
