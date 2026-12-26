@@ -43,6 +43,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	_hold(sk, delta)
 	if avatar.outfit():
 		_hang(sk, delta)
+	_touch_down(sk)
 
 
 func _turn(sk: Skeleton3D, bone: String, axis: Vector3, angle: float) -> void:
@@ -109,3 +110,16 @@ func _hang(sk: Skeleton3D, delta: float) -> void:
 		_cloth.speed = Vector3.ZERO
 	var behind := _cloth.step(chest, 5.5, 0.32, delta) - chest
 	avatar.outfit().set_instance_shader_parameter(&"swing", (root.basis.inverse() * behind * 0.55).limit_length(TRAIL))
+
+
+## The dark under the feet.
+func _touch_down(sk: Skeleton3D) -> void:
+	var root := sk.get_global_transform_interpolated()
+	var l := root * sk.get_bone_global_pose(_b.LeftFoot) * Vector3(0, 0, 0.06)
+	var r := root * sk.get_bone_global_pose(_b.RightFoot) * Vector3(0, 0, 0.06)
+	avatar.contact.set_instance_shader_parameter(&"feet", Vector4(l.x, l.z, r.x, r.z))
+	avatar.contact.set_instance_shader_parameter(&"near", Vector3(_close(l), _close(r), avatar.floor_y))
+
+
+func _close(foot: Vector3) -> float:
+	return smoothstep(0.45, 0.10, foot.y - avatar.floor_y)

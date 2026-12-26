@@ -5,6 +5,7 @@ extends Node3D
 signal stage_cleared(text: String)
 signal stumbled(text: String)  ## a drop that did not end the run
 signal announced(title: String, line: String, color: Color)
+signal shown(what: StringName)  ## for the boards round the pitch, one of Pitch.SHOWS
 signal moment(mine: bool)  ## something worth seeing again
 
 enum State { IDLE, READY, RUNNING, DONE }

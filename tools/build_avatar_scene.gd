@@ -1,5 +1,5 @@
 extends SceneTree
-## Generates scenes/player/avatar.tscn (model, BodyRig, Life and the hair that swings).
+## Generates scenes/player/avatar.tscn (model, BodyRig, Life, the hair that swings and the dark under the feet).
 ## Run: godot --headless -s tools/build_avatar_scene.gd
 
 
@@ -33,6 +33,16 @@ func _init() -> void:
 	for node: Node in [rig, life, hair]:
 		sk.add_child(node)
 		node.owner = root
+	var contact := MeshInstance3D.new()
+	contact.name = "Contact"
+	contact.mesh = PlaneMesh.new()
+	contact.mesh.size = Vector2.ONE
+	contact.material_override = ShaderMaterial.new()
+	contact.material_override.shader = load("res://assets/materials/contact.gdshader")
+	contact.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	contact.custom_aabb = AABB(Vector3(-1.5, -1.5, -1.5), Vector3(3, 3, 3))
+	root.add_child(contact)
+	contact.owner = root
 
 	var ps := PackedScene.new()
 	ps.pack(root)

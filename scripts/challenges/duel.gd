@@ -218,8 +218,10 @@ func _goal(who: int) -> void:
 	_ball.linear_velocity *= 0.15  # the net
 	if not _through.is_empty() and _through.by == who:
 		pannas[who] += 1
+		_runner.shown.emit(&"panna")
 		_add(who, 2, "In, through the legs!")
 	else:
+		_runner.shown.emit(&"goal")
 		_add(who, 1, "Goal" if who == 0 else "%s scores" % name)
 	if not done() and not _verdict:
 		bodies[who].avatar.gesture(&"cheer")
@@ -386,6 +388,7 @@ func _count_panna(delta: float) -> void:
 		var who: int = _through.by
 		_through = {}
 		pannas[who] += 1
+		_runner.shown.emit(&"panna")
 		_add(who, 2, "Panna!" if who == 0 else "Through your legs")
 
 

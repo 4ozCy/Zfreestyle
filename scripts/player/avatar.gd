@@ -10,9 +10,11 @@ const LOOPS: Array[StringName] = [&"hands_hips", &"talk", &"listen", &"cheer", &
 @onready var model: Node3D = $Freestyler
 @onready var rig: BodyRig = $Freestyler/Freestyler/Skeleton3D/BodyRig
 @onready var life: Life = $Freestyler/Freestyler/Skeleton3D/Life
+@onready var contact: MeshInstance3D = $Contact
 @onready var hair: SpringBoneSimulator3D = $Freestyler/Freestyler/Skeleton3D/Hair
 
 var motion := MotionPlayer.new()
+var floor_y := 0.0
 var _bones: PackedInt32Array = []
 var _on_floor := true
 var _stood: Array[bool] = [true, true]
@@ -38,6 +40,7 @@ func outfit() -> MeshInstance3D:
 
 ## Where the flat shadow falls.
 func stand_on(point: Vector3, normal := Vector3.UP) -> void:
+	floor_y = point.y
 	if _outfit:
 		_outfit.set_instance_shader_parameter(&"ground", Vector4(normal.x, normal.y, normal.z, normal.dot(point)))
 

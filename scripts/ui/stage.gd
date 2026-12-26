@@ -32,7 +32,7 @@ func _ready() -> void:
 	var rim := DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-18, -150, 0)
 	rim.light_color = Color("ff9a70")
-	rim.light_energy = 0.4
+	rim.light_energy = 0.4 if Phone.driver() == "Vulkan" else 0.06  # OpenGL adds a second light to the finished colours
 	rim.light_cull_mask = 1  # not the floor
 	view.add_child(rim)
 	var floor_body := StaticBody3D.new()

@@ -37,6 +37,15 @@ float on_back(vec2 uv) {
 	return textureGrad(sheets, vec3(cell, 1.0), dFdx(uv) * BACK.zw * DIGIT, dFdy(uv) * BACK.zw * DIGIT).g;
 }
 
+// The sheets hold the root of half the shade. OpenGL counts in finished colours, where that already is the shade.
+vec3 shaded(vec3 s) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return s * 2.0;
+#else
+	return s * s * 4.0;
+#endif
+}
+
 void paint(vec2 uv, out vec4 sheet, out vec3 color, out float rough) {
 	bool kit = slot > 1;
 	sheet = texture(sheets, vec3(uv, kit ? 1.0 : 0.0));
@@ -45,10 +54,10 @@ void paint(vec2 uv, out vec4 sheet, out vec3 color, out float rough) {
 		if (slot == TOP) {
 			other = max(max(other, sheet.b * stripes), on_back(uv));
 		}
-		color = mix(tone.rgb, second.rgb, other) * sheet.r * sheet.r * 4.0;
+		color = mix(tone.rgb, second.rgb, other) * shaded(sheet.rrr);
 		rough = mix(tone.a, second.a, other);
 	} else {
-		color = tone.rgb * sheet.rgb * sheet.rgb * 4.0;
+		color = tone.rgb * shaded(sheet.rgb);
 		rough = tone.a;
 	}
 }
@@ -65,5 +74,5 @@ void light() {
 		float across = dot(normalize(strand), normalize(VIEW + LIGHT));
 		shine = pow(max(1.0 - across * across, 0.0), 40.0) * length(strand) * smoothstep(-0.2, 0.6, n);
 	}
-	SPECULAR_LIGHT += (slot == 2 ? tone.rgb * 0.4 + 0.03 : vec3(1.0)) * shine * clamp(n * 4.0, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
+	SPECULAR_LIGHT += (slot == 2 ? tone.rgb * 0.16 + 0.02 : vec3(1.0)) * shine * clamp(n * 4.0, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
 }

@@ -21,19 +21,29 @@ const LINE := Color("f2f4f1")
 const WALL := Color("34475a")
 const NETTING := Color("212c37")
 const STEEL := Color("4a5a68")
-const SEATS := [Color("3a4a5a"), Color("435565")]
-const SHIRTS := [Color("8b4a3a"), Color("39606b"), Color("8a7a5c"), Color("4d5a68"), Color("6d6f73"), Color("2f3c49")]
+const STEPS := [Color("313f4d"), Color("394959")]
 const LAMPS := [Vector2(-5, -16), Vector2(-5, -8), Vector2(-5, 0), Vector2(-5, 8), Vector2(-5, 16), Vector2(5, -16), Vector2(5, -8), Vector2(5, 0), Vector2(5, 8), Vector2(5, 16)]
 const LAMP_HEIGHT := 8.2
 const HALL := Vector3(21.0, 10.5, 31.0)  ## from the middle to the walls, and up to the roof
-const MARKING := preload("res://assets/materials/marking.tres")
-const WORDS := ["ZFREESTYLE", "KEEP IT UP", "NUTMEG NIGHT", "ZFREESTYLE", "LEFT RIGHT LEFT", "BALL FIRST"]
+const ROWS := 5
+const SEAT := 0.62
+const FULL := 0.78  ## share of the seats that are taken
+const SHOWS := {&"goal": 5, &"panna": 6, &"winner": 7}  ## layers of the LED boards, tools/build_hall.py
+const FLOOR := preload("res://assets/materials/floor.tres")
+const LED := preload("res://assets/materials/led.tres")
+const PEOPLE := preload("res://assets/materials/crowd.tres")
 
 var _marks := SurfaceTool.new()
+var _ground := SurfaceTool.new()
+var _boards := SurfaceTool.new()
+var _people := SurfaceTool.new()
+var _excited: Tween
+var _announcing: Tween
 
 
 func _ready() -> void:
-	_marks.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for part: SurfaceTool in [_marks, _ground, _boards, _people]:
+		part.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var floor_ := StaticBody3D.new()
 	floor_.collision_mask = 0
 	floor_.physics_material_override = preload("res://assets/materials/surfaces/court.tres")
@@ -46,9 +56,37 @@ func _ready() -> void:
 		_goal(z * SIZE.y / 2.0, GOAL, PALE, RED)
 	_fence()
 	_benches()
-	_stand()
+	for side: Array in [[0.0, SIZE.y], [PI / 2.0, SIZE.x], [PI, SIZE.y], [-PI / 2.0, SIZE.x]]:
+		_stand(side[0], side[1])
 	_hall()
-	_marks.commit(_show()).surface_set_material(2, MARKING)
+	var mesh := _show()
+	for part: Array in [[_ground, FLOOR], [_marks, preload("res://assets/materials/marking.tres")], [_boards, LED], [_people, PEOPLE]]:
+		part[0].commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, part[1])
+	announce(&"", 0.0)
+	cheer(0.0)
+
+
+## Everybody in the stands with something to cheer about: how many get up, 0..1.
+func cheer(share: float, seconds := 3.5) -> void:
+	if _excited:
+		_excited.kill()
+	PEOPLE.set_shader_parameter(&"cheer", share)
+	if share > 0.0:
+		_excited = create_tween()
+		_excited.tween_interval(seconds * 0.6)
+		_excited.tween_property(PEOPLE, ^"shader_parameter/cheer", 0.0, seconds * 0.4)
+
+
+## One of SHOWS on all boards for a while.
+func announce(what: StringName, seconds := 5.0) -> void:
+	if _announcing:
+		_announcing.kill()
+	for m: ShaderMaterial in [LED, FLOOR]:
+		m.set_shader_parameter(&"announced", SHOWS.get(what, -1))
+	if what in SHOWS:
+		_announcing = create_tween()
+		_announcing.tween_callback(announce.bind(&"", 0.0)).set_delay(seconds)
 
 
 ## Whether the ball is in one of the goals: -1 the far one, 1 the near one, 0 none.
@@ -77,7 +115,14 @@ func _floor() -> void:
 			var inside := x >= -w and x < w and z >= -l and z < l
 			var color := COURT if inside else APRON
 			color = color.lightened(0.022) if (x + z) % 2 else color
-			_face(Vector3(x, 0, z), Vector3(x + 1, 0, z), Vector3(x + 1, 0, z + 1), Vector3(x, 0, z + 1), color)
+			_tile([Vector2(x, z), Vector2(x + 1, z), Vector2(x + 1, z + 1), Vector2(x, z + 1)], color)
+
+
+func _tile(corners: Array[Vector2], color: Color, y := 0.0) -> void:
+	for i: int in [0, 1, 2, 0, 2, 3]:
+		var at := _on(corners[i], y)
+		_ground.set_color(_lit(color, _light(at)))
+		_ground.add_vertex(at)
 
 
 func _markings() -> void:
@@ -96,7 +141,7 @@ func _markings() -> void:
 		edge.append_array(_arc(Vector2(half, s * l), 6.0, s * -PI / 2.0, 0.0, 32))
 		var middle := Vector2(0, s * l)
 		for i in edge.size() - 1:
-			_face(_on(edge[i], 0.006), _on(edge[i + 1], 0.006), _on(middle, 0.006), _on(middle, 0.006), AREA)
+			_tile([edge[i], edge[i + 1], middle, middle], AREA, 0.006)
 		_line(edge)
 		_spot(Vector2(0, s * (l - 6.0)), 0.08)
 		_spot(Vector2(0, s * (l - 10.0)), 0.08)
@@ -146,53 +191,43 @@ func _spot(at: Vector2, radius: float) -> void:
 		_face(_on(ring[i], 0.012), _on(ring[i + 1], 0.012), _on(at, 0.012), _on(at, 0.012), LINE)
 
 
-## Boards with a net above them. Every panel is painted, some have something to say.
+## LED boards with a net above them.
 func _fence() -> void:
-	const PANEL := 4.0
 	const CORNER := 3.0
+	const GAP := 4.0  ## metres of net between two posts
 	var w := SIZE.x / 2.0 + ROOM
 	var l := SIZE.y / 2.0 + ROOM
 	var ring: Array[Vector2] = [Vector2(-w, -l + CORNER), Vector2(-w + CORNER, -l), Vector2(w - CORNER, -l), Vector2(w, -l + CORNER), Vector2(w, l - CORNER), Vector2(w - CORNER, l), Vector2(-w + CORNER, l), Vector2(-w, l - CORNER)]
-	var said := 0
 	for i in 8:
 		var a := ring[i]
-		var way := ring[(i + 1) % 8] - a
+		var b := ring[(i + 1) % 8]
+		var way := b - a
 		var turn := atan2(way.x, way.y)
-		var middle := a + way / 2.0
+		var middle := (a + b) / 2.0
 		_wall(_on(middle, BOARD / 2.0), Vector3(0.12, BOARD, way.length() + 0.1), turn)
 		_wall(_on(middle, (BOARD + HALL.y) / 2.0), Vector3(0.12, HALL.y - BOARD, way.length() + 0.1), turn, _netting)
-		var n := roundi(way.length() / PANEL)
+		var n := roundi(way.length() / GAP)
 		for k in n:
 			var from := a + way * k / n
 			var to := a + way * (k + 1) / n
 			_net(_on(from, BOARD), _on(to, BOARD), _on(to, FENCE), _on(from, FENCE), NETTING, 0.5)
-			var at := a + way * ((k + 0.5) / n)
-			var color: Color = NAVY if n == 1 or k % 3 == 1 else APRON.darkened(0.25) if k % 3 == 0 else PALE.darkened(0.1)
-			_box(_on(at, BOARD / 2.0), Vector3(0.08, BOARD, way.length() / n - 0.02), turn, color)
-			if n > 1 and k % 3 == 1:
-				var face := Basis(Vector3.UP, turn - PI / 2.0)
-				_write(WORDS[said % WORDS.size()], Transform3D(face, _on(at, BOARD / 2.0) + face.z * 0.045), 0.46, PALE)
-				said += 1
-		_box(_on(middle, BOARD + 0.02), Vector3(0.13, 0.05, way.length() + 0.05), turn, PALE)
+		_box(_on(middle, BOARD / 2.0) - _on(way.normalized().orthogonal(), 0.0) * -0.06, Vector3(0.10, BOARD, way.length() + 0.08), turn, NAVY)
+		_screen(a, b, 0.05, BOARD - 0.03)
+		_box(_on(middle, BOARD), Vector3(0.2, 0.05, way.length() + 0.08), turn, STEEL)
 	for x: float in [-w, w]:  # posts of the net
 		for z in range(-20, 21, 8):
-			_box(Vector3(x + signf(x) * 0.1, FENCE / 2.0, z), Vector3(0.07, FENCE, 0.07), 0.0, STEEL)
+			_box(Vector3(x + signf(x) * 0.16, FENCE / 2.0, z), Vector3(0.07, FENCE, 0.07), 0.0, STEEL)
 
 
-## Letters as a flat mesh, read from +z of `at`.
-func _write(text: String, at: Transform3D, height: float, color: Color) -> void:
-	var t := TextMesh.new()
-	t.font = preload("res://assets/fonts/barlow-condensed-bold.ttf")
-	t.text = text
-	t.font_size = 32
-	t.pixel_size = height / 23.0
-	t.depth = 0.0
-	t.curve_step = 6.0
-	var a := t.get_mesh_arrays()
-	for i: int in a[Mesh.ARRAY_INDEX]:
-		var p: Vector3 = at * (a[Mesh.ARRAY_VERTEX][i] as Vector3)
-		_faces.set_color(_lit(color, _light(p)))
-		_faces.add_vertex(p)
+## A LED board from a to b, to be read from its left when walking that way.
+func _screen(a: Vector2, b: Vector2, low: float, high: float, light := 1.0) -> void:
+	var way := (b - a).normalized()
+	var front := Vector2(-way.y, way.x) * 0.01
+	for c: Array in [[a, 0.0], [b, 1.0], [b, 0.0], [a, 0.0], [a, 1.0], [b, 1.0]]:
+		var at: Vector2 = c[0]
+		_boards.set_uv(Vector2(at.dot(way), c[1]))
+		_boards.set_color(Color.WHITE * light)
+		_boards.add_vertex(_on(at + front, lerpf(low, high, c[1])))
 
 
 func _benches() -> void:
@@ -203,24 +238,30 @@ func _benches() -> void:
 		_wall(Vector3(12.35, BENCH / 2.0, z), Vector3(0.42, BENCH, 3.4))
 
 
-## Four rows with people who are only shapes in the dark.
-func _stand() -> void:
+## Steps with people on one side of the pitch, `turn` 0 = left of it.
+func _stand(turn: float, length: float) -> void:
+	const DEEP := 0.9
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	for row in 4:
-		var x := -15.6 - row * 0.95
-		var y := 0.45 * (row + 1)
-		_box(Vector3(x, y / 2.0, 0), Vector3(0.95, y, 38.0), 0.0, SEATS[row % 2])
-		for seat in 56:
-			var z := -18.6 + seat * 0.67
-			_box(Vector3(x - 0.12, y + 0.17, z), Vector3(0.4, 0.05, 0.46), 0.0, SEATS[1].lightened(0.12))
-			if rng.randf() < 0.34:
-				var shirt: Color = SHIRTS[rng.randi() % SHIRTS.size()]
-				var lean := rng.randf_range(-0.04, 0.10)
-				_box(Vector3(x + 0.12, y + 0.24, z), Vector3(0.44, 0.15, 0.32), 0.0, WALL)
-				_box(Vector3(x + 0.30, y - 0.02, z), Vector3(0.12, 0.42, 0.30), 0.0, WALL)
-				_box(Vector3(x - 0.14 + lean, y + 0.52, z), Vector3(0.24, 0.52, 0.40), 0.0, shirt)
-				_box(Vector3(x - 0.10 + lean * 1.8, y + 0.92, z), Vector3(0.19, 0.24, 0.17), 0.0, [Color("b98a68"), Color("6e4a36"), Color("d7ab88")][rng.randi() % 3])
+	rng.seed = 7 + roundi(turn * 10.0)
+	var t := Transform3D(Basis(Vector3.UP, -turn), Vector3.ZERO)
+	var front := (SIZE.x if length == SIZE.y else SIZE.y) / 2.0 + ROOM + 2.0
+	_box(t * Vector3(-front + 0.05, 0.65, 0), Vector3(0.1, 1.3, length + 0.4), -turn, NAVY)
+	_box(t * Vector3(-front + 0.05, 1.32, 0), Vector3(0.14, 0.05, length + 0.4), -turn, STEEL)
+	for row in ROWS:
+		var x := -front - DEEP * (row + 0.5)
+		var y := 0.7 + 0.48 * row
+		_box(t * Vector3(x, y / 2.0, 0), Vector3(DEEP, y, length), -turn, STEPS[row % 2])
+		var seats := floori(length / SEAT)
+		for i in seats:
+			if i % 14 == 13:
+				continue  # stairs
+			var at := t * Vector3(x + 0.1, y, (i - (seats - 1) / 2.0) * SEAT)
+			var who := rng.randi() % 15 if rng.randf() < FULL else 15
+			var data := Color(who / 15.0, rng.randf(), (0.86 - 0.085 * row) * rng.randf_range(0.88, 1.0))
+			for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+				_people.set_color(data)
+				_people.set_uv(corner)
+				_people.add_vertex(at)
 
 
 ## Walls that lose themselves in the dark, and the lamps under the roof.
@@ -237,10 +278,27 @@ func _hall() -> void:
 	for s: float in [-1.0, 1.0]:
 		_face(Vector3(-HALL.x, 0, s * HALL.z), Vector3(HALL.x, 0, s * HALL.z), Vector3(HALL.x, 0, s * 23.0), Vector3(-HALL.x, 0, s * 23.0), WALL, 0.7)
 		_face(Vector3(s * HALL.x, 0, -23), Vector3(s * 13.0, 0, -23), Vector3(s * 13.0, 0, 23), Vector3(s * HALL.x, 0, 23), WALL, 0.7)
-		_write("ZFREESTYLE", Transform3D(Basis(Vector3.UP, 0.0 if s < 0.0 else PI), Vector3(0, 5.6, s * (HALL.z - 0.05))), 2.6, LINE)
+	var x := HALL.x - 0.1
+	var z := HALL.z - 0.1
+	for side: Array in [[Vector2(-x, z), Vector2(-x, -z)], [Vector2(-x, -z), Vector2(x, -z)], [Vector2(x, -z), Vector2(x, z)], [Vector2(x, z), Vector2(-x, z)]]:
+		_screen(side[0], side[1], 5.6, 6.5, 0.45)
+	for i in 5:
+		_box(Vector3(0, LAMP_HEIGHT + 0.35, (i - 2) * 8.0), Vector3(HALL.x * 2.0, 0.22, 0.22), 0.0, STEEL)
 	for l: Vector2 in LAMPS:
+		_halo(Vector3(l.x, LAMP_HEIGHT + 0.6, l.y), 3.4)
 		for k: float in [-0.55, 0.55]:
 			_glow(Vector3(l.x + k, LAMP_HEIGHT, l.y), Vector2(0.45, 1.3))
+
+
+## The air shines round a lamp.
+func _halo(at: Vector3, radius: float) -> void:
+	for i in 16:
+		for ring: Array in [[0.0, 0.45, 0.42, 0.13], [0.45, 1.0, 0.13, 0.0]]:
+			var a := Vector3(cos(TAU * i / 16.0), 0, sin(TAU * i / 16.0)) * radius
+			var b := Vector3(cos(TAU * (i + 1) / 16.0), 0, sin(TAU * (i + 1) / 16.0)) * radius
+			for p: Array in [[a * ring[0], ring[2]], [a * ring[1], ring[3]], [b * ring[1], ring[3]], [a * ring[0], ring[2]], [b * ring[1], ring[3]], [b * ring[0], ring[2]]]:
+				_faces.set_color(DARK.lerp(Color("cfd9e6"), p[1]))
+				_faces.add_vertex(at + p[0])
 
 
 func _glow(at: Vector3, half: Vector2) -> void:

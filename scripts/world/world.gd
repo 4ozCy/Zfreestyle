@@ -35,9 +35,12 @@ var _demo: Bot
 func _ready() -> void:
 	_relay()
 	ball.lost.connect(_on_ball_lost)
+	$Crowd.applauded.connect($Pitch.cheer)
+	runner.shown.connect($Pitch.announce)
 	Events.challenge_started.connect(func(_c: Challenge) -> void: _set_near({}))
 	Events.challenge_finished.connect(func(_c: Challenge, passed: bool, _r: Dictionary) -> void:
 		if passed:
+			$Pitch.announce(&"winner")
 			camera.cinematic(3.2)
 			if not player.play.ball_in_air():
 				player.avatar.gesture(&"cheer")
@@ -120,6 +123,7 @@ func _physics_process(delta: float) -> void:
 		Progress.scored()
 		scored.emit((_shot_from - ball.global_position).slide(Vector3.UP).length())
 		$Crowd.applaud(0.6)
+		$Pitch.announce(&"goal")
 		_shot_from = Vector3.INF
 	_in_goal = goal
 

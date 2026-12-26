@@ -1,16 +1,24 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/player/avatar.gd" id="1_nbrfo"]
-[ext_resource type="PackedScene" path="res://assets/characters/freestyler.glb" id="2_ttxyn"]
-[ext_resource type="Script" path="res://scripts/player/body_rig.gd" id="3_iu0n7"]
-[ext_resource type="Script" path="res://scripts/player/life.gd" id="4_7an7r"]
+[ext_resource type="Script" path="res://scripts/player/avatar.gd" id="1_ttxyn"]
+[ext_resource type="PackedScene" path="res://assets/characters/freestyler.glb" id="2_iu0n7"]
+[ext_resource type="Script" path="res://scripts/player/body_rig.gd" id="3_7an7r"]
+[ext_resource type="Script" path="res://scripts/player/life.gd" id="4_vrj3j"]
+[ext_resource type="Shader" path="res://assets/materials/contact.gdshader" id="5_ll4u2"]
 
-[node name="Avatar" type="Node3D" unique_id=635840658]
-script = ExtResource("1_nbrfo")
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_71opb"]
+render_priority = 0
+shader = ExtResource("5_ll4u2")
 
-[node name="Freestyler" parent="." unique_id=1966595929 instance=ExtResource("2_ttxyn")]
+[sub_resource type="PlaneMesh" id="PlaneMesh_r20a0"]
+size = Vector2(1, 1)
 
-[node name="BodyRig" type="SkeletonModifier3D" parent="Freestyler/Freestyler/Skeleton3D" parent_id_path=PackedInt32Array(1966595929, 2004154468) index="56" unique_id=499899772]
+[node name="Avatar" type="Node3D" unique_id=478917882]
+script = ExtResource("1_ttxyn")
+
+[node name="Freestyler" parent="." unique_id=1069220302 instance=ExtResource("2_iu0n7")]
+
+[node name="BodyRig" type="SkeletonModifier3D" parent="Freestyler/Freestyler/Skeleton3D" parent_id_path=PackedInt32Array(1069220302, 1879195275) index="56" unique_id=644785942]
 unique_name_in_owner = false
 process_mode = 0
 process_priority = 0
@@ -27,9 +35,9 @@ visible = true
 visibility_parent = NodePath("")
 active = true
 influence = 1.0
-script = ExtResource("3_iu0n7")
+script = ExtResource("3_7an7r")
 
-[node name="Life" type="SkeletonModifier3D" parent="Freestyler/Freestyler/Skeleton3D" parent_id_path=PackedInt32Array(1966595929, 2004154468) index="57" unique_id=1827989267]
+[node name="Life" type="SkeletonModifier3D" parent="Freestyler/Freestyler/Skeleton3D" parent_id_path=PackedInt32Array(1069220302, 1879195275) index="57" unique_id=716431517]
 unique_name_in_owner = false
 process_mode = 0
 process_priority = 0
@@ -46,9 +54,9 @@ visible = true
 visibility_parent = NodePath("")
 active = true
 influence = 1.0
-script = ExtResource("4_7an7r")
+script = ExtResource("4_vrj3j")
 
-[node name="Hair" type="SpringBoneSimulator3D" parent="Freestyler/Freestyler/Skeleton3D" parent_id_path=PackedInt32Array(1966595929, 2004154468) index="58" unique_id=906561302]
+[node name="Hair" type="SpringBoneSimulator3D" parent="Freestyler/Freestyler/Skeleton3D" parent_id_path=PackedInt32Array(1069220302, 1879195275) index="58" unique_id=1208897207]
 active = false
 setting_count = 1
 settings/0/root_bone_name = "Tail"
@@ -71,5 +79,11 @@ settings/0/gravity/damping_curve = null
 settings/0/gravity/direction = Vector3(0, -1, 0)
 settings/0/enable_all_child_collisions = true
 settings/0/exclude_collision_count = 0
+
+[node name="Contact" type="MeshInstance3D" parent="." unique_id=1598859133]
+material_override = SubResource("ShaderMaterial_71opb")
+cast_shadow = 0
+custom_aabb = AABB(-1.5, -1.5, -1.5, 3, 3, 3)
+mesh = SubResource("PlaneMesh_r20a0")
 
 [editable path="Freestyler"]

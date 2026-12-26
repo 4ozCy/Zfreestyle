@@ -9,7 +9,7 @@ void fragment() {
 	vec3 color;
 	float rough;
 	paint(UV, sheet, color, rough);
-	ALBEDO = color;
+	ALBEDO = mix(color, tone.rgb, 0.35); // light hair with deep shades looks like metal
 	ROUGHNESS = rough;
 	ALPHA = sheet.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.4;

@@ -2,6 +2,8 @@ shader_type spatial;
 // Lines on the floor. Far away they stay one pixel wide and pale instead of breaking into dots. NORMAL is the way across.
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 
+#include "shown.gdshaderinc"
+
 const vec3 FLOOR = vec3(0.19, 0.47, 0.55); // colour of the floor as a part of the colour of the line
 
 void vertex() {
@@ -13,9 +15,7 @@ void vertex() {
 	float grow = max(pixel / UV.x, 1.0);
 	VERTEX += NORMAL * UV.x * UV.y * (grow - 1.0) * 0.5;
 	COLOR.rgb *= mix(FLOOR, vec3(1.0), pow(grow, -0.6));
-#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
-	COLOR.rgb = mix(pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), COLOR.rgb / 12.92, lessThan(COLOR.rgb, vec3(0.04045)));
-#endif
+	COLOR.rgb = shown(COLOR.rgb);
 }
 
 void fragment() {

@@ -87,6 +87,19 @@ func test_goals() -> void:
 	check(Progress.data.stats.goals == 1, "nor one during a challenge")
 
 
+func test_the_hall_celebrates() -> void:
+	await _open()
+	var pitch: Pitch = world.get_node("Pitch")
+	pitch.announce(&"goal", 0.5)
+	world.get_node("Crowd").applaud(1.0)
+	for m: ShaderMaterial in [Pitch.LED, Pitch.FLOOR]:
+		near(m.get_shader_parameter(&"announced"), Pitch.SHOWS.goal, 0.01, "the boards say goal")
+	near(Pitch.PEOPLE.get_shader_parameter(&"cheer"), 1.0, 0.01, "everybody gets up")
+	await seconds(4.5)
+	near(Pitch.LED.get_shader_parameter(&"announced"), -1, 0.01, "back to the adverts")
+	near(Pitch.PEOPLE.get_shader_parameter(&"cheer"), 0.0, 0.01, "and they sit down again")
+
+
 func test_the_next_rival_warms_up() -> void:
 	await _open()
 	await seconds(0.5)
@@ -121,7 +134,7 @@ func test_the_hall_is_cheap() -> void:
 	var corners := 0
 	for i in mesh.get_surface_count():
 		corners += mesh.surface_get_array_len(i)
-	check(mesh.get_surface_count() == 3 and corners < 90000, "one mesh with three surfaces and %d corners" % corners)
+	check(mesh.get_surface_count() == 6 and corners < 90000, "one mesh with six surfaces and %d corners" % corners)
 
 
 func test_automatic_resolution_settles() -> void:

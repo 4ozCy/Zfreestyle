@@ -2,6 +2,8 @@ class_name Crowd
 extends Node3D
 ## The people at the side of the pitch. Everyone has a place there; a battle or a duel draws them all round it.
 
+signal applauded(volume: float)
+
 const COUNT: Array[int] = [4, 7, 10]  ## by effects quality
 const PACE := 1.25
 const VIEW := 0.65  ## metres kept free around the line from the camera to what it looks at
@@ -50,6 +52,7 @@ func applaud(volume: float) -> void:
 	var player: Node3D = get_tree().get_first_node_in_group("player")
 	var watching := _bodies.filter(func(b: Bystander) -> bool: return b.visible and b.global_position.distance_to(player.global_position) < Bystander.CHEER_RANGE).size()
 	Sound.play(&"applause", volume * minf(watching / 4.0, 1.0), 1.0, 2.0)
+	applauded.emit(volume)
 
 
 ## Everybody comes to watch what happens around `middle`; without arguments they go back to their places.
