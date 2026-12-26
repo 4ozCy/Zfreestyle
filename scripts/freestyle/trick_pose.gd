@@ -69,7 +69,7 @@ func _process(delta: float) -> void:
 	var grounded := body.is_on_floor()
 	_air_time = 0.0 if grounded or active else _air_time + delta
 	var flying := _air_time > 0.05 and body.floor_y < body.global_position.y + 0.5
-	var standing := grounded and speed < 0.4 and body.wish.length() < 0.1 and not body.avatar.gesturing()
+	var standing := grounded and speed < 0.4 and body.avatar.motion.resting()
 	_playing = move_toward(_playing, 1.0 if active else 0.0, delta / (0.14 if active else 0.26))
 	if _planted == 0.0 and (active or standing):
 		rig.plant_foot(0, root)
@@ -118,7 +118,7 @@ func _foot(i: int, cur: Trick, t: float, flying: bool, ball: Vector3, contact: V
 		target = TrickMotion.foot(keys, t, f)
 	elif flying:
 		if _driven[i] != Foot.FLY and _driven[1 - i] != Foot.FLY:
-			_lead = 0 if body.avatar.phase < 0.5 else 1
+			_lead = 0 if body.avatar.motion.phase < 0.5 else 1
 		target = _flying_foot(i)
 		source = Foot.FLY
 	elif play.mode == Freestyle.Mode.AIR and (cur == null or t > cur.recover) and i == 1 - play.side and _within_reach(root):
@@ -194,8 +194,8 @@ func _dribble_foot(i: int, ball: Vector3, delta: float, p: BodyRig.Pose) -> floa
 # --- weight ------------------------------------------------------------------------
 ## Leaning into every change of speed, giving in the knees, shoulders that turn before the hips.
 func _weight(cur: Trick, t: float, inv: Transform3D, delta: float, p: BodyRig.Pose) -> void:
-	var v := inv.basis * _motion.step(body.velocity.slide(Vector3.UP), 2.6, 1.0, delta)
-	var push := (inv.basis * _motion.speed).limit_length(14.0) * lerpf(1.0, 0.5, _playing)
+	_motion.step(body.velocity.slide(Vector3.UP), 2.6, 1.0, delta)
+	var push := (inv.basis * _motion.speed).limit_length(14.0) * lerpf(0.25, 0.5, _playing)  # captured motion brings its own lean
 	var lean := Vector2(push.x, push.z) * 0.019
 	var gap := 0.0
 	if body.wish.length() > 0.1 and play.root_motion == Vector3.INF and not body.close_control:
@@ -226,7 +226,7 @@ func _weight(cur: Trick, t: float, inv: Transform3D, delta: float, p: BodyRig.Po
 	_guard = move_toward(_guard, 1.0 if body.guarding and cur == null else 0.0, delta * 5.0)
 	rig.spread = _guard * 0.17
 	p.sway = Vector3(lean.x * 0.35 + _sideways, _bob.value.y - _guard * 0.09, lean.y * 0.35 - _guard * 0.04) * steady
-	p.sway_rot = Vector3(lean.y + clampf(v.z / 5.4, 0.0, 1.0) * 0.07 * (1.0 - _playing), 0, -lean.x - _sideways * 0.9) * steady
+	p.sway_rot = Vector3(lean.y, 0, -lean.x - _sideways * 0.9) * steady
 	p.sway_chest = (_turn.value + Vector3(_guard * 0.24, 0, _sideways * 1.6)) * steady
 
 

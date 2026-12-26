@@ -139,7 +139,7 @@ func _watch(what: Node3D, every: float) -> Track:
 	t.every = every
 	_tracks.append(t)
 	if t.avatar and what != _player.avatar:  # their own pose is final at another time than the player's
-		(t.avatar.rig.modification_processed if t.avatar.rig.active else t.avatar.tree.mixer_updated).connect(_sample.bind(t))
+		(t.avatar.rig.modification_processed if t.avatar.rig.active else t.avatar.posed).connect(_sample.bind(t))
 	return t
 
 

@@ -54,7 +54,7 @@ func test_standing_feet_stand() -> void:
 	p.wish = Vector3.BACK
 	await seconds(1.0)
 	p.wish = Vector3.ZERO
-	await seconds(1.2)
+	await seconds(2.2)  # the last small steps are part of stopping
 	var feet := p.avatar.rig.foot_world.duplicate()
 	await seconds(1.0)
 	for i in 2:
@@ -62,3 +62,38 @@ func test_standing_feet_stand() -> void:
 		near(p.avatar.rig.foot_world[i].y, BodyRig.ANKLE, 0.02, "foot %d is on the floor" % i)
 	p.avatar.rig._process_modification_with_delta(0.0)  # two pictures of one instant, phones do that
 	check(p.avatar.rig.foot_world[0].is_finite() and p.avatar.rig.pose.pelvis.is_finite(), "no time between two pictures breaks nothing")
+
+
+func test_feet_do_not_skate() -> void:
+	floor_box()
+	var p := new_player()
+	p.ball.place(Vector3(50, 0.2, 50))
+	var rig := p.avatar.rig
+	var before: Array = [null, null]
+	var slid := [0.0, 0]
+	rig.modification_processed.connect(func() -> void:
+		var root := rig.get_skeleton().get_global_transform_interpolated()
+		for i in 2:
+			var here: Variant = root * (rig.foot_out[i] * (BodyRig.PATCH[&"sole"] as Vector3)) if rig._lock[i] != Vector3.INF else null
+			if here != null and before[i] != null:
+				slid[0] += (here - before[i] as Vector3).slide(Vector3.UP).length()
+				slid[1] += 1
+			before[i] = here)
+	for way: Array in [[Vector3.BACK, false], [Vector3.RIGHT, true], [Vector3.FORWARD, true], [Vector3.ZERO, false], [Vector3(-0.7, 0, 0.7), false], [Vector3.LEFT, false]]:
+		p.wish = way[0]
+		p.sprinting = way[1]
+		await seconds(1.2)
+	var speed: float = slid[0] / maxi(slid[1], 1) * 60.0
+	check(slid[1] > 150 and speed < 0.25, "a standing foot moves %.2f m/s on average (%d pictures)" % [speed, slid[1]])
+
+
+func test_the_library_finds_what_was_asked() -> void:
+	var lib := MotionPlayer.LIBRARY
+	var worst := 0.0
+	for moment in range(40, lib.count, 611):
+		if lib.left[moment] < 8 or lib.use[moment] & 1 == 0:
+			continue
+		var ask := lib.moments.slice(moment * lib.width, (moment + 1) * lib.width)
+		var found := lib.search(ask, 1, INF)
+		worst = maxf(worst, lib.distance(found, ask))
+	check(worst < 0.001, "a recorded moment finds itself, not %.3f away" % worst)

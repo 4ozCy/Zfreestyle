@@ -1,16 +1,18 @@
-"""Minimal BVH reader for the CMU motion capture set (cgspeed conversion)."""
+"""Minimal BVH reader: three rotations per joint, the root moves."""
 import numpy as np
 
 
-def euler_zyx(deg):
-    """Channel order Z, Y, X (degrees) -> rotation matrices, shape (..., 3, 3)."""
-    z, y, x = np.moveaxis(np.radians(deg), -1, 0)
-    cz, sz, cy, sy, cx, sx = np.cos(z), np.sin(z), np.cos(y), np.sin(y), np.cos(x), np.sin(x)
-    m = np.empty(z.shape + (3, 3))
-    m[..., 0, 0], m[..., 0, 1], m[..., 0, 2] = cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx
-    m[..., 1, 0], m[..., 1, 1], m[..., 1, 2] = sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx
-    m[..., 2, 0], m[..., 2, 1], m[..., 2, 2] = -sy, cy * sx, cy * cx
-    return m
+def euler(deg, order):
+    """Channels applied in the given order, e.g. "ZYX" (degrees) -> rotation matrices, shape (..., 3, 3)."""
+    out = np.eye(3)
+    for k, axis in enumerate(order):
+        a = np.radians(deg[..., k])
+        c, s, i = np.cos(a), np.sin(a), "XYZ".index(axis)
+        m = np.zeros(a.shape + (3, 3))
+        u, v = (i + 1) % 3, (i + 2) % 3
+        m[..., i, i], m[..., u, u], m[..., v, v], m[..., u, v], m[..., v, u] = 1, c, c, -s, s
+        out = out @ m
+    return out
 
 
 class Clip:
@@ -31,6 +33,8 @@ class Clip:
                 stack.append(cur if cur is not None else stack[-1])
             elif t and t[0] == "}":
                 stack.pop()
+            elif t and t[0] == "CHANNELS":
+                order = "".join(c[0] for c in t[-3:])
             elif t and t[0] == "OFFSET" and cur is not None:
                 offsets[cur] = [float(v) for v in t[1:4]]
             i += 1
@@ -39,7 +43,7 @@ class Clip:
         data = np.array([l.split() for l in lines[i + 3:i + 3 + frames]], dtype=float)
         self.offsets = np.array(offsets)
         self.root = data[:, :3]
-        self.local = euler_zyx(data[:, 3:].reshape(frames, -1, 3))
+        self.local = euler(data[:, 3:].reshape(frames, -1, 3), order)
         self.index = {n: k for k, n in enumerate(self.names)}
         self.fk()
 

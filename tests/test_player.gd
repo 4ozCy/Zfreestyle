@@ -13,8 +13,10 @@ func test_speeds_and_stopping() -> void:
 		await seconds(1.2)
 		near(p.velocity.length(), gait[2], 0.1, "top speed")
 		p.wish = Vector3.ZERO
-		await seconds(0.45)
-		check(p.velocity.length() < 0.05, "stops within half a second")
+		await seconds(0.5)
+		check(p.velocity.length() < 1.0, "half a second later it is a last small step (%.2f m/s)" % p.velocity.length())
+		await seconds(0.5)
+		check(p.velocity.length() < 0.05, "and then stands")
 
 
 func test_analog_and_pivot() -> void:
@@ -27,7 +29,7 @@ func test_analog_and_pivot() -> void:
 	p.wish = Vector3.RIGHT
 	await seconds(1)
 	p.wish = Vector3.LEFT
-	check(await until(func() -> bool: return p.velocity.x < -2.5, 0.5), "turns round within half a second")
+	check(await until(func() -> bool: return p.velocity.x < -2.5, 0.6), "turns round in 0.6 seconds")
 
 
 func test_jump_and_land() -> void:

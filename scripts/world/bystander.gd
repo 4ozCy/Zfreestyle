@@ -43,7 +43,7 @@ var _sweep := PhysicsShapeQueryParameters3D.new()
 
 func _ready() -> void:
 	avatar.rig.active = false  # no balancing or foot work needed at a distance
-	avatar.tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	avatar.set_process(false)
 	_ray.collision_mask = 1
 	_sweep.shape = CapsuleShape3D.new()
 	_sweep.shape.radius = 0.3
@@ -177,8 +177,8 @@ func _physics_process(delta: float) -> void:
 	var pause := _pause if _seen.is_on_screen() else 4  # behind the camera only those who can come into a replay move at all
 	if _steps % pause == 0 and (_pause == 1 or _seen.is_on_screen()):
 		avatar.stand_on(global_position)
-		avatar.set_motion(Vector3(0, 0, _speed), false, true, delta * pause)
-		avatar.tree.advance(delta * pause)
+		avatar.set_motion(Vector3(0, 0, _speed), true)
+		avatar.advance(delta * pause)
 
 
 func _fidget(act: String) -> void:

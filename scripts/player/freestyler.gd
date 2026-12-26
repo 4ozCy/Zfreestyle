@@ -15,10 +15,10 @@ const STEP := 0.3  ## highest curb the body walks up without jumping
 @export var jog_speed := 3.3
 @export var sprint_speed := 5.4
 @export_group("Handling")
-@export var acceleration := 15.0
-@export var braking := 19.0
+@export var strength := 12.0  ## metres per second², the most the legs give to a change of speed or direction
+@export var quickness := 8.5  ## how soon small changes are done, per second
 @export var air_control := 4.0
-@export var turn_rate := 11.0
+@export var turn_rate := 10.0
 @export var jump_velocity := 4.2
 
 var wish := Vector3.ZERO  ## desired direction in the world, length 0..1
@@ -36,6 +36,10 @@ var safe_spot := Transform3D.IDENTITY
 var _jump_buffer := 0.0
 var _coyote := 0.0
 var _spin := 0.0  ## turning speed, radians per second
+var _push := Vector3.ZERO  ## acceleration: it builds up and dies down, weight cannot jump
+var _goal := Vector3.ZERO  ## the speed the legs work towards, and how soon they get there
+var _rate := 1.0
+var _path := PackedFloat32Array()  ## the next steps in body space, for the animation
 var _was_on_floor := true
 var _safe_timer := 0.0
 var _lift := 0.0  ## how far the figure still trails behind a step up
@@ -75,28 +79,34 @@ func _physics_process(delta: float) -> void:
 	var playing := play.root_motion != Vector3.INF
 	if playing:
 		_spin = 0.0
+		_push = Vector3.ZERO
+		_path.clear()
 		flat = flat.move_toward(play.root_motion, play.root_accel * delta)
 	else:
-		var goal := wish * target_speed()
-		var rate := air_control if not on_floor else acceleration if goal.length() > 0.1 else braking
-		if on_floor and flat.length() > 2.5 and flat.dot(goal) < 0.0:  # planting a foot to pivot
-			rate *= 1.5
-		flat = flat.move_toward(goal, rate * delta)
-		var face := goal
+		_goal = wish * target_speed()
+		_rate = minf(quickness, strength * exp(1.0) / maxf(flat.distance_to(_goal), 0.01))
+		if on_floor:
+			var j := _push + (flat - _goal) * _rate
+			flat = _goal + (flat - _goal + j * delta) * exp(-_rate * delta)
+			_push = (_push - j * _rate * delta) * exp(-_rate * delta)
+		else:
+			flat = flat.move_toward(_goal, air_control * delta)
+			_push = Vector3.ZERO
+		var face := _goal
 		if close_control:
 			face = aim if ball == null or play.ball_distance() > 2.0 else ball.global_position - global_position
 		elif guarding:  # the faster it gets, the more it turns into running
 			var to := ball.global_position - global_position
 			var run := smoothstep(1.4, 3.2, flat.length()) * 0.8
 			face = Basis(Vector3.UP, lerp_angle(atan2(to.x, to.z) + side_on, atan2(flat.x, flat.z), run)).z
-		if face.length() > 0.1:
-			var speed_factor := lerpf(1.0, 0.65, clampf(flat.length() / sprint_speed, 0.0, 1.0))
-			var w := turn_rate * speed_factor * 1.6  # critically damped: the turn starts and ends softly
-			_spin += (angle_difference(heading, atan2(face.x, face.z)) * w * w - 2.0 * w * _spin) * delta
-		else:
-			_spin *= exp(-12.0 * delta)
+		var way := atan2(face.x, face.z) if face.length() > 0.1 else heading + _spin * 0.05
+		_spin += (angle_difference(heading, way) * turn_rate * turn_rate - 2.0 * turn_rate * _spin) * delta  # critically damped: the turn starts and ends softly
 		heading = wrapf(heading + _spin * delta, -PI, PI)
+		velocity = flat + Vector3.UP * velocity.y
+		_plan(way)
 	velocity = Vector3(flat.x, velocity.y, flat.z)
+	if is_on_wall():
+		_push = _push.slide(get_wall_normal())
 
 	_coyote = 0.1 if on_floor else _coyote - delta
 	_jump_buffer -= delta
@@ -125,10 +135,31 @@ func _physics_process(delta: float) -> void:
 		recover()
 	_lift = move_toward(_lift, 0.0, delta * 1.8)
 	avatar.position.y = _lift
-	var local := global_basis.inverse() * velocity
-	avatar.set_motion(local, close_control or playing or guarding and flat.length() < 2.3, on_floor or playing or play.mode == Freestyle.Mode.AIR, delta)
+	avatar.set_motion(global_basis.inverse() * velocity, on_floor or playing or play.mode == Freestyle.Mode.AIR, guarding and flat.length() < 2.6, _path)
 	avatar.rig.velocity = velocity
 	_probe_feet()
+
+
+## How far the body gets in t seconds if nothing changes.
+func ahead(t: float) -> Vector3:
+	var off := velocity.slide(Vector3.UP) - _goal
+	var j := _push + off * _rate
+	return _goal * t + (off + j / _rate - (off + j * t + j / _rate) * exp(-_rate * t)) / _rate
+
+
+## Where the body will be and which way it will face: the captured movement is picked by it.
+func _plan(way: float) -> void:
+	_path.resize(12)
+	var back := Basis(Vector3.UP, -heading)
+	var gap := angle_difference(way, heading)
+	for i in 3:
+		var t := MotionPlayer.LIBRARY.horizon[i]
+		var to := back * ahead(t)
+		var turn := way - heading + (gap + (_spin + gap * turn_rate) * t) * exp(-turn_rate * t)
+		_path[i * 2] = to.x
+		_path[i * 2 + 1] = to.z
+		_path[6 + i * 2] = sin(turn)
+		_path[7 + i * 2] = cos(turn)
 
 
 ## Lifts the body over curbs and single steps the capsule would bump into.
@@ -192,6 +223,7 @@ func recover(to := safe_spot) -> void:
 	global_transform = to.orthonormalized()
 	heading = to.basis.get_euler().y
 	_spin = 0.0
+	_push = Vector3.ZERO
 	velocity = Vector3.ZERO
 	reset_physics_interpolation()
 	if ball:

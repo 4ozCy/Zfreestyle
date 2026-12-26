@@ -4,107 +4,12 @@
 [ext_resource type="PackedScene" path="res://assets/characters/freestyler.glb" id="2_nbrfo"]
 [ext_resource type="Script" path="res://scripts/player/body_rig.gd" id="3_ttxyn"]
 
-[sub_resource type="AnimationNodeTimeScale" id="AnimationNodeTimeScale_iu0n7"]
-
-[sub_resource type="AnimationNodeOneShot" id="AnimationNodeOneShot_7an7r"]
-fadein_time = 0.3
-fadeout_time = 0.35
-
-[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_vrj3j"]
-animation = &"stretch"
-
-[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_ll4u2"]
-animation = &"idle"
-
-[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_71opb"]
-animation = &"walk"
-
-[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_r20a0"]
-animation = &"jog"
-
-[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_kgy11"]
-animation = &"run"
-
-[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_dy04y"]
-animation = &"sprint"
-
-[sub_resource type="AnimationNodeBlendSpace1D" id="AnimationNodeBlendSpace1D_ipow3"]
-min_space = 0.0
-max_space = 5.0
-snap = 0.01
-sync_mode = 3
-cyclic_length = 1.0
-blend_point_0/node = SubResource("AnimationNodeAnimation_71opb")
-blend_point_0/pos = 1.23
-blend_point_0/name = &"walk"
-blend_point_1/node = SubResource("AnimationNodeAnimation_r20a0")
-blend_point_1/pos = 3.06
-blend_point_1/name = &"jog"
-blend_point_2/node = SubResource("AnimationNodeAnimation_kgy11")
-blend_point_2/pos = 4.02
-blend_point_2/name = &"run"
-blend_point_3/node = SubResource("AnimationNodeAnimation_dy04y")
-blend_point_3/pos = 4.9
-blend_point_3/name = &"sprint"
-
-[sub_resource type="AnimationNodeBlend2" id="AnimationNodeBlend2_8g8pi"]
-
-[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_n3n5a"]
-animation = &"walk"
-
-[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_pxirw"]
-animation = &"back"
-
-[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_yblvs"]
-animation = &"side_left"
-
-[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_tlk26"]
-animation = &"side_right"
-
-[sub_resource type="AnimationNodeBlendSpace2D" id="AnimationNodeBlendSpace2D_htggg"]
-sync_mode = 3
-cyclic_length = 1.0
-blend_point_0/node = SubResource("AnimationNodeAnimation_n3n5a")
-blend_point_0/pos = Vector2(0, 1)
-blend_point_0/name = &"walk"
-blend_point_1/node = SubResource("AnimationNodeAnimation_pxirw")
-blend_point_1/pos = Vector2(0, -1)
-blend_point_1/name = &"back"
-blend_point_2/node = SubResource("AnimationNodeAnimation_yblvs")
-blend_point_2/pos = Vector2(1, 0)
-blend_point_2/name = &"side_left"
-blend_point_3/node = SubResource("AnimationNodeAnimation_tlk26")
-blend_point_3/pos = Vector2(-1, 0)
-blend_point_3/name = &"side_right"
-
-[sub_resource type="AnimationNodeBlend2" id="AnimationNodeBlend2_imtw7"]
-
-[sub_resource type="AnimationNodeBlendTree" id="AnimationNodeBlendTree_stcth"]
-resource_local_to_scene = true
-nodes/idle/node = SubResource("AnimationNodeAnimation_ll4u2")
-nodes/idle/position = Vector2(-700, 0)
-nodes/move/node = SubResource("AnimationNodeBlendSpace1D_ipow3")
-nodes/move/position = Vector2(-900, 150)
-nodes/strafe/node = SubResource("AnimationNodeBlendSpace2D_htggg")
-nodes/strafe/position = Vector2(-900, 300)
-nodes/style/node = SubResource("AnimationNodeBlend2_imtw7")
-nodes/style/position = Vector2(-700, 200)
-nodes/cadence/node = SubResource("AnimationNodeTimeScale_iu0n7")
-nodes/cadence/position = Vector2(-520, 200)
-nodes/moving/node = SubResource("AnimationNodeBlend2_8g8pi")
-nodes/moving/position = Vector2(-340, 60)
-nodes/gesture_clip/node = SubResource("AnimationNodeAnimation_vrj3j")
-nodes/gesture_clip/position = Vector2(60, 300)
-nodes/gesture/node = SubResource("AnimationNodeOneShot_7an7r")
-nodes/gesture/position = Vector2(260, 120)
-node_connections = [&"output", 0, &"gesture", &"style", 0, &"move", &"style", 1, &"strafe", &"cadence", 0, &"style", &"moving", 0, &"idle", &"moving", 1, &"cadence", &"gesture", 0, &"moving", &"gesture", 1, &"gesture_clip"]
-
-[node name="Avatar" type="Node3D" unique_id=321876839]
+[node name="Avatar" type="Node3D" unique_id=1304018178]
 script = ExtResource("1_n2twt")
 
-[node name="Freestyler" parent="." unique_id=1301379344 instance=ExtResource("2_nbrfo")]
+[node name="Freestyler" parent="." unique_id=2137183369 instance=ExtResource("2_nbrfo")]
 
-[node name="BodyRig" type="SkeletonModifier3D" parent="Freestyler/Freestyler/Skeleton3D" parent_id_path=PackedInt32Array(1301379344, 1102756259) index="24" unique_id=2045030811]
+[node name="BodyRig" type="SkeletonModifier3D" parent="Freestyler/Freestyler/Skeleton3D" parent_id_path=PackedInt32Array(2137183369, 642569573) index="24" unique_id=1585757231]
 unique_name_in_owner = false
 process_mode = 0
 process_priority = 0
@@ -122,18 +27,5 @@ visibility_parent = NodePath("")
 active = true
 influence = 1.0
 script = ExtResource("3_ttxyn")
-
-[node name="AnimationTree" type="AnimationTree" parent="." unique_id=1725150124]
-root_node = NodePath("../Freestyler")
-tree_root = SubResource("AnimationNodeBlendTree_stcth")
-anim_player = NodePath("../Freestyler/AnimationPlayer")
-parameters/move/blend_position = 0.0
-parameters/strafe/blend_position = Vector2(0, 0)
-parameters/style/blend_amount = 0.0
-parameters/cadence/scale = 1.0
-parameters/moving/blend_amount = 0.0
-parameters/gesture/active = false
-parameters/gesture/internal_active = false
-parameters/gesture/request = 0
 
 [editable path="Freestyler"]

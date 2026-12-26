@@ -32,7 +32,3 @@ func show_slot(slot: String) -> void:
 	var t := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	t.tween_property(self, "focus", frame[0], 0.45)
 	t.tween_property(self, "distance", frame[1], 0.45)
-
-
-func _physics_process(delta: float) -> void:
-	_avatar.set_motion(Vector3.ZERO, false, true, delta)

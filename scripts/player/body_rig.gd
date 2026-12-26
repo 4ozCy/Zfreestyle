@@ -12,6 +12,7 @@ const UPPER_ARM := 0.28
 const FOREARM := 0.255
 const ANKLE := 0.085
 const LEG := (THIGH + SHIN) * 0.985  ## a standing leg is never locked straight
+const SLACK := 0.26  ## metres the clip may get ahead of a pinned foot before it takes another step
 const TOUCH := 0.145  ## ball radius and half a shoe, minus a little squeeze
 const SOFT := 0.03  ## the last centimetres of reach are eased, a knee that snaps straight looks broken
 ## Points on the shoe relative to the ankle, for the left foot (x mirrors for the right).
@@ -50,6 +51,7 @@ class Pose:
 var pose := Pose.new()
 var ground: Array[float] = [0.0, 0.0]  ## floor height under each foot relative to the root, fed by the avatar
 var grounded := true
+var contact: Array[bool] = [true, true]  ## the clip has this foot on the floor
 var spread := 0.0  ## metres each foot stands further out than usual
 var velocity := Vector3.ZERO  ## world velocity of the root, used to lead steps
 var carry := {}  ## body part -> centre of a ball resting on it, root space, last frame
@@ -65,12 +67,14 @@ var _plant_yaw: Array[float] = [0.0, 0.0]
 var _step_t: Array[float] = [1.0, 1.0]
 var _step_from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _step_yaw: Array[float] = [0.0, 0.0]
-var _lock: Array[Vector3] = [Vector3.INF, Vector3.INF]
-var _lock_w: Array[float] = [0.0, 0.0]
+var _lock: Array[Vector3] = [Vector3.INF, Vector3.INF]  ## where the ball of a standing foot is held, in the world
+var _lock_yaw: Array[float] = [0.0, 0.0]
 var _drop := 0.0
 var _give := 0.0  ## pelvis lowered for a wide stance
 var _gaze := Spring.new()  ## x = yaw, y = pitch of the head
 var _jump: Array[bool] = [false, false]  ## the target of this foot changes abruptly in the next frame
+var _jumped: Array[bool] = [false, false]  ## it did in the last one
+var _target: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _slip: Array[Spring] = [Spring.new(), Spring.new()]  ## what is left of the previous motion after such a change
 var _twist: Array[Spring] = [Spring.new(), Spring.new()]
 var _knee: Array[float] = [0.0, 0.0]  ## eased knee_out
@@ -125,14 +129,21 @@ func release_foot(i: int) -> void:
 
 
 func _carry_over(i: int, f: Transform3D, delta: float) -> Transform3D:
-	if _jump[i]:
-		_jump[i] = false
-		_slip[i].value = foot_out[i].origin - f.origin
-		_slip[i].speed = _foot_speed[i]
+	var target := f
+	if _jump[i]:  # one frame straight on, then it is known how fast the new target moves
+		_slip[i].value = foot_out[i].origin + _foot_speed[i] * delta - f.origin
 		_twist[i].value = turn_between(f.basis, foot_out[i].basis)
-		_twist[i].speed = _foot_spin[i]
-	f.origin += _slip[i].step(Vector3.ZERO, 6.0, 1.0, delta)
-	var left := _twist[i].step(Vector3.ZERO, 6.0, 1.0, delta)
+	else:
+		if _jumped[i]:
+			_slip[i].speed = _foot_speed[i] - (f.origin - _target[i].origin) / delta
+			_twist[i].speed = _foot_spin[i] - turn_between(_target[i].basis, f.basis) / delta
+		_slip[i].step(Vector3.ZERO, 6.0, 1.0, delta)
+		_twist[i].step(Vector3.ZERO, 6.0, 1.0, delta)
+	_jumped[i] = _jump[i]
+	_jump[i] = false
+	_target[i] = target
+	f.origin += _slip[i].value
+	var left := _twist[i].value
 	if left.length() > 0.001:
 		f.basis = Basis(left.normalized(), left.length()) * f.basis
 	f.origin = _beside_ball(f, ground[i])
@@ -178,7 +189,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	var feet: Array[Transform3D] = []
 	var need := 0.0
 	for i in 2:
-		var f := _locked(i, feet_anim[i], root, delta)
+		var f := _locked(i, feet_anim[i], root)
 		f.origin.x += SIDE[i] * spread
 		f.origin.y += ground[i] if grounded else 0.0
 		if p.stance > 0.0:
@@ -287,20 +298,27 @@ func plant_foot(i: int, root: Transform3D) -> void:
 	_step_t[i] = 1.0
 
 
-## Holds a foot still in the world while the clip has it on the floor.
-func _locked(i: int, f: Transform3D, root: Transform3D, delta: float) -> Transform3D:
-	var w := root * f.origin
-	var down := grounded and f.origin.y < ANKLE + 0.035 and pose.stance < 0.5
+## Pins the ball of a standing foot to the floor: the heel may roll and lift, nothing slides.
+func _locked(i: int, f: Transform3D, root: Transform3D) -> Transform3D:
+	var at: Vector3 = PATCH[&"sole"]
+	var w := root * f
+	var ball_at := w * at
+	var yaw := atan2(w.basis.z.x, w.basis.z.z)
+	var down := contact[i] and grounded and pose.stance < 0.5
 	if down and _lock[i] == Vector3.INF:
-		_lock[i] = w
-	elif not down or _lock[i].distance_to(w) > 0.16:
+		var here := root * (foot_out[i] * at + _foot_speed[i] * get_process_delta_time())
+		var late := (here - ball_at).slide(Vector3.UP).length()
+		_jump[i] = late > 0.015 and late < SLACK * 0.7  # still on its way to the clip's foot: it stands where it is
+		_lock[i] = here if _jump[i] else ball_at
+		_lock_yaw[i] = yaw
+	elif _lock[i] != Vector3.INF and (not down or (_lock[i] - ball_at).slide(Vector3.UP).length() > SLACK or absf(angle_difference(yaw, _lock_yaw[i])) > 0.7):
 		_lock[i] = Vector3.INF
-	_lock_w[i] = move_toward(_lock_w[i], 1.0 if _lock[i] != Vector3.INF else 0.0, delta * 10.0)
-	if _lock[i] != Vector3.INF:
-		var held := root.affine_inverse() * _lock[i]
-		held.y = f.origin.y
-		f.origin = f.origin.lerp(held, _lock_w[i] * 0.85)
-	return f
+		_jump[i] = true  # let go softly
+	if _lock[i] == Vector3.INF:
+		return f
+	w.basis = Basis(Vector3.UP, angle_difference(yaw, _lock_yaw[i])) * w.basis
+	w.origin += (_lock[i] - w * at).slide(Vector3.UP)
+	return root.affine_inverse() * w
 
 
 # --- limbs ----------------------------------------------------------------------
