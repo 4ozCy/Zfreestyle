@@ -36,7 +36,7 @@ godot --headless --export-release Android build/android/zfreestyle.apk
 
 A trick is a button, a direction and what the ball is doing: Trick with the ball on the ground is a stepover, the same button with the ball in the air is a crossover, with a sideways direction an Around the World. In the air, press when the ring closes around the ball. The words above the buttons (with a gamepad: the line at the bottom) always say what each one would do right now, and the trickbook demonstrates every move. Every move on the ground has a follow-up: press Trick again as it ends (Scissors, Heel Chop; Ball Roll, Roll and Stepover). Stick and buttons can be moved and resized in the settings, gamepad buttons can be changed; *Timing help* has three levels.
 
-**Cheat:** Settings, Cheats, *Unlock everything* opens every trick, challenge, place and outfit, and the rooftop. Your own progress stays underneath; switch it off and everything is as before.
+**Cheat:** Settings, Cheats, *Unlock everything* makes you a Legend and opens every trick, challenge, place and outfit, and the rooftop. Your own progress stays underneath; switch it off and everything is as before.
 
 ## What is in it
 
@@ -78,18 +78,18 @@ godot --headless --fixed-fps 60 -s tests/run_tests.gd               # everything
 godot --headless --fixed-fps 60 -s tests/run_tests.gd -- tricks save   # some suites
 ```
 
-Last full run: 1649 checks, 0 failed.
+Last full run: 1653 checks, 0 failed.
 
 | Suites | Checks | What they look at |
 |---|---|---|
 | ball, player, combo | 61 | bounce, roll, spin and flight; no tunnelling through walls; movement, stairs, recovery; scoring rules |
 | motion | 57 | the animated body frame by frame through all tricks and dribbling: no joint flips over, standing feet stay where they are |
 | tricks | 260 | every trick is started by its own input, every ground move flows into a follow-up, hits the ball where the foot is, ends safely, and fails when mistimed; the rainbow really comes from behind and over the head |
-| challenges | 253 | valid data, no reward for just standing there, timers, drops, areas, restarts, rewards paid once |
+| challenges | 255 | valid data, no reward for just standing there, timers, drops, areas, restarts, rewards paid once |
 | runs | 36 | a bot plays every challenge to the end with the real ball, including all seven daily ones |
 | people | 30 | passes come back, at once or after a trick; keepy uppy together; they go home afterwards; travelling or a challenge ends it |
 | world, sound | 274 | all places reachable and solid, nobody walks into anything, pickups, ramps, falling out of the world; automatic resolution; sounds, loops, mix |
-| interface | 617 | every button on every screen answers a finger, lists scroll, several fingers at once, camera cutouts, the stick, the back button, four screen shapes at two sizes, gamepad focus, the cheat |
+| interface | 619 | every button on every screen answers a finger, lists scroll, several fingers at once, camera cutouts, the stick, the back button, four screen shapes at two sizes, gamepad focus, the cheat |
 | save, boot | 61 | progress and settings survive a restart and damaged files; the game starts from the real first scene |
 
 ## Good to know

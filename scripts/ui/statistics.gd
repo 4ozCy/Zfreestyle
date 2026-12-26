@@ -5,7 +5,7 @@ extends Screen
 func setup(_args: Dictionary) -> void:
 	var d: Dictionary = Progress.data
 	var s: Dictionary = d.stats
-	var t := Progress.tier()
+	var t := Progress.open_tier()
 	var body := page("Statistics")
 	var left := Ui.column(body, 16)
 	left.custom_minimum_size.x = 520
@@ -13,7 +13,7 @@ func setup(_args: Dictionary) -> void:
 	Ui.label(card, "Reputation", "Accent")
 	Ui.label(card, Progress.TIERS[t], "Title")
 	Ui.bar(card, Progress.tier_ratio(), 7)
-	Ui.label(card, "%s XP" % Ui.number(d.xp) + (", %s to %s" % [Ui.number(Progress.TIER_XP[t + 1] - d.xp), Progress.TIERS[t + 1]] if t < 4 else ", as far as it goes"), "Muted")
+	Ui.label(card, "%s XP" % Ui.number(d.xp) + (", %s to %s" % [Ui.number(Progress.TIER_XP[t + 1] - d.xp), Progress.TIERS[t + 1]] if t < 4 else ", Legend with the cheat" if Settings.values.unlock_all else ", as far as it goes"), "Muted")
 	if t < 4:
 		var opens := Tricks.all.filter(func(x: Trick) -> bool: return x.tier == t + 1).map(func(x: Trick) -> String: return x.title)
 		var runs := ChallengeLibrary.all().filter(func(c: Challenge) -> bool: return c.tier == t + 1).size()

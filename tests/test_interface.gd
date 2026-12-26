@@ -386,6 +386,7 @@ func test_unlock_everything() -> void:
 	var row: Choice = s.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b is Choice)[0]
 	row.pressed.emit()
 	check(state.call() == [true, true, true, true, true], "the cheat opens everything: %s" % [state.call()])
+	check(Progress.TIERS[Progress.open_tier()] == "Legend" and Progress.tier_ratio() == 1.0, "and the level is Legend")
 	Progress.wear("top", "Hoodie")
 	Progress.wear("ball", "gold")
 	check(Progress.look().top == &"Hoodie" and Progress.ball() == "gold", "and it can be worn")
@@ -393,6 +394,7 @@ func test_unlock_everything() -> void:
 	row.pressed.emit()
 	check(state.call() == [false, false, false, false, false] and not Progress.owns(hoodie), "off again, everything is as before: %s" % [state.call()])
 	check(Progress.look().top == &"Jersey" and Progress.ball() == "classic", "borrowed clothes go back")
+	check(Progress.open_tier() == 0, "and the level too")
 
 
 ## Presses a button the way a gamepad does and expects the focus to stay where it was.

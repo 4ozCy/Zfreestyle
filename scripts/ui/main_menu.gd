@@ -34,7 +34,7 @@ func _profile() -> void:
 	var p: VBoxContainer = $Column/Profile
 	Ui.clear(p)
 	var r := Ui.row(p, 10)
-	Ui.label(r, Progress.TIERS[Progress.tier()], "Subheading")
+	Ui.label(r, Progress.TIERS[Progress.open_tier()], "Subheading")
 	Ui.spacer(r)
 	Ui.picture(r, "coin", 20, Ui.GOLD)
 	Ui.label(r, Ui.number(Progress.data.coins), "Strong").size_flags_vertical = Control.SIZE_SHRINK_CENTER

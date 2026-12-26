@@ -107,14 +107,14 @@ func tier() -> int:
 	return t
 
 
-## The tier whose content is open: the player's own, or the last one with the cheat.
+## The tier that counts on screen and opens content: the player's own, or Legend with the cheat.
 func open_tier() -> int:
 	return TIERS.size() - 1 if Settings.values.unlock_all else tier()
 
 
 ## 0..1 towards the next tier.
 func tier_ratio() -> float:
-	var t := tier()
+	var t := open_tier()
 	return 1.0 if t == TIERS.size() - 1 else inverse_lerp(TIER_XP[t], TIER_XP[t + 1], data.xp)
 
 
@@ -123,7 +123,8 @@ func add_xp(amount: int) -> void:
 	data.xp += maxi(amount, 0)
 	for t in range(before + 1, tier() + 1):
 		data.coins += TIER_COINS * t
-		Events.tier_reached.emit(t)
+		if not Settings.values.unlock_all:  # a Legend does not become a Street Player
+			Events.tier_reached.emit(t)
 	changed()
 
 

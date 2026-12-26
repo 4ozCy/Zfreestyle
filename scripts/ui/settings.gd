@@ -35,7 +35,7 @@ const PAGES := {
 		["stick_sensitivity", "Stick sensitivity", "range", 0.2, 3.0, 0.05],
 	],
 	"Cheats": [
-		["unlock_all", "Unlock everything", "toggle", "Every trick, challenge, place and outfit, and the rooftop. Your own progress stays as it is."],
+		["unlock_all", "Unlock everything", "toggle", "The Legend level, every trick, challenge, place and outfit, and the rooftop. Your own progress stays as it is."],
 	],
 }
 
