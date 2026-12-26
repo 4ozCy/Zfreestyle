@@ -2,7 +2,7 @@
 
 Football freestyle for Android: one ball, one futsal hall, nine rivals. Made with Godot 4.7 and GDScript.
 
-![A duel in the hall](docs/hall.jpg)
+![Menu, line-up, a goal and the result of a duel](docs/hall.jpg)
 
 ## Run it
 
@@ -48,6 +48,8 @@ A trick is a button, a direction and what the ball is doing: Trick with the ball
 
 ## What is in it
 
+- **Matches like on TV**: the two are introduced, the camera comes down from the roof, your goals are shown again in slow motion from behind the net, and the winner gets the boards, the stands and confetti.
+- **Players**: eight faces, a ponytail that swings, cloth with folds that trails behind, eyes that follow the ball, breath that gets heavier with running.
 - **Movement**: motion matching. Eight times a second the body looks through nearly three minutes of captured movement for the moment that fits what you want and where the feet are, and carries on from there, so starts, stops, cuts and turns are steps a person took. Feet that stand stay where they are.
 - **Ball**: a rigid body with drag, spin lift, and its own bounce on floor, boards and nets. Tricks and shots strike it at real contacts; nothing is glued to the foot.
 - **Shots**: modelled on captured kicks. Hold Touch and the leg draws back, further the harder it gets; a tap is a side-foot pass.
@@ -56,7 +58,7 @@ A trick is a button, a direction and what the ball is doing: Trick with the ball
 - **38 challenges and one that changes daily**: keep-ups, execution, score, variety, targets, time attack, ground and air control, stalls, free expression, battles, duels, exams, and a two-minute lesson.
 - **People**: a good combo brings them over from the touchline, a clean finish earns tips. Roll the ball to somebody and they play it back, or ask them to play keepy uppy.
 - **Replay**: the last nine seconds at any speed from five cameras.
-- **Combos and progress**: multiplier from variety, difficulty, timing and rhythm; five tiers from Rookie to Legend, trick mastery, records, coins, 36 pieces of clothing, hair and ball designs. Nothing costs real money.
+- **Combos and progress**: multiplier from variety, difficulty, timing and rhythm; five tiers from Rookie to Legend, trick mastery, records, coins, 40 pieces of clothing, hair and ball designs. Nothing costs real money.
 - **Settings**: stick and button layout, sensitivity, vibration, interface size, effects, automatic or fixed resolution, a speed test that finds the faster graphics driver, volumes, gamepad buttons, cheat.
 
 ## Where things are
@@ -86,24 +88,24 @@ godot --headless --fixed-fps 60 -s tests/run_tests.gd               # everything
 godot --headless --fixed-fps 60 -s tests/run_tests.gd -- tricks save   # some suites
 ```
 
-Last full run: 1771 checks, 0 failed.
+Last full run: 1752 checks, 0 failed.
 
 | Suites | Checks | What they look at |
 |---|---|---|
 | ball, player, combo | 61 | bounce, roll, spin and flight; no tunnelling through walls; movement, recovery; scoring rules |
-| motion | 60 | the animated body frame by frame through all tricks and dribbling: no joint flips over, standing feet stay where they are |
+| motion | 67 | the animated body frame by frame through all tricks and dribbling: no joint flips over, standing feet stay where they are, gestures, eyes and breath |
 | tricks | 289 | every trick is started by its own input, flows into a follow-up, hits the ball where the foot is, ends safely, and fails when mistimed; shots meet the ball standing and running, and stay under the bar |
 | challenges | 346 | valid data, no reward for just standing there, timers, drops, areas, restarts, rewards paid once, battles and duels |
 | runs | 45 | a bot plays every challenge to the end with the real ball, including all daily ones |
 | people, replay | 77 | passes come back; keepy uppy together; shows, tips; the replay shows what happened |
-| world, sound | 261 | the ball stays in the hall, goals count, everybody stands where they belong; automatic resolution; sounds, loops, mix |
-| interface | 571 | every button on every screen answers a finger, lists scroll, several fingers at once, camera cutouts, the back button, four screen shapes at two sizes, gamepad focus, the cheat |
+| world, sound | 267 | the ball stays in the hall, goals count, everybody stands where they belong; the hall celebrates; automatic resolution; sounds, loops, mix |
+| interface | 539 | every button on every screen answers a finger, lists scroll, several fingers at once, camera cutouts, the back button, four screen shapes at two sizes, gamepad focus, the cheat, a whole duel from line-up to replay |
 | save, boot | 61 | progress and settings survive a restart and damaged files; the game starts from the real first scene |
 
 ## Good to know
 
-- **Hardly tested on a phone.** The package builds and is signed; touch was tested with simulated fingers, camera cutout included, and the look with the phone renderer on a computer.
-- **Frame rate is not confirmed on a phone.** Up to 0.5 the game was a small city, which ran at 30 fps on the one phone it was tried on. The hall that replaced it is one mesh without textures or lights to compute: 73 draw calls instead of 166 for a whole picture with interface, 65,000 triangles instead of 153,000, and a quarter of the drawing time on a computer without graphics chip. *Settings, Gameplay, Show frame rate* writes the numbers at the bottom left.
+- **Little tested on a phone.** 0.6.0 ran at a steady 60 fps on the one phone it was tried on. This version has not been on a phone yet. The package builds and is signed; touch was tested with simulated fingers, camera cutout included, and the look with both phone renderers on a computer.
+- **Drawing costs more than in 0.6.0**: about a third more time per picture on a computer without graphics chip (51 ms, was 39), for the lit floor, the stands and the new players. If a phone cannot keep up, the automatic resolution goes down a step. *Settings, Gameplay, Show frame rate* writes the numbers at the bottom left.
 - **Nobody has listened to the audio yet.** It is computed by code and was checked by measurement only: tuning, loops, levels.
 - Gamepad input was tested with simulated events, not with a pad in hand.
 - If the game is killed rather than closed, up to 20 seconds of progress are lost.
@@ -114,6 +116,7 @@ Not made: more captured football (walking, running, stopping, turning, idling an
 
 - Motion capture: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
 - Movement: [100STYLE](https://zenodo.org/record/8127870) by Ian Mason, Sebastian Starke and Taku Komura, CC BY 4.0; parts of it were retargeted to this skeleton.
+- Bodies, skin, hair and the cut of the clothes started from [MakeHuman](http://www.makehumancommunity.org) and its asset packs, all listed there as CC0: MakeHuman team; short messy hair by Cortu; hair 02 by culturalibre; hair bun by Rehman Polanski; cap by Margaret Toigo. The files of hair 02 and the bun still carry an older AGPL3 note inside; the pack's own list says CC0.
 - Fonts: Barlow and Barlow Condensed by Jeremy Tribby, SIL Open Font License.
-- Everything else (meshes, textures, songs, sounds, interface) was made for this project by the scripts in `tools/`.
+- Everything else (hall, textures, songs, sounds, interface) was made for this project by the scripts in `tools/`. `build_character.py` needs the MakeHuman data next to it, see the top of `tools/human.py`; `build_crowd.gd` and `build_portraits.gd` photograph the finished players for the stands and the menus.
 - `.claude/skills` is a copy of [GodotPrompter](https://github.com/jame581/GodotPrompter).
