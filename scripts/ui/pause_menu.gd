@@ -30,7 +30,8 @@ func setup(_args: Dictionary) -> void:
 	if world.replay.ready_to_show():
 		_entry("Replay", interface.open.bind("replay"))
 	_entry("Trickbook", interface.open.bind("trickbook"))
-	_entry("Challenges", interface.open.bind("challenges"))
+	if not cup:
+		_entry("Challenges", interface.open.bind("challenges"))
 	_entry("Customization", interface.open.bind("wardrobe"))
 	_entry("Settings", interface.open.bind("settings"))
 	if not busy:

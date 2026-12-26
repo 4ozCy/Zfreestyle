@@ -673,6 +673,14 @@ func test_the_cup() -> void:
 	_step("pause")
 	await seconds(0.3)
 	check(await _press("Leave the cup") and await _press("Leave") and not Cup.running() and Progress.data.cup.titles == 1, "whoever leaves is out")
+	Cup.draw()
+	world.runner.start(Cup.tie())
+	await seconds(2.0)
+	world.runner.start(ChallengeLibrary.find(&"first_touches"))
+	check(not Cup.running() and world.runner.challenge.id == &"first_touches", "and so is whoever starts something else")
+	await seconds(1.0)
+	check(ui.stack.is_empty() and world.runner.active(), "which goes on undisturbed")
+	world.runner.close()
 	Progress.reset()
 
 

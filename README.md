@@ -93,7 +93,7 @@ godot --headless --fixed-fps 60 -s tests/run_tests.gd -- tricks save   # some su
 
 The tests run far faster than play. On an overloaded computer that can crash Godot itself, in its audio thread (it frees a sound's old volume after two frames, however short they are); run the suite again then.
 
-Last full run: 1897 checks, 0 failed.
+Last full run: 1899 checks, 0 failed.
 
 | Suites | Checks | What they look at |
 |---|---|---|
@@ -104,7 +104,7 @@ Last full run: 1897 checks, 0 failed.
 | runs | 45 | a bot plays every challenge to the end with the real ball, including all daily ones |
 | people, replay | 77 | passes come back; keepy uppy together; shows, tips; the replay shows what happened |
 | world, sound | 300 | the ball stays in the hall, goals count, everybody stands where they belong and nobody in front of the star; the hall celebrates; automatic resolution; sounds, loops, mix |
-| interface | 567 | every button on every screen answers a finger, lists scroll, several fingers at once, camera cutouts, the back button, four screen shapes at two sizes, gamepad focus, the cheat, a whole duel from line-up to replay, a cup from draw to trophy |
+| interface | 569 | every button on every screen answers a finger, lists scroll, several fingers at once, camera cutouts, the back button, four screen shapes at two sizes, gamepad focus, the cheat, a whole duel from line-up to replay, a cup from draw to trophy |
 | save, boot | 132 | progress, settings and the cup survive a restart and damaged files; the game starts from the real first scene |
 
 ## Good to know

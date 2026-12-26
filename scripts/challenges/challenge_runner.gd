@@ -73,6 +73,8 @@ func score() -> int:
 
 # --- flow ------------------------------------------------------------------------------------
 func start(c: Challenge) -> void:
+	if active() and challenge.id == Cup.ID:
+		give_up()  # else starting something else would undo a tie that goes badly
 	_leave()
 	challenge = c
 	state = State.READY
