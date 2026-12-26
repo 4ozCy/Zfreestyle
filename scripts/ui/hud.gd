@@ -19,6 +19,7 @@ var world: World:
 			_show_pop("Next part", text, Ui.GOOD, 1.6))
 		value.partner.rally_ended.connect(func(passes: int, best: bool) -> void:
 			_show_pop("%d passes" % passes, "Your longest yet" if best else "Longest %d" % Progress.data.stats.best_rally, Ui.GOOD if best else Ui.TEXT, 1.6))
+		value.street_show.changed.connect(_on_show)
 		value.runner.announced.connect(func(title: String, line: String, color: Color) -> void: _show_pop(title, line, color, 1.3))
 		value.runner.stumbled.connect(func(text: String) -> void:
 			Sound.play(&"drop", 0.8, 1.0, 0.5)
@@ -31,6 +32,7 @@ var _place := ""
 var _shown_score := 0.0
 var _next := 0.0  ## seconds until the hints and the place are checked again
 var _room := COMBO_WIDTH  ## for the names in the combo
+var _watched := 0  ## people of a street show, to notice a change
 
 @onready var _combo: Control = $Bottom/Combo
 @onready var _score: Label = $Bottom/Combo/Column/Row/Score
@@ -128,6 +130,26 @@ func _on_combo_banked(combo: Combo, points: int, clean: bool) -> void:
 	_combo_fade.tween_interval(1.9)
 	_combo_fade.tween_property(_combo, "modulate:a", 0.0, 0.5)
 	_combo_fade.tween_callback(_combo.hide)
+
+
+## People stop to watch, somebody joins or leaves, there is a tip, or it is over.
+func _on_show(people: int, tips: int) -> void:
+	var row := $Show/Row
+	if people == 0:
+		$Show.hide()
+		if tips > 0:
+			_show_pop("Street show", "%d coins in tips" % tips, Ui.GOLD, 1.8)
+	else:
+		if _watched == 0:
+			_show_pop("People stop to watch", "A clean finish earns tips", Ui.GOLD, 1.8)
+		$Show.show()
+		Ui.clear(row)
+		Ui.picture(row, "people", 20)
+		Ui.label(row, str(people), "Strong")
+		Ui.picture(row, "coin", 20, Ui.GOLD)
+		Ui.label(row, str(tips), "Strong", Ui.GOLD)
+		Ui.pop($Show, 1.12)
+	_watched = people
 
 
 func _show_pop(title: String, line: String, color: Color, seconds := 0.9) -> void:

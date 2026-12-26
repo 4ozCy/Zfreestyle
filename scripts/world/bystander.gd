@@ -1,6 +1,7 @@
 class_name Bystander
 extends AnimatableBody3D
 ## One person of the crowd: stands, talks, watches or walks a loop, and cheers when the player does something good nearby.
+## A StreetShow can call them over: they walk to a place, watch from there, and later go back to where they came from.
 
 const CHEER_RANGE := 16.0
 const WATCH_RANGE := 9.0
@@ -8,6 +9,7 @@ const LEAD := 1.1  ## metres between a walker and the point of the route they he
 const SPACE := 0.72  ## metres kept between two people
 const LANES: Array[float] = [0.0, 0.8, -0.8, 1.4, -1.4]  ## metres beside the route, tried in this order: pass on the right
 const FORESIGHT := 1.8  ## seconds a walker looks ahead for others in the way
+const HURRY := 2.3  ## metres per second when there is something to see
 
 var velocity := Vector3.ZERO
 var others: Array[Node3D] = []  ## everyone to keep clear of, themselves included
@@ -17,6 +19,9 @@ var away := false  ## a Partner plays in their place
 var _person := {}
 var _along := 0.0  ## where on the route the point they head for is
 var _lane := 0.0
+var _errand := Vector3.INF  ## where they go instead of following the route
+var _stage := Vector3.INF  ## what they watch from there; INF on the way back
+var _came_from := Vector3.ZERO
 var _blocked := false
 var _pace := Crowd.PACE
 var _speed := 0.0
@@ -62,6 +67,7 @@ func enter(person: Dictionary) -> void:
 	avatar.wear(look)
 	avatar.scale = Vector3.ONE * _rng.randf_range(0.93, 1.05)
 	_watching = 0.0
+	_errand = Vector3.INF
 	_gesture_in = _rng.randf_range(0.5, 4.0)
 	if person.has("curve"):
 		_rejoin(person.at)
@@ -89,6 +95,25 @@ func _rejoin(at: Vector3) -> void:
 	_blocked = false
 
 
+## Walks over to `at` to watch what happens at `stage`. The way there has to be free, see Crowd.place_for.
+func visit(at: Vector3, stage: Vector3) -> void:
+	if _errand == Vector3.INF:
+		_came_from = global_position
+	_errand = at
+	_stage = stage
+
+
+## Has seen enough.
+func go_back() -> void:
+	if _errand != Vector3.INF:
+		_errand = _came_from
+		_stage = Vector3.INF
+
+
+func visiting() -> bool:
+	return _errand != Vector3.INF
+
+
 ## Leaves the stage to a Partner who looks the same.
 func step_out() -> void:
 	leave()
@@ -105,8 +130,10 @@ func step_back(at: Vector3, heading: float) -> void:
 	_appear()
 
 
-## Where they belong, seen from there: their spot, or the closest point of their route.
+## Where they belong, seen from there: their place in a circle, their spot, or the closest point of their route.
 func home(from: Vector3) -> Vector3:
+	if visiting():
+		return _errand
 	if not _person.has("curve"):
 		return _person.at
 	var curve: Curve3D = _person.curve
@@ -138,34 +165,60 @@ func _physics_process(delta: float) -> void:
 	_gesture_in -= delta
 	var to_player := (_player.global_position - global_position) if _player else Vector3.INF
 	to_player.y = 0.0
-	if _person.has("curve"):
+	if _errand != Vector3.INF:
+		_run_errand(delta, to_player)
+	elif _person.has("curve"):
 		_walk(delta, to_player)
 	else:
 		_heading = lerp_angle(_heading, atan2(to_player.x, to_player.z) if _watching > 0.0 else _home_yaw, 1.0 - exp(-4.0 * delta))
 		global_transform = Transform3D(Basis(Vector3.UP, _heading), _person.at)
 		if _gesture_in < 0.0:
-			_gesture_in = _rng.randf_range(5.0, 11.0)
-			match _person.act:
-				"talk":
-					avatar.gesture([&"talk", &"listen"][_rng.randi() % 2])
-				"cheer", "clap":
-					avatar.gesture([&"cheer", &"hands_hips"][_rng.randi() % 2])
-				_:
-					avatar.gesture([&"hands_hips", &"listen", &"stretch"][_rng.randi() % 3])
+			_fidget(_person.act)
 	if _steps % _pause == 0 and _seen.is_on_screen():
 		avatar.stand_on(global_position)
 		avatar.set_motion(Vector3(0, 0, _speed), false, true, delta * _pause)
 		avatar.tree.advance(delta * _pause)
 
 
+func _fidget(act: String) -> void:
+	_gesture_in = _rng.randf_range(5.0, 11.0)
+	match act:
+		"talk":
+			avatar.gesture([&"talk", &"listen"][_rng.randi() % 2])
+		"cheer", "clap":
+			avatar.gesture([&"cheer", &"hands_hips"][_rng.randi() % 2])
+		_:
+			avatar.gesture([&"hands_hips", &"listen", &"stretch"][_rng.randi() % 3])
+
+
+## To the place in the circle, a while there, and back.
+func _run_errand(delta: float, to_player: Vector3) -> void:
+	var gap := (_errand - global_position).slide(Vector3.UP)
+	if gap.length() > 0.15:
+		if _stage == Vector3.INF:
+			_watching = 0.0
+		_walk(delta, to_player, HURRY if _stage != Vector3.INF else Crowd.PACE)
+	elif _stage == Vector3.INF:
+		_errand = Vector3.INF
+		if _person.has("curve"):
+			_rejoin(global_position)
+	else:
+		_speed = move_toward(_speed, 0.0, delta * 6.0)
+		_heading = lerp_angle(_heading, atan2(to_player.x, to_player.z), 1.0 - exp(-4.0 * delta))
+		velocity = Vector3.ZERO
+		global_transform = Transform3D(Basis(Vector3.UP, _heading), Vector3(global_position.x, _floor, global_position.z))
+		if _gesture_in < 0.0:
+			_fidget("watch")
+
+
 ## Heads for a point that stays a little ahead on the route, or beside it while someone is in the way.
-func _walk(delta: float, to_player: Vector3) -> void:
+func _walk(delta: float, to_player: Vector3, pace := _pace) -> void:
 	if _steps % 6 == 0:
 		_choose_lane()
 	var way := (_route(_lane) - global_position).slide(Vector3.UP)
 	_along += maxf(LEAD - way.length(), 0.0)
 	var off := absf(angle_difference(_heading, atan2(way.x, way.z)))
-	_speed = move_toward(_speed, 0.0 if _blocked or _watching > 0.0 else _pace * clampf(1.3 - off, 0.0, 1.0), delta * 2.5)
+	_speed = move_toward(_speed, 0.0 if _blocked or _watching > 0.0 else pace * clampf(1.3 - off, 0.0, 1.0), delta * 2.5)
 	var face := to_player if _watching > 0.0 and _speed < 0.1 else way
 	_heading = lerp_angle(_heading, atan2(face.x, face.z), 1.0 - exp(-5.0 * delta))
 	velocity = Vector3(sin(_heading), 0, cos(_heading)) * _speed
@@ -173,6 +226,9 @@ func _walk(delta: float, to_player: Vector3) -> void:
 
 
 func _route(lane: float) -> Vector3:
+	if _errand != Vector3.INF:
+		var way := (_errand - global_position).slide(Vector3.UP)
+		return global_position + way.limit_length(LEAD) + way.normalized().cross(Vector3.UP) * lane * minf(way.length(), 1.0)
 	var curve: Curve3D = _person.curve
 	var length := curve.get_baked_length()
 	var at := curve.sample_baked(fposmod(_along, length))

@@ -12,7 +12,7 @@ const DEFAULTS := {
 	"version": VERSION, "started": false, "xp": 0, "coins": 60, "position": [], "clock": 0.0,
 	"challenges": {}, "tricks": {}, "favourites": [], "items": [], "places": ["plaza"], "pickups": [],
 	"look": {}, "ball": "classic", "daily": {"date": "", "days": 0}, "tutorial": 0,
-	"stats": {"tricks": 0, "touches": 0, "stall_time": 0.0, "best_combo": 0, "best_tricks": 0, "best_juggle": 0, "best_rally": 0, "best_multiplier": 1.0, "combos": 0, "play_time": 0.0, "distance": 0.0},
+	"stats": {"tricks": 0, "touches": 0, "stall_time": 0.0, "best_combo": 0, "best_tricks": 0, "best_juggle": 0, "best_rally": 0, "best_show": 0, "best_multiplier": 1.0, "combos": 0, "play_time": 0.0, "distance": 0.0},
 }
 
 const NEW_TRICK := {"landed": 0, "points": 0}
@@ -67,6 +67,18 @@ func rallied(passes: int) -> bool:
 	data.stats.best_rally = passes
 	_dirty = true
 	return true
+
+
+func earn(coins: int) -> void:
+	data.coins += coins
+	changed()
+
+
+## A street show is over and brought in that many coins.
+func showed(tips: int) -> void:
+	if tips > data.stats.best_show:
+		data.stats.best_show = tips
+		_dirty = true
 
 
 func save() -> void:

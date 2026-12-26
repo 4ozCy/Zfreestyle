@@ -61,6 +61,19 @@ theme_type_variation = &"Overlay"
 theme_override_font_sizes/font_size = 16
 horizontal_alignment = 1
 
+[node name="Show" type="PanelContainer" parent="."]
+visible = false
+anchor_left = 0.5
+anchor_right = 0.5
+offset_top = 18.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_type_variation = &"Chip"
+
+[node name="Row" type="HBoxContainer" parent="Show"]
+mouse_filter = 2
+theme_override_constants/separation = 8
+
 [node name="Challenge" type="PanelContainer" parent="."]
 offset_left = 36.0
 offset_top = 34.0

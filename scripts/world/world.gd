@@ -31,6 +31,7 @@ var _demo: Bot
 @onready var runner: ChallengeRunner = $Runner
 @onready var partner: Partner = $Partner
 @onready var rival: Rival = $Rival
+@onready var street_show: StreetShow = $StreetShow
 @onready var daylight: Daylight = $Daylight
 @onready var menu_camera: Camera3D = $MenuCamera
 

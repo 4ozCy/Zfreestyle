@@ -106,11 +106,11 @@ func _physics_process(delta: float) -> void:
 	var near: Array[Dictionary] = []
 	for i in _people.size():
 		var p := _people[i]
+		var body: Bystander = p.body
 		if p.has("curve"):
-			var body: Bystander = p.body
 			p.at = body.global_position if body else p.curve.sample_baked(fposmod(p.start + _clock * PACE, p.curve.get_baked_length()))
 		p.index = i
-		p.far = here.distance_to(p.at)
+		p.far = here.distance_to(body.global_position if body else p.at)
 		if p.far < REACH + (6.0 if p.body else 0.0):
 			near.append(p)
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.far < b.far)

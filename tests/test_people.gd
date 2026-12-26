@@ -94,3 +94,60 @@ func test_leaving_and_challenges_end_it() -> void:
 		world.partner.ask(person)
 		world.runner.start(ChallengeLibrary.find(&"basics"))
 		check(not world.partner.together, "a challenge ends it")
+
+
+## A combo worth about that many points, without playing it.
+func _combo(points: int) -> Combo:
+	var c := Combo.new()
+	c.base = points / 2.0
+	c.multiplier = 2.0
+	return c
+
+
+func test_street_show() -> void:
+	Progress.reset()
+	world = load("res://scenes/world/world.tscn").instantiate()
+	add_child(world)
+	world.enter(Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.12, 12)))
+	world.get_node("Interface").close_all()
+	world.control.set_physics_process(false)
+	world.control.enabled = false
+	await seconds(1.5)
+	var show := world.street_show
+	Events.combo_changed.emit(_combo(300))
+	check(not show.active(), "a few touches do not turn heads")
+	Events.combo_changed.emit(_combo(800))
+	check(show.active() and show.people.size() >= 2, "a good combo does (%d people)" % show.people.size())
+	var homes := {}
+	for b in show.people:
+		homes[b] = b.global_position
+	await seconds(13)
+	var first := show.people.size()
+	for b in show.people:
+		var line := (show.middle - b.global_position).slide(Vector3.UP)
+		check(absf(line.length() - StreetShow.RING) < 0.4 and b.velocity == Vector3.ZERO, "they stand in the circle (%.1f m from the middle)" % line.length())
+		check(b.global_basis.z.dot(line.normalized()) > 0.9, "and look at the player")
+	for a in show.people:
+		for b in show.people:
+			check(a == b or a.global_position.distance_to(b.global_position) > 1.0, "with room between them")
+
+	var coins: int = Progress.data.coins
+	Events.combo_banked.emit(_combo(4000), 4000, true)
+	check(Progress.data.coins == coins + first * 2 and show.tips == first * 2, "a clean finish brings tips: %d coins from %d people" % [Progress.data.coins - coins, first])
+	var now := show.people.size()
+	Events.combo_banked.emit(_combo(4000), 2000, false)
+	check(show.people.size() == now - 1 and Progress.data.coins == coins + first * 2, "a drop costs one of them and earns nothing")
+
+	world.player.recover(Transform3D(Basis.IDENTITY, show.middle + Vector3(0, 0, 9)))
+	await seconds(0.1)
+	check(not show.active() and show.people.is_empty() and Progress.data.stats.best_show == first * 2, "walking off ends it, and the record is kept")
+	await seconds(25)
+	for b: Bystander in homes:
+		check(not b.visible or not b.visiting() and (b._person.has("curve") or b.global_position.distance_to(b._person.at) < 0.3), "everybody is back where they belong")
+
+	world.player.recover(Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.12, 12)))
+	await seconds(2.5)
+	Events.combo_changed.emit(_combo(800))
+	check(show.active(), "it can start again")
+	world.runner.start(ChallengeLibrary.find(&"first_touches"))
+	check(not show.active(), "a challenge ends it")

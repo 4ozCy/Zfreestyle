@@ -286,6 +286,8 @@ def main(root):
     for name, make in {"sea": sea, "city": city, "birds": birds, "night": night, "crowd": crowd, "fountain": fountain}.items():
         x = make()
         save(amb / f"{name}.ogg", x / np.abs(x).max() * 0.7, None, loop=True, quality=3)
+    clink = ring(0.3, (3730, 1.0, 0.05), (6110, 0.6, 0.035), (9240, 0.3, 0.018))
+    save(fx / "coin.wav", mix((clink, 0, 1.0), (clink, 0.085, 0.45), (clink, 0.14, 0.2)), 0.5)
 
 
 if __name__ == "__main__":

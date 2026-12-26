@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/world.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/world/city.scn" id="2"]
@@ -19,6 +19,27 @@
 [ext_resource type="Script" path="res://scripts/freestyle/bot.gd" id="16"]
 
 [ext_resource type="PackedScene" path="res://scenes/world/rival.tscn" id="17"]
+
+[ext_resource type="Script" path="res://scripts/world/street_show.gd" id="18"]
+[ext_resource type="Script" path="res://scripts/world/coins.gd" id="19"]
+
+[sub_resource type="StandardMaterial3D" id="gold"]
+albedo_color = Color(1, 0.76, 0.28, 1)
+specular_mode = 2
+emission_enabled = true
+emission = Color(0.32, 0.2, 0.04, 1)
+
+[sub_resource type="CylinderMesh" id="coin"]
+material = SubResource("gold")
+top_radius = 0.055
+bottom_radius = 0.055
+height = 0.014
+radial_segments = 12
+rings = 0
+
+[sub_resource type="MultiMesh" id="coins"]
+transform_format = 1
+mesh = SubResource("coin")
 
 [sub_resource type="PlaneMesh" id="sea"]
 size = Vector2(1400, 700)
@@ -86,6 +107,14 @@ body = NodePath("../Body")
 loop = false
 sloppiness = 0.03
 stall_for = 0.7
+
+[node name="StreetShow" type="Node" parent="."]
+script = ExtResource("18")
+
+[node name="Coins" type="MultiMeshInstance3D" parent="StreetShow"]
+cast_shadow = 0
+multimesh = SubResource("coins")
+script = ExtResource("19")
 
 [node name="Feel" type="Node" parent="."]
 script = ExtResource("12")
