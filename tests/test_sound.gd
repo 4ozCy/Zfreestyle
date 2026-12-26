@@ -2,7 +2,7 @@ extends "res://tests/test_case.gd"
 ## Sounds exist for everything that asks for one, sit on the right bus, and are not repeated every frame.
 
 func test_bank_is_complete() -> void:
-	for table: Dictionary in [BallFeedback.TOUCHES, BallFeedback.GROUND, BodyFeedback.STEPS]:
+	for table: Dictionary in [BallFeedback.TOUCHES, BallFeedback.GROUND]:
 		for sound: StringName in table.values():
 			check(Sound.has(sound), "%s has a file" % sound)
 	for sound: StringName in Sound.LEVELS:
@@ -57,14 +57,20 @@ func test_steps_match_the_stride() -> void:
 	between(steps[0], 8, 14, "steps in four seconds of jogging")
 
 
-func test_places_sound_different() -> void:
-	var plaza := Ambience.levels(Vector3(0, 2, 8), 0.0)
-	var pier := Ambience.levels(Vector3(30, 2, 100), 0.0)
-	var turf := Ambience.levels(Vector3(-87, 2, -77), 0.0)
-	var dark := Ambience.levels(Vector3(-87, 2, -77), 1.0)
-	check(pier.Sea > plaza.Sea * 5.0 and plaza.City > pier.City * 2.0, "the sea takes over on the pier")
-	check(plaza.Crowd > 0.2 and turf.Crowd < 0.01, "people are heard on the plaza only")
-	check(turf.Birds > plaza.Birds and dark.Birds < 0.01 and dark.Night > 0.2, "birds by day, crickets by night")
+func test_soles_squeak_in_a_turn() -> void:
+	floor_box()
+	var p := new_player()
+	var voice: BodyFeedback = p.get_node("Feedback")
+	p.sprinting = true
+	p.wish = Vector3.BACK
+	await seconds(2.5)
+	check(voice._push < BodyFeedback.GRIP, "not in a straight run (%.1f m/s²)" % voice._push)
+	p.wish = Vector3.FORWARD
+	var most := [0.0]
+	await until(func() -> bool:
+		most[0] = maxf(most[0], voice._push)
+		return false, 0.6)
+	check(most[0] > BodyFeedback.GRIP, "but when turning round (%.1f m/s²)" % most[0])
 
 
 func test_music_follows_the_game() -> void:

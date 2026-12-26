@@ -11,11 +11,11 @@ const BUTTONS := {
 	"jump": [&"jump", "Flick", 50.0, Vector2(1, 1), Vector2(-108, -270)], "control": [&"control", "Mod", 48.0, Vector2(1, 1), Vector2(-250, -236)],
 	"recall": [&"recall_ball", "Ball", 38.0, Vector2(1, 1), Vector2(-66, -388)], "interact": [&"interact", "Use", 48.0, Vector2(1, 1), Vector2(-404, -190)],
 	"pause": [&"pause", "Pause", 38.0, Vector2(1, 0), Vector2(-66, 62)], "book": [&"trickbook", "Tricks", 38.0, Vector2(1, 0), Vector2(-160, 62)],
-	"map": [&"world_map", "Map", 38.0, Vector2(1, 0), Vector2(-254, 62)], "replay": [&"replay", "Replay", 38.0, Vector2(1, 0), Vector2(-348, 62)],
+	"challenges": [&"challenges", "Challenges", 38.0, Vector2(1, 0), Vector2(-254, 62)], "replay": [&"replay", "Replay", 38.0, Vector2(1, 0), Vector2(-348, 62)],
 }
 const REACH := 1.25  ## a finger this many radii from the middle still means the button
 const ICONS := {
-	"recall": preload("res://assets/ui/ball.svg"), "pause": preload("res://assets/ui/pause.svg"), "book": preload("res://assets/ui/book.svg"), "map": preload("res://assets/ui/map.svg"),
+	"recall": preload("res://assets/ui/ball.svg"), "pause": preload("res://assets/ui/pause.svg"), "book": preload("res://assets/ui/book.svg"), "challenges": preload("res://assets/ui/challenge.svg"),
 	"replay": preload("res://assets/ui/replay.svg"),
 }
 const FONT := preload("res://assets/fonts/barlow-semibold.ttf")
@@ -80,7 +80,7 @@ func _shown(name: String) -> bool:
 	if name == "replay":
 		return world.replay.offer > 0.0
 	if world.control.benched:  # what would do nothing now is out of the way
-		return name in ["touch", "pause", "book", "map"]
+		return name in ["touch", "pause", "book", "challenges"]
 	if name == "recall":
 		return world.player.play.foe == null
 	return name != "interact" or not world.near.is_empty()

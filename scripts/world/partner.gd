@@ -32,7 +32,7 @@ var _side_of := Vector3.INF  ## where the player was when that side was chosen
 @onready var world: World = get_parent()
 @onready var body: Freestyler = $Body
 @onready var bot: Bot = $Bot
-@onready var _crowd: Crowd = world.get_node("City/Crowd")
+@onready var _crowd: Crowd = world.get_node("Crowd")
 @onready var _player: Freestyler = world.get_node("Player")
 @onready var _ball: Football = world.get_node("Football")
 
@@ -164,7 +164,7 @@ func _receiver(way: Vector3) -> Node3D:
 func _roll_to(at: Vector3) -> void:
 	var way := (at - _ball.global_position).slide(Vector3.UP)
 	var v := way.normalized() * sqrt(ARRIVAL * ARRIVAL + 2.0 * _ball.surface.roll_drag * way.length())
-	_ball.linear_velocity = v + Vector3.UP * 0.7  # over the joints of the paving
+	_ball.linear_velocity = v + Vector3.UP * 0.7
 	_ball.angular_velocity = Vector3.UP.cross(v) / Football.RADIUS
 
 
@@ -273,7 +273,7 @@ func open_side(from: Vector3, way: Vector3, far: float) -> Vector3:
 
 
 func _go_home() -> void:
-	var home := _person.home(body.global_position)
+	var home := _person.home()
 	var gap := (home - body.global_position).slide(Vector3.UP)
 	body.wish = gap.limit_length(1.0) * 0.6
 	if gap.length() < 0.15 or _clock > 5.0:

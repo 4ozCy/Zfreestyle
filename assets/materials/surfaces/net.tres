@@ -1,12 +1,11 @@
 [gd_resource type="PhysicsMaterial" script_class="Surface" format=3]
 
-[ext_resource type="Script" path="res://scripts/football/surface.gd" id="1_43ols"]
+[ext_resource type="Script" path="res://scripts/football/surface.gd" id="1"]
 
 [resource]
 friction = 0.5
 bounce = 0.62
 absorbent = true
-script = ExtResource("1_43ols")
+script = ExtResource("1")
 step = 2
 roll_drag = 2.0
-dust = Color(1, 1, 1, 0)

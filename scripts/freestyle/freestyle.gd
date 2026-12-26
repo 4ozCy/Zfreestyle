@@ -247,6 +247,7 @@ func _track(delta: float) -> void:
 			if ball.on_ground and (cur == null or t > cur.recover or cur.ball == Trick.Ball.AIR and t > 0.05):
 				if _lowering:
 					_lowering = false
+					ball.linear_velocity *= Vector3(0.5, 0.0, 0.5)  # laid down, not dropped: a hop would swallow the next ground trick
 					mode = Mode.GROUND
 					_bank(true)
 					return

@@ -44,7 +44,7 @@ func test_no_dead_buttons() -> void:
 		if mode == 1:
 			world.enter()
 			ui.close_all()
-		for name: String in ["menu", "pause", "trickbook", "challenges", "card", "wardrobe", "map", "stats", "settings"]:
+		for name: String in ["menu", "pause", "trickbook", "challenges", "card", "wardrobe", "stats", "settings"]:
 			if name == "pause" and mode == 0 or name == "menu" and mode == 1:
 				continue
 			var s := ui.open(name, {"challenge": ChallengeLibrary.find(&"first_touches")} if name == "card" else {})
@@ -109,7 +109,7 @@ func test_shortcuts_toggle_screens() -> void:
 	world.enter()
 	ui.close_all()
 	await seconds(0.3)
-	for pair: Array in [["trickbook", "trickbook"], ["world_map", "map"]]:
+	for pair: Array in [["trickbook", "trickbook"], ["challenges", "challenges"]]:
 		await _key(pair[0])
 		check(ui.stack.size() == 1 and ui.stack[0].name == pair[1], "%s opens" % pair[1])
 		await _key(pair[0])
@@ -176,7 +176,7 @@ func test_touch_buttons() -> void:
 	touch.offset_right = -90.0
 	await get_tree().process_frame
 	for name: String in TouchControls.BUTTONS:
-		if name in ["stick", "interact", "pause", "book", "map", "replay"]:
+		if name in ["stick", "interact", "pause", "book", "challenges", "replay"]:
 			continue
 		var action: StringName = TouchControls.BUTTONS[name][0]
 		var at := touch.get_global_transform() * touch.center(name)
@@ -203,7 +203,7 @@ func test_touch_buttons() -> void:
 	check(absf(world.camera.yaw - yaw) > 0.2, "a swipe turns the camera")
 	check(not touch._shown("replay"), "there is no button for a replay while nothing special has happened")
 	world.replay.offer = 8.0
-	for pair: Array in [["replay", "replay"], ["pause", "pause"], ["book", "trickbook"], ["map", "map"]]:
+	for pair: Array in [["replay", "replay"], ["pause", "pause"], ["book", "trickbook"], ["challenges", "challenges"]]:
 		await _finger(0, touch.get_global_transform() * touch.center(pair[0]), true)
 		await _finger(0, touch.get_global_transform() * touch.center(pair[0]), false)
 		await seconds(0.3)
@@ -298,7 +298,7 @@ func test_every_button_answers_a_finger() -> void:
 	await _play()
 	for size_index in [1, 2]:
 		Settings.set_value("ui_size", size_index)
-		for name: String in ["pause", "trickbook", "challenges", "card", "wardrobe", "map", "stats", "settings", "confirm"]:
+		for name: String in ["pause", "trickbook", "challenges", "card", "wardrobe", "stats", "settings", "confirm"]:
 			var args := {"challenge": ChallengeLibrary.find(&"first_touches")} if name == "card" else {"title": "?", "text": "", "yes": "Yes", "action": Callable(), "no": "No", "other": Callable()} if name == "confirm" else {}
 			var s := ui.open(name, args)
 			await seconds(0.5)
@@ -310,7 +310,7 @@ func test_every_button_answers_a_finger() -> void:
 				var parent: Control = b.get_parent_control()
 				while parent != s and not (parent is ScrollContainer):
 					parent = parent.get_parent_control()
-				if b.disabled or not parent.get_global_rect().has_point(at) or name == "map" and b in s._pins:  # scrolled away; pins overlap and have their own rule
+				if b.disabled or not parent.get_global_rect().has_point(at):  # scrolled away
 					continue
 				var heard := [false]
 				var down := func() -> void: heard[0] = true
@@ -324,12 +324,6 @@ func test_every_button_answers_a_finger() -> void:
 			check(deaf.is_empty(), "%s at size %d: no answer from %s" % [name, size_index, deaf])
 			ui.back()
 			await seconds(0.3)
-	var map := ui.open("map")
-	await seconds(0.4)
-	var pin: Button = map._pins[-1]
-	await _finger(0, pin.get_global_rect().get_center() + Vector2(0, 30), true)
-	await _finger(0, pin.get_global_rect().get_center() + Vector2(0, 30), false)
-	check(map._side.get_child(0).text != "Port Solana", "a tap beside a pin still picks one")
 
 
 func _swipe(from: Vector2, by: Vector2) -> void:
@@ -378,23 +372,22 @@ func test_lists_scroll_under_a_finger() -> void:
 func test_unlock_everything() -> void:
 	Progress.reset()
 	await _open()
-	var gate: StaticBody3D = world.find_children("*", "StaticBody3D", true, false).filter(func(n: Node) -> bool: return n.get_script() == load("res://scripts/world/rooftop_gate.gd"))[0]
 	var hoodie := Closet.find("top", "Hoodie")
-	var state := func() -> Array: return [ChallengeLibrary.all().all(Progress.open), Closet.ITEMS.all(Progress.owns), Places.SPOTS.keys().all(Progress.knows), Tricks.all.all(world.player.play.allowed), gate.collision_layer == 0]
+	var state := func() -> Array: return [ChallengeLibrary.all().all(Progress.open), Closet.ITEMS.all(Progress.owns), Tricks.all.all(world.player.play.allowed)]
 	world.enter()
-	check(state.call() == [false, false, false, false, false], "a new player has things to unlock: %s" % [state.call()])
+	check(state.call() == [false, false, false], "a new player has things to unlock: %s" % [state.call()])
 	var s := ui.open("settings")
 	check(await _press("Cheats"), "there is a cheat page")
 	var row: Choice = s.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b is Choice)[0]
 	row.pressed.emit()
-	check(state.call() == [true, true, true, true, true], "the cheat opens everything: %s" % [state.call()])
+	check(state.call() == [true, true, true], "the cheat opens everything: %s" % [state.call()])
 	check(Progress.TIERS[Progress.open_tier()] == "Legend" and Progress.tier_ratio() == 1.0, "and the level is Legend")
 	Progress.wear("top", "Hoodie")
 	Progress.wear("ball", "gold")
 	check(Progress.look().top == &"Hoodie" and Progress.ball() == "gold", "and it can be worn")
-	check(Progress.data.xp == 0 and Progress.data.places == ["plaza"] and Progress.data.items.is_empty(), "the player's own progress is untouched")
+	check(Progress.data.xp == 0 and Progress.data.items.is_empty(), "the player's own progress is untouched")
 	row.pressed.emit()
-	check(state.call() == [false, false, false, false, false] and not Progress.owns(hoodie), "off again, everything is as before: %s" % [state.call()])
+	check(state.call() == [false, false, false] and not Progress.owns(hoodie), "off again, everything is as before: %s" % [state.call()])
 	check(Progress.look().top == &"Jersey" and Progress.ball() == "classic", "borrowed clothes go back")
 	check(Progress.open_tier() == 0, "and the level too")
 
@@ -499,7 +492,7 @@ func test_screens_fit_every_shape() -> void:
 		var shape: Vector2i = [Vector2i(1024, 768), Vector2i(1280, 720), Vector2i(1170, 540), Vector2i(2560, 1080)][i % 4]
 		window.size = shape
 		Settings.set_value("ui_size", 1 + i / 4)
-		for name: String in ["menu", "pause", "trickbook", "challenges", "wardrobe", "map", "stats", "settings"]:
+		for name: String in ["menu", "pause", "trickbook", "challenges", "wardrobe", "stats", "settings"]:
 			if name == "pause" and not ui.playing():
 				world.enter()
 				ui.close_all()

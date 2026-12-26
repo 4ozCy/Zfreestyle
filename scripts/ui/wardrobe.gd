@@ -8,7 +8,7 @@ var _tabs: HBoxContainer
 
 
 func setup(_args: Dictionary) -> void:
-	var body := page("Customization", "Coins come from challenges, tiers and golden balls.")
+	var body := page("Customization", "Coins come from challenges, tiers and tips.")
 	var left := Ui.column(body, 14)
 	left.custom_minimum_size.x = 700
 	_tabs = Ui.row(left, 0)
@@ -76,14 +76,14 @@ func _card(grid: GridContainer, item: Dictionary, worn: bool) -> void:
 		Ui.label(r, "Win %s" % ChallengeLibrary.find(item.challenge).title, "Small").add_theme_font_size_override("font_size", 14)
 	else:
 		Ui.picture(r, "ball", 16, Ui.GOLD)
-		Ui.label(r, "%d / %d golden balls" % [Progress.data.pickups.size(), item.pickups], "Small").add_theme_font_size_override("font_size", 14)
+		Ui.label(r, "%d / %d goals" % [Progress.data.stats.goals, item.goals], "Small").add_theme_font_size_override("font_size", 14)
 
 
 func _pick(item: Dictionary) -> void:
 	if Progress.owns(item):
 		_put_on(item)
 	elif not item.has("price"):
-		Events.notice.emit("Not yours yet: %s" % ("win %s first" % ChallengeLibrary.find(item.challenge).title if item.has("challenge") else "find all %d golden balls" % item.pickups))
+		Events.notice.emit("Not yours yet: %s" % ("win %s first" % ChallengeLibrary.find(item.challenge).title if item.has("challenge") else "score %d goals in free play" % item.goals))
 		_refresh()
 	elif Progress.data.coins < item.price:
 		Events.notice.emit("%d coins short" % (item.price - Progress.data.coins))

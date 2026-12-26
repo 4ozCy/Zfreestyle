@@ -1,17 +1,10 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/ui/ball_guide.gd" id="2"]
-[ext_resource type="Script" path="res://scripts/ui/minimap.gd" id="3"]
 [ext_resource type="Script" path="res://scripts/ui/challenge_panel.gd" id="4"]
-[ext_resource type="Shader" path="res://assets/materials/minimap.gdshader" id="5"]
-[ext_resource type="Texture2D" path="res://assets/environment/map.jpg" id="6"]
 
 [ext_resource type="Script" path="res://scripts/ui/versus.gd" id="7"]
-
-[sub_resource type="ShaderMaterial" id="Plan"]
-shader = ExtResource("5")
-shader_parameter/picture = ExtResource("6")
 
 [node name="Hud" type="Control"]
 anchors_preset = 15
@@ -28,38 +21,6 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("2")
-
-[node name="Where" type="Control" parent="."]
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 14.0
-offset_top = -232.0
-offset_right = 234.0
-offset_bottom = -24.0
-mouse_filter = 2
-
-[node name="Minimap" type="Control" parent="Where"]
-offset_left = 22.0
-offset_right = 198.0
-offset_bottom = 176.0
-mouse_filter = 2
-script = ExtResource("3")
-
-[node name="Plan" type="ColorRect" parent="Where/Minimap"]
-material = SubResource("Plan")
-show_behind_parent = true
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-
-[node name="Place" type="Label" parent="Where"]
-offset_top = 182.0
-offset_right = 220.0
-offset_bottom = 208.0
-theme_type_variation = &"Overlay"
-theme_override_font_sizes/font_size = 16
-horizontal_alignment = 1
 
 [node name="Show" type="PanelContainer" parent="."]
 visible = false

@@ -23,12 +23,10 @@ func _ready() -> void:
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color = Color("aebfd6")
 	env.environment.ambient_light_energy = 0.55
-	env.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	view.add_child(env)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-42, 32, 0)
-	sun.light_color = Color("ffe0bd")
-	sun.light_energy = 1.7
+	sun.rotation_degrees = Vector3(-68, 28, 0)  # as in the hall, the flat shadows go that way
+	sun.light_energy = 0.85
 	view.add_child(sun)
 	var rim := DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-18, -150, 0)
@@ -61,8 +59,6 @@ func _ready() -> void:
 	camera.fov = 34.0
 	view.add_child(camera)
 	build()
-	for g: GeometryInstance3D in view.find_children("*", "GeometryInstance3D", true, false):
-		g.set_instance_shader_parameter(&"studio", 1.0)  # out of the shade of the city
 
 
 ## Puts something on the stage. Overridden.

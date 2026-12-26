@@ -200,7 +200,7 @@ func _read_floor() -> void:
 
 func _keep_safe_spot(delta: float) -> void:
 	_safe_timer += delta
-	if _safe_timer > 1.0 and get_floor_normal().y > 0.95 and surface.step != Surface.Step.WATER and global_position.y > -0.5:
+	if _safe_timer > 1.0 and get_floor_normal().y > 0.95:
 		_safe_timer = 0.0
 		safe_spot = global_transform
 
@@ -217,7 +217,7 @@ func _probe_feet() -> void:
 		avatar.rig.ground[i] = lerpf(avatar.rig.ground[i], clampf(h, -0.3, 0.3), 0.35)
 
 
-## Puts the body (and the ball) somewhere safe: respawn, fast travel, unstuck.
+## Puts the body (and the ball) somewhere safe: the start of a challenge, unstuck.
 func recover(to := safe_spot) -> void:
 	play.cancel()
 	global_transform = to.orthonormalized()
@@ -231,7 +231,7 @@ func recover(to := safe_spot) -> void:
 	recovered.emit()
 
 
-## Drops the ball in front of the feet.
+## Lays the ball in front of the feet.
 func recall_ball() -> void:
 	play.cancel()
-	ball.place(global_position + global_basis.z * 0.55 + Vector3.UP * 0.7)
+	ball.place(global_position + global_basis.z * 0.55 + Vector3.UP * (Football.RADIUS + 0.01))

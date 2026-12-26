@@ -1,27 +1,23 @@
 class_name World
 extends Node3D
-## The open world: connects the player to everything around it. Exploration, interactions, safe positions,
-## the demo behind the main menu. Judging challenges, screens and sounds live in their own nodes.
+## The hall with everything in it: connects the player to the people and the goals, and runs the demo behind the main
+## menu. Judging challenges, screens and sounds live in their own nodes.
 
 signal near_changed  ## something to interact with came into or went out of reach
 signal mode_changed
+signal scored(metres: float)  ## a goal outside of challenges, from that far
 
 enum Mode { MENU, PLAY }
 
-const SPOT := preload("res://scenes/world/challenge_spot.tscn")
-const PICKUP := preload("res://scenes/world/pickup.tscn")
-const REACH := 1.9
 const TALK := 2.5  ## metres at which a person can be asked
-const AWAKE := 70.0  ## metres within which signs and golden balls move
 const DEMO: Array[StringName] = [&"toe_flick", &"around_the_world", &"crossover", &"thigh_juggle", &"hop_the_world", &"head_juggle", &"air_elastico", &"foot_stall", &"elastico", &"roulette"]
 
 var mode := Mode.MENU
-var near := {}  ## {"kind": "challenge" | "rest" | "person" | "partner", "id", "title", "hint"}
-var district: StringName = &""
-var place := ""
+var near := {}  ## {"kind": "challenge" | "person" | "partner", "id", "title", "hint"}
 var _look_around := 0.0
-var _save_spot := 0.0
 var _walked := Vector3.INF
+var _shot_from := Vector3.INF
+var _in_goal := false
 var _demo: Bot
 
 @onready var player: Freestyler = $Player
@@ -33,21 +29,10 @@ var _demo: Bot
 @onready var rival: Rival = $Rival
 @onready var street_show: StreetShow = $StreetShow
 @onready var replay: Replay = $Replay
-@onready var daylight: Daylight = $Daylight
 @onready var menu_camera: Camera3D = $MenuCamera
 
 
 func _ready() -> void:
-	for c in ChallengeLibrary.all():
-		var s := SPOT.instantiate() as ChallengeSpot
-		s.challenge = c
-		$Spots.add_child(s)
-	for id: String in Places.PICKUPS:
-		if not id in Progress.data.pickups:
-			var p := PICKUP.instantiate() as Pickup
-			p.id = id
-			p.position = Places.PICKUPS[id]
-			$Pickups.add_child(p)
 	_relay()
 	ball.lost.connect(_on_ball_lost)
 	Events.challenge_started.connect(func(_c: Challenge) -> void: _set_near({}))
@@ -60,7 +45,9 @@ func _ready() -> void:
 	Events.progress_changed.connect(_on_progress)
 	Settings.changed.connect(func(_key: String) -> void: player.play.assist = Settings.values.assist)
 	player.play.assist = Settings.values.assist
-	daylight.clock = Progress.data.clock
+	ball.kicked.connect(func(_strength: float, part: StringName) -> void:
+		if part == &"strike":
+			_shot_from = player.global_position)
 	_on_progress()
 	to_menu()
 
@@ -88,12 +75,11 @@ func _relay() -> void:
 func to_menu() -> void:
 	mode = Mode.MENU
 	runner.close()
-	rival.look_out(Vector3.INF)
+	rival.look_out(false)
 	_set_near({})
 	control.enabled = false
-	$Spots.visible = false
 	player.play.tier = 4
-	player.recover(Transform3D(Basis(Vector3.UP, deg_to_rad(28)), Vector3(0, 0.12, 8)))
+	player.recover(Transform3D(Basis(Vector3.UP, deg_to_rad(28)), Pitch.HOME))
 	if _demo == null:
 		_demo = Bot.new()
 		_demo.body = player
@@ -103,8 +89,7 @@ func to_menu() -> void:
 	mode_changed.emit()
 
 
-## Starts or continues the career. `at` overrides the saved position.
-func enter(at := Transform3D.IDENTITY) -> void:
+func enter(at := Transform3D(Basis(Vector3.UP, PI), Pitch.HOME)) -> void:
 	if mode == Mode.MENU:
 		player.play.combo = Combo.new()  # the demo's points are not the player's
 	mode = Mode.PLAY
@@ -112,36 +97,16 @@ func enter(at := Transform3D.IDENTITY) -> void:
 		_demo.queue_free()
 		_demo = null
 	player.play.tier = Progress.open_tier()
-	var p: Array = Progress.data.position
-	if at != Transform3D.IDENTITY:
-		player.recover(at)
-	elif p.size() == 4:
-		player.recover(Transform3D(Basis(Vector3.UP, p[3]), Vector3(p[0], p[1] + 0.05, p[2])))
-	else:
-		player.recover(Transform3D(Basis(Vector3.UP, PI), Places.HOME))
+	player.recover(at)
 	_walked = player.global_position
 	Progress.data.started = true
 	control.enabled = true
-	$Spots.visible = true
 	camera.current = true
 	camera.snap()
 	mode_changed.emit()
 
 
-func travel(id: String) -> void:
-	var c: Vector3 = Places.SPOTS[id][1]
-	runner.give_up()
-	runner.close()
-	enter(Transform3D(Basis(Vector3.UP, PI), _ground(c)))
-
-
-func _ground(at: Vector3) -> Vector3:
-	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.5, at + Vector3.DOWN * 4.0, 1)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	return (hit.position if hit else at) + Vector3.UP * 0.05
-
-
-# --- exploring ----------------------------------------------------------------------------------------
+# --- free play ---------------------------------------------------------------------------------------
 func _physics_process(delta: float) -> void:
 	if mode != Mode.PLAY:
 		return
@@ -150,63 +115,36 @@ func _physics_process(delta: float) -> void:
 	if _look_around < 0.0:
 		_look_around = 0.15
 		_explore()
-	_save_spot += delta
-	if _save_spot > 4.0 and not runner.active():
-		_save_spot = 0.0
-		var s := player.safe_spot
-		Progress.data.position = [s.origin.x, s.origin.y, s.origin.z, s.basis.get_euler().y]
-		Progress.data.clock = daylight.clock
+	var goal := Pitch.scored(ball.global_position) != 0
+	if goal and not _in_goal and _shot_from != Vector3.INF and not runner.active():
+		Progress.scored()
+		scored.emit((_shot_from - ball.global_position).slide(Vector3.UP).length())
+		$Crowd.applaud(0.6)
+		_shot_from = Vector3.INF
+	_in_goal = goal
 
 
 func _explore() -> void:
 	var at := player.global_position
 	Progress.data.stats.distance += minf(at.distance_to(_walked), 5.0)
 	_walked = at
-	for n: Node3D in $Spots.get_children() + $Pickups.get_children():
-		n.process_mode = Node.PROCESS_MODE_INHERIT if at.distance_to(n.global_position) < AWAKE else Node.PROCESS_MODE_DISABLED
-	var d := Places.district(at)
-	if d != district:
-		district = d
-		Events.district_entered.emit(d)
-	rival.look_out(at)
-	place = Places.spot(at)
-	if place != "" and Progress.find_place(place):
-		Events.place_found.emit(place, Places.SPOTS[place][0])
-	$Spots.visible = not runner.active()
+	rival.look_out(true)
 	_set_near({} if runner.active() else _closest(at))
 
 
 func _closest(at: Vector3) -> Dictionary:
 	if partner.together:
 		return {"kind": "partner", "title": "Stop playing", "hint": "Keepy uppy"}
-	var best := {}
-	var reach := REACH
-	for s: ChallengeSpot in $Spots.get_children():
-		var far := at.distance_to(s.global_position)
-		if s.visible and far < reach:
-			reach = far
-			best = {"kind": "challenge", "id": s.challenge.id, "title": s.challenge.title, "hint": Challenge.KIND_NAMES[s.challenge.kind]}
-	for id: String in Places.RESTS:
-		var far := at.distance_to(Places.RESTS[id])
-		if far < reach:
-			reach = far
-			best = {"kind": "rest", "id": id, "title": "Take a break", "hint": "Moves the day on"}
-	if best.is_empty():
-		var b := partner.candidate(at, TALK)
-		if b:
-			best = {"kind": "person", "id": b, "title": "Play keepy uppy", "hint": "Ask them to join in"}
-	return best
+	if rival.challenge and not rival.busy and at.distance_to(rival.body.global_position) < TALK:
+		return {"kind": "challenge", "id": rival.challenge.id, "title": "Take on %s" % rival.who.name, "hint": Challenge.KIND_NAMES[rival.challenge.kind]}
+	var b := partner.candidate(at, TALK)
+	return {"kind": "person", "id": b, "title": "Play keepy uppy", "hint": "Ask them to join in"} if b else {}
 
 
 func _set_near(n: Dictionary) -> void:
 	if n != near:
 		near = n
 		near_changed.emit()
-
-
-func rest() -> void:
-	daylight.skip()
-	Progress.save()
 
 
 func _on_ball_lost() -> void:
@@ -226,7 +164,7 @@ func _process(delta: float) -> void:
 	if mode != Mode.MENU:
 		return
 	var t := Time.get_ticks_msec() / 1000.0
-	var focus := player.get_global_transform_interpolated().origin.lerp(Vector3(0, 0, 8), 0.5) + Vector3.UP * 1.12
+	var focus := player.get_global_transform_interpolated().origin.lerp(Pitch.HOME, 0.5) + Vector3.UP * 1.12
 	var yaw := deg_to_rad(16.0) + sin(t * 0.07) * 0.35
 	var out := Basis(Vector3.UP, yaw) * Vector3(0, 0.10, 1.0).normalized()
 	menu_camera.global_position = menu_camera.global_position.lerp(focus + out * 4.3, 1.0 - exp(-2.0 * delta) if menu_camera.has_meta("placed") else 1.0)

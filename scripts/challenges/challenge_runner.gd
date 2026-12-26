@@ -10,7 +10,6 @@ signal moment(mine: bool)  ## something worth seeing again
 enum State { IDLE, READY, RUNNING, DONE }
 
 const COUNTDOWN := 1.4
-const LEASH := 45.0  ## walking this far from the start gives up (courses excepted)
 
 @export var player: Freestyler
 @export var course: Course
@@ -157,8 +156,6 @@ func _physics_process(delta: float) -> void:
 				_finish(false, "Out of time")
 			elif challenge.area > 0.0 and (at - challenge.at).slide(Vector3.UP).length() > challenge.area + Football.RADIUS:
 				_finish(false, "The ball left the circle")
-			elif not objective is Objective.Gates and player.global_position.distance_to(challenge.at) > LEASH:
-				_finish(false, "You walked away")
 
 
 # --- judging ------------------------------------------------------------------------------------

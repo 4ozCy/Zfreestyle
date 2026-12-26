@@ -1,18 +1,17 @@
 class_name Rival
 extends Node
-## The body of whoever the player can take on. They show tricks at their spot and are the other side of a battle or a duel.
-# shortcut: one rival at a time, the closest; their spots are further apart than SEEN
+## The body of whoever the player can take on next. They warm up at the touchline and are the other side of a battle or a duel.
 
-const SEEN := 42.0  ## metres from which they are there
 const BESIDE := 3.0  ## metres between them and where the player starts
 
-var challenge: Challenge  ## whose rival this is, null while nobody is near
+var challenge: Challenge  ## whose rival this is, null while nobody is there
 var who := {}  ## entry of Rivals.TABLE
 var busy := false:  ## in a battle or a duel; afterwards the show goes on
 	set(value):
-		if busy and not value and challenge:
-			_show()
+		var over := busy and not value
 		busy = value
+		if over and challenge:
+			_show()
 
 @onready var body: Freestyler = $Body
 @onready var bot: Bot = $Bot
@@ -23,22 +22,27 @@ func _ready() -> void:
 	_leave()
 
 
-## Called by the world from time to time with the player's position.
-func look_out(at: Vector3) -> void:
-	if busy:
+## Called by the world from time to time: whether somebody should be at the touchline.
+func look_out(there: bool) -> void:
+	var c := next() if there else null
+	if busy or c == challenge:
 		return
+	if c:
+		_enter(c)
+		_show()
+	else:
+		_leave()
+
+
+## The first one who is open and not beaten yet; after that the best of those beaten.
+static func next() -> Challenge:
 	var best: Challenge
-	var reach := SEEN
 	for c in ChallengeLibrary.all():
-		if c.rival and at.distance_to(c.at) < reach:
-			reach = at.distance_to(c.at)
+		if c.rival and (best == null or Progress.open(c)):
 			best = c
-	if best != challenge:
-		if best:
-			_enter(best)
-			_show()
-		else:
-			_leave()
+			if Progress.open(c) and not Progress.passed(c.id):
+				break
+	return best
 
 
 func _enter(c: Challenge) -> void:
@@ -65,8 +69,10 @@ func _leave() -> void:
 		n.process_mode = Node.PROCESS_MODE_DISABLED
 
 
-## In front of where the player starts, looking there.
+## In front of where the player starts, looking there; at the touchline while there is no challenge.
 func _spot(c: Challenge) -> Transform3D:
+	if not busy:
+		return Transform3D(Basis(Vector3.UP, PI / 2.0), Pitch.TOUCHLINE)
 	var turn := deg_to_rad(c.yaw)
 	return Transform3D(Basis(Vector3.UP, turn + PI), c.at + Vector3(sin(turn), 0, cos(turn)) * BESIDE)
 
@@ -81,6 +87,7 @@ func face(c: Challenge) -> void:
 
 
 func _show() -> void:
+	body.recover(_spot(challenge))
 	var all: Array[StringName] = []
 	for list: Array in who.sets:
 		all.append_array(list)

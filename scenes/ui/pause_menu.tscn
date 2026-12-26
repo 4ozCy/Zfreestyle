@@ -35,7 +35,7 @@ text = "Paused"
 
 [node name="Where" type="Label" parent="Side/Column"]
 theme_type_variation = &"Muted"
-text = "Solana Plaza"
+text = "Free play"
 
 [node name="Gap" type="Control" parent="Side/Column"]
 custom_minimum_size = Vector2(0, 26)

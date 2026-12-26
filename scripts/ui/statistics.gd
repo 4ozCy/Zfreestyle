@@ -1,5 +1,5 @@
 extends Screen
-## The player's record: tier, bests, challenges, places, tricks.
+## The player's record: tier, bests, challenges, tricks.
 
 
 func setup(_args: Dictionary) -> void:
@@ -35,14 +35,13 @@ func setup(_args: Dictionary) -> void:
 	_figure(grid, "Best combo", Ui.number(s.best_combo))
 	_figure(grid, "Longest juggle", "%s touches" % Ui.number(s.best_juggle))
 	_figure(grid, "Longest rally", "%s passes" % Ui.number(s.best_rally))
-	_figure(grid, "Best street show", "%s coins" % Ui.number(s.best_show))
+	_figure(grid, "Best show", "%s coins" % Ui.number(s.best_show))
 	_figure(grid, "Best multiplier", "×%.1f" % s.best_multiplier)
 	_figure(grid, "Tricks landed", Ui.number(s.tricks))
 	_figure(grid, "Tricks mastered", "%d of %d" % [Progress.mastered_count(), Tricks.all.size()])
 	_figure(grid, "Most tricks in a combo", str(int(s.best_tricks)))
 	_figure(grid, "Challenges passed", "%d of %d" % [Progress.passed_count(), ChallengeLibrary.all().size()])
-	_figure(grid, "Places found", "%d of %d" % [d.places.size(), Places.SPOTS.size()])
-	_figure(grid, "Golden balls", "%d of %d" % [d.pickups.size(), Places.PICKUPS.size()])
+	_figure(grid, "Goals", Ui.number(s.goals))
 	_figure(grid, "Time in stalls", "%d s" % int(s.stall_time))
 	_figure(grid, "Distance", "%.1f km" % (s.distance / 1000.0))
 	_figure(grid, "Time played", "%d h %02d min" % [int(s.play_time) / 3600, int(s.play_time) / 60 % 60])
@@ -51,7 +50,7 @@ func setup(_args: Dictionary) -> void:
 	var passed := ChallengeLibrary.all().filter(func(c: Challenge) -> bool: return Progress.best(c.id) > 0 and not c.rival)
 	passed.sort_custom(func(a: Challenge, b: Challenge) -> bool: return Progress.best(a.id) > Progress.best(b.id))
 	if passed.is_empty():
-		Ui.label(best, "Nothing passed yet. First Touches is waiting on the plaza.", "Muted")
+		Ui.label(best, "Nothing passed yet. First Touches is a good start.", "Muted")
 	for c: Challenge in passed.slice(0, 5):
 		var r := Ui.row(best)
 		Ui.label(r, c.title)

@@ -118,7 +118,7 @@ replay={
 "deadzone": 0.2,
 "events": []
 }
-world_map={
+challenges={
 "deadzone": 0.2,
 "events": [Object(InputEventJoypadButton,"resource_local_to_scene":false,"resource_name":"","device":-1,"button_index":11,"pressure":0.0,"pressed":false,"script":null)]
 }
@@ -162,32 +162,3 @@ common/physics_interpolation=true
 
 renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true
-anti_aliasing/quality/msaa_3d=1
-occlusion_culling/use_occlusion_culling=true
-
-[shader_globals]
-
-night={
-"type": "float",
-"value": 0.0
-}
-sky_color={
-"type": "color",
-"value": Color(0.6, 0.7, 0.8, 1)
-}
-shade_map={
-"type": "sampler2D",
-"value": "res://assets/environment/shade.png"
-}
-shade_mix={
-"type": "vec4",
-"value": Vector4(1, 0, 0, 0)
-}
-shade_tint={
-"type": "vec3",
-"value": Vector3(0.5, 0.5, 0.5)
-}
-sun_way={
-"type": "vec3",
-"value": Vector3(0, -1, 0)
-}

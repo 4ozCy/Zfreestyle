@@ -1,9 +1,0 @@
-[gd_resource type="ShaderMaterial" format=3]
-
-[ext_resource type="Shader" path="res://assets/materials/art.gdshader" id="1_hew8b"]
-[ext_resource type="Texture2D" path="res://assets/environment/art.jpg" id="2_3ogja"]
-
-[resource]
-render_priority = 0
-shader = ExtResource("1_hew8b")
-shader_parameter/atlas = ExtResource("2_3ogja")

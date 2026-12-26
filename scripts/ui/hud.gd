@@ -8,7 +8,6 @@ const COMBO_WIDTH := 380.0
 var world: World:
 	set(value):
 		world = value
-		$Where/Minimap.world = value
 		$Challenge.world = value
 		$Versus.world = value
 		$BallGuide.play = value.player.play
@@ -20,6 +19,9 @@ var world: World:
 		value.partner.rally_ended.connect(func(passes: int, best: bool) -> void:
 			_show_pop("%d passes" % passes, "Your longest yet" if best else "Longest %d" % Progress.data.stats.best_rally, Ui.GOOD if best else Ui.TEXT, 1.6))
 		value.street_show.changed.connect(_on_show)
+		value.scored.connect(func(metres: float) -> void:
+			Sound.play(&"bank")
+			_show_pop("Goal", "From %d metres" % roundi(metres), Ui.GOLD, 1.8))
 		value.runner.announced.connect(func(title: String, line: String, color: Color) -> void: _show_pop(title, line, color, 1.3))
 		value.runner.stumbled.connect(func(text: String) -> void:
 			Sound.play(&"drop", 0.8, 1.0, 0.5)
@@ -28,9 +30,8 @@ var _hint_key := ""
 var _next_milestone := 0
 var _combo_fade: Tween
 var _pop_fade: Tween
-var _place := ""
 var _shown_score := 0.0
-var _next := 0.0  ## seconds until the hints and the place are checked again
+var _next := 0.0  ## seconds until the hints are checked again
 var _room := COMBO_WIDTH  ## for the names in the combo
 var _watched := 0  ## people of a street show, to notice a change
 
@@ -64,15 +65,11 @@ func _ready() -> void:
 	_arrange()
 
 
-## Thumbs need the lower corners on touch screens: the map moves up, the challenge panel beside it, the combo between the buttons.
+## Thumbs need the lower corners on touch screens: the combo goes between the buttons.
 func _arrange() -> void:
-	var touch := Settings.use_touch()
-	$Where.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT if touch else Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE, 24)
-	$Where.position.x = 14
-	$Challenge.position.x = 252 if touch else 36
 	var middle := size.x / 2.0
 	_room = COMBO_WIDTH
-	if touch:
+	if Settings.use_touch():
 		var k := float(Settings.values.touch_scale)
 		var run: Array = TouchControls.BUTTONS.sprint
 		var trick: Array = TouchControls.BUTTONS.trick
@@ -190,7 +187,6 @@ func _process(delta: float) -> void:
 	_next -= delta
 	if _next < 0.0:
 		_next = 0.1
-		_update_place()
 		_update_hints(play)
 
 
@@ -204,15 +200,6 @@ func _state(play: Freestyle) -> String:
 			return "" if play.stall_part == &"sole" else "Stall %.1f s" % play.stall_time
 	var far := play.ball_distance()
 	return "Ball %d m away" % int(far) if far > 3.0 and play.foe == null else ""
-
-
-func _update_place() -> void:
-	var now: String = Places.SPOTS[world.place][0] if world.place else Places.DISTRICTS[world.district].title if world.district else ""
-	if now != _place:
-		_place = now
-		$Where/Place.text = now
-		$Where/Place.modulate.a = 0.0
-		create_tween().tween_property($Where/Place, "modulate:a", 1.0, 0.5)
 
 
 ## Rebuilds the hint line only when its content changes.

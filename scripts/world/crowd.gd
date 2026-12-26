@@ -1,49 +1,44 @@
 class_name Crowd
 extends Node3D
-## The people of the city. Everyone has a fixed spot or a walking loop, but only a small pool of bodies exists:
-## it is handed to whoever is closest to the player. Looks are seeded by index, so faces stay where they were.
+## The people at the side of the pitch. Everyone has a place there; a battle or a duel draws them all round it.
 
-const REACH := 62.0
+const COUNT: Array[int] = [4, 7, 10]  ## by effects quality
 const PACE := 1.25
-const BODIES: Array[int] = [5, 8, 14]  ## by effects quality
 const VIEW := 0.65  ## metres kept free around the line from the camera to what it looks at
 const BYSTANDER := preload("res://scenes/world/bystander.tscn")
+## x, z, where they look in degrees, what they do
+const PLACES: Array[Array] = [
+	[11.4, -1.6, -20.0, "talk"], [11.7, -0.3, 200.0, "talk"], [-11.5, -4.4, 80.0, "watch"], [-11.4, 9.0, 95.0, "watch"],
+	[11.3, 9.6, 265.0, "watch"], [-11.7, -5.6, 65.0, "watch"], [11.2, -11.0, 280.0, "watch"],
+	[-11.5, 10.3, 100.0, "talk"], [-11.3, -13.5, 60.0, "watch"], [5.0, 21.9, 190.0, "watch"],
+]
 
-@export var spots: Array = []  ## [x, y, z, yaw in degrees, act]
-@export var walks: Array = []  ## closed loops of [x, z]
-@export var walkers_per_loop := 3
+var avoid: Array[Node3D] = []  ## everybody who walks keeps clear of them
 
-var avoid: Array[Node3D] = []  ## everybody walkers keep clear of
-
-var _people: Array[Dictionary] = []
-var _audience: Array[Dictionary] = []  ## places round a battle or a duel; while there are any, nobody is anywhere else
 var _bodies: Array[Bystander] = []
-var _clock := 0.0
 var _next := 0.0
+var _middle := Vector3.INF  ## of what they have all come to watch
+var _far := Callable()
 
 
 func _ready() -> void:
-	for s: Array in spots:
-		_people.append({"at": Vector3(s[0], s[1], s[2]), "yaw": deg_to_rad(s[3]), "act": s[4], "body": null})
-	for w: Array in walks:
-		var curve := Curve3D.new()
-		for p: Array in w + [w[0]]:
-			curve.add_point(Vector3(p[0], 0.08, p[1]))
-		for i in walkers_per_loop:
-			_people.append({"curve": curve, "start": curve.get_baked_length() * (i + 0.37 * (i % 2)) / walkers_per_loop, "act": "walk", "body": null})
+	for i in PLACES.size():
+		var b := BYSTANDER.instantiate() as Bystander
+		b.index = i
+		b.others = avoid
+		add_child(b)
+		avoid.append(b)
+		_bodies.append(b)
+	gather()
+	Settings.changed.connect(func(key: String) -> void:
+		if key == "effects_quality":
+			gather(_middle, _far))
 	Events.combo_banked.connect(func(_c: Combo, points: int, clean: bool) -> void:
 		if clean and points >= 400:
 			applaud(clampf(points / 6000.0, 0.35, 1.0)))
 	Events.challenge_finished.connect(func(_c: Challenge, passed: bool, _r: Dictionary) -> void:
 		if passed:
 			applaud(1.0))
-	for i in BODIES[-1]:
-		var b := BYSTANDER.instantiate() as Bystander
-		add_child(b)
-		b.leave()
-		_bodies.append(b)
-		b.others = avoid
-		avoid.append(b)
 
 
 func bodies() -> Array[Bystander]:
@@ -57,25 +52,29 @@ func applaud(volume: float) -> void:
 	Sound.play(&"applause", volume * minf(watching / 4.0, 1.0), 1.0, 2.0)
 
 
-## Everybody comes to watch what happens around `middle`; without arguments they go about their business again.
+## Everybody comes to watch what happens around `middle`; without arguments they go back to their places.
 ## `far` tells how many metres away they stand in a direction, 0 = nobody there.
 func gather(middle := Vector3.INF, far := Callable()) -> void:
-	for p in _audience:
-		if p.body:
-			p.body.leave()
-	_audience.clear()
-	_next = 0.0
+	_middle = middle
+	_far = far
+	var count := COUNT[Settings.values.effects_quality]
+	var places: Array[Dictionary] = []
 	if middle == Vector3.INF:
-		return
-	for i in 24:
-		var turn := TAU * (i * 0.382 + 0.05)  # golden angle: any number of people is spread all round
-		var way := Vector3(sin(turn), 0, cos(turn))
-		var off: float = far.call(way)
-		if off <= 0.0:
-			continue
-		var at := place_for(get_world_3d().direct_space_state, middle, way, off + 0.45 * (i % 3))
-		if at != Vector3.INF and _audience.all(func(p: Dictionary) -> bool: return p.at.distance_to(at) > 0.8):
-			_audience.append({"at": at, "yaw": atan2(-way.x, -way.z), "act": "watch", "body": null, "index": 500 + i})
+		for p: Array in PLACES:
+			places.append({"at": Vector3(p[0], 0, p[1]), "yaw": deg_to_rad(p[2]), "act": p[3]})
+	else:
+		for i in 24:
+			var turn := TAU * (i * 0.382 + 0.05)  # golden angle: any number of people is spread all round
+			var way := Vector3(sin(turn), 0, cos(turn))
+			var off: float = far.call(way)
+			var at := place_for(get_world_3d().direct_space_state, middle, way, off + 0.45 * (i % 3)) if off > 0.0 else Vector3.INF
+			if at != Vector3.INF and places.all(func(p: Dictionary) -> bool: return p.at.distance_to(at) > 0.8):
+				places.append({"at": at, "yaw": atan2(-way.x, -way.z), "act": "watch"})
+	for i in _bodies.size():
+		if i < count and i < places.size():
+			_bodies[i].enter(places[i])
+		else:
+			_bodies[i].leave()
 
 
 ## The ground `far` metres that way when somebody can stand there: nothing in between and no step. Else INF.
@@ -87,11 +86,7 @@ static func place_for(space: PhysicsDirectSpaceState3D, from: Vector3, way: Vect
 	q.collision_mask = 1 | 32 | 64
 	q.transform.origin = from + Vector3.UP
 	q.motion = way * (far + 0.4)
-	if space.cast_motion(q)[0] < 1.0:
-		return Vector3.INF
-	var down := PhysicsRayQueryParameters3D.create(from + way * far + Vector3.UP, from + way * far + Vector3.DOWN, 1 | 32)
-	var hit := space.intersect_ray(down)
-	return hit.position if hit and absf(hit.position.y - from.y) < 0.25 else Vector3.INF
+	return from + way * far if space.cast_motion(q)[0] >= 1.0 else Vector3.INF
 
 
 ## Whether somebody who stands `at` hides what the camera looks at.
@@ -103,44 +98,11 @@ static func blocks(eye: Vector3, target: Vector3, at: Vector3) -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	_clock += delta
 	_next -= delta
-	if _next > 0.0:
+	var camera := get_viewport().get_camera_3d()
+	if _next > 0.0 or camera == null:
 		return
 	_next = 0.5
-	var camera := get_viewport().get_camera_3d()
-	if camera == null:
-		return
-	var here := camera.global_position
-	var near: Array[Dictionary] = []
-	for i in _people.size():
-		var p := _people[i]
-		var body: Bystander = p.body
-		if p.has("curve"):
-			p.at = body.global_position if body else p.curve.sample_baked(fposmod(p.start + _clock * PACE, p.curve.get_baked_length()))
-		p.index = i
-		p.far = here.distance_to(body.global_position if body else p.at)
-		if p.far < REACH + (6.0 if p.body else 0.0):
-			near.append(p)
-	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.far < b.far)
-	if not _audience.is_empty():
-		near = _audience.duplicate()
-		for p in near:
-			p.far = here.distance_to(p.at)
-	near.resize(mini(near.size(), BODIES[Settings.values.effects_quality]))
-	for p in _people:
-		if p.body and not p in near and not p.body.away:
-			if p.has("curve"):
-				p.start = p.body.progress() - _clock * PACE
-			p.body.leave()
-			p.body = null
-	for p in near:
-		if p.body:
-			p.body.set_distance(p.far)
-		if p.body == null and (p.far > 9.0 or _clock < 1.0 or p.act == "watch"):  # nobody else pops up right beside the player
-			for b in _bodies:
-				if not b.visible and not b.away:
-					p.body = b
-					b.enter(p)
-					b.set_distance(p.far)
-					break
+	for b in _bodies:
+		if b.visible:
+			b.set_distance(camera.global_position.distance_to(b.global_position))

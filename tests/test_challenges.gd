@@ -68,10 +68,10 @@ func test_gates_need_the_ball() -> void:
 	p.wish = Vector3.BACK
 	await seconds(3.2)
 	check(p.global_position.z > 8.0 and r.objective.progress == 0.0, "walking through without the ball does not count")
+	p.wish = Vector3.ZERO
 	r.restart()
 	await seconds(1.6)
 	p.ball.place(Vector3(0, 0.3, 1), Vector3(0, 2, 16))
-	p.wish = Vector3.ZERO
 	await seconds(1.0)
 	check(r.objective.progress == 0.0, "nor does shooting the ball through")
 	r.restart()

@@ -26,6 +26,8 @@ func test_every_challenge_can_be_passed() -> void:
 		if shard.size() == 2 and i % int(shard[1]) != int(shard[0]):
 			continue
 		var c: Challenge = list[i]
+		if c.id == &"daily":
+			Progress.reset()  # a Rookie gets it too
 		var passed := false
 		var r := {}
 		for attempt in 5 if c.stages.any(func(s: Dictionary) -> bool: return s.do == "duel") else 1:  # a good player does not win every duel

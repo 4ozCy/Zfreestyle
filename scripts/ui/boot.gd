@@ -1,9 +1,9 @@
 extends Control
-## First scene: loads the city piece by piece between frames and hands over to it.
+## First scene: loads the game piece by piece between frames and hands over to it.
 ## Not in threads: these scripts refer to each other, and the threaded loader can deadlock on that.
 
 const PARTS: Array[String] = [
-	"res://scenes/player/freestyler.tscn", "res://scenes/football/football.tscn", "res://scenes/world/bystander.tscn", "res://scenes/world/city.scn",
+	"res://scenes/player/freestyler.tscn", "res://scenes/football/football.tscn", "res://scenes/world/bystander.tscn",
 	"res://scenes/ui/main_menu.tscn", "res://scenes/world/ambience.tscn", "res://scenes/world/world.tscn",
 ]
 
@@ -24,7 +24,7 @@ func _process(_delta: float) -> void:
 	var part := load(PARTS[_loaded.size()]) as PackedScene
 	if part == null:
 		set_process(false)
-		$Column/Text.text = "The city could not be loaded. Installing the game again should fix it."
+		$Column/Text.text = "The game could not be loaded. Installing the game again should fix it."
 		return
 	_loaded.append(part)
 	_bar.value = float(_loaded.size()) / PARTS.size()

@@ -1,10 +1,7 @@
 shader_type spatial;
 // A stitched 32-panel ball computed from the panel planes, so every design is just colours.
-render_mode specular_disabled;
+render_mode specular_disabled, shadows_disabled, fog_disabled;
 
-#include "res://assets/materials/shade.gdshaderinc"
-
-instance uniform float studio : instance_index(0) = 0.0; // 1 in the previews, which know no city
 uniform vec3 base_color : source_color = vec3(0.94, 0.94, 0.91);
 uniform vec3 panel_color : source_color = vec3(0.09, 0.10, 0.12);
 uniform vec3 accent_color : source_color = vec3(0.89, 0.34, 0.17);
@@ -17,7 +14,6 @@ const float PHI = 1.618034;
 
 void vertex() {
 	dir = VERTEX;
-	sun = max(sunlight(NODE_POSITION_WORLD, vec3(0.0)), studio);
 }
 
 void fragment() {
@@ -55,5 +51,5 @@ void fragment() {
 
 void light() {
 	float shine = pow(max(dot(NORMAL, normalize(VIEW + LIGHT)), 0.0), 40.0) * 0.25;
-	DIFFUSE_LIGHT += (clamp(dot(NORMAL, LIGHT), 0.0, 1.0) + shine) * (LIGHT_IS_DIRECTIONAL ? sun : ATTENUATION) * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += (clamp(dot(NORMAL, LIGHT), 0.0, 1.0) + shine) * ATTENUATION * LIGHT_COLOR / PI;
 }

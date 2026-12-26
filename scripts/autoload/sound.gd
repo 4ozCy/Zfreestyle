@@ -1,6 +1,6 @@
 extends Node
 ## The sound bank, and everything heard that has no place in the world: interface, signals of success and failure, music.
-## Sounds of the ball, the feet and the city live with those nodes and take their streams from here.
+## Sounds of the ball, the feet and the hall live with those nodes and take their streams from here.
 
 const EFFECTS := "res://assets/audio/effects/"
 const MUSIC := "res://assets/audio/music/"
@@ -8,8 +8,8 @@ const LAYERS: Array[String] = ["base", "drums", "lead"]
 const LEVELS := {  ## dB, how loud each sound sits in the mix
 	&"hover": -17.0, &"click": -10.0, &"back": -11.0, &"open": -13.0, &"notice": -11.0, &"tick": -9.0,
 	&"trick_good": -14.0, &"trick_great": -12.0, &"trick_perfect": -10.0, &"miss": -13.0, &"drop": -10.0, &"bank": -9.0, &"milestone": -7.0,
-	&"gate": -9.0, &"start": -7.0, &"stage": -8.0, &"passed": -5.0, &"failed": -8.0, &"pickup": -8.0, &"coin": -15.0, &"found": -9.0, &"unlock": -10.0, &"tier": -4.0, &"applause": -13.0,
-	&"cloth": -21.0, &"land": -8.0, &"kick_sole": -10.0, &"kick_foot": -4.0, &"kick_thigh": -4.0, &"kick_chest": -3.0, &"kick_head": -4.0, &"strike": -1.0,
+	&"gate": -9.0, &"start": -7.0, &"stage": -8.0, &"passed": -5.0, &"failed": -8.0, &"coin": -15.0, &"unlock": -10.0, &"tier": -4.0, &"applause": -13.0,
+	&"cloth": -21.0, &"squeak": -17.0, &"land": -8.0, &"kick_sole": -10.0, &"kick_foot": -4.0, &"kick_thigh": -4.0, &"kick_chest": -3.0, &"kick_head": -4.0, &"strike": -1.0,
 }
 const MENU_GAP := 0.06  ## one interface action makes one sound
 const CLIMB: Array[int] = [0, 2, 5, 7, 12]  ## semitones the trick signal climbs with the multiplier
@@ -116,8 +116,6 @@ func _listen() -> void:
 	Events.challenge_finished.connect(func(_c: Challenge, passed: bool, _r: Dictionary) -> void:
 		_step_back(3.0 if passed else 1.6)
 		play(&"passed" if passed else &"failed"))
-	Events.item_collected.connect(func(_id: StringName) -> void: play(&"pickup"))
-	Events.place_found.connect(func(_id: StringName, _title: String) -> void: play(&"found"))
 	Events.unlocked.connect(func(_title: String) -> void: play(&"unlock", 0.7, 1.0, 1.0))
 	Events.notice.connect(func(_text: String) -> void: play(&"notice", 0.8, 1.0, 0.4))
 	Events.tier_reached.connect(func(_tier: int) -> void:

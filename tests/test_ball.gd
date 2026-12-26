@@ -23,7 +23,7 @@ func test_bounces_get_lower_and_stop() -> void:
 
 func test_surfaces_roll_differently() -> void:
 	var far := {}
-	for name: String in ["concrete", "grass", "sand"]:
+	for name: String in ["court", "net"]:
 		var s: Surface = load("res://assets/materials/surfaces/%s.tres" % name)
 		var z := far.size() * 30.0
 		box(Vector3(120, 1, 20), Vector3(0, -0.5, z), s)
@@ -33,9 +33,8 @@ func test_surfaces_roll_differently() -> void:
 		b.kick(Vector3(6, 0, 0), &"foot", Vector3(0, 0, -6 / Football.RADIUS))
 	await seconds(9)
 	var d := func(n: String) -> float: return far[n].position.x + 50.0
-	check(d.call("concrete") > d.call("grass") * 1.3, "concrete %.1f m rolls further than grass %.1f m" % [d.call("concrete"), d.call("grass")])
-	check(d.call("grass") > d.call("sand") * 1.3, "grass %.1f m rolls further than sand %.1f m" % [d.call("grass"), d.call("sand")])
-	check(d.call("sand") > 0.5, "sand does not stop the ball dead")
+	check(d.call("court") > d.call("net") * 1.3, "the ball rolls %.1f m on the court and %.1f m in a net" % [d.call("court"), d.call("net")])
+	check(d.call("net") > 0.5, "a net does not stop it dead")
 
 
 func test_prediction_matches_flight() -> void:

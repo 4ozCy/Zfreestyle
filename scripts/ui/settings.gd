@@ -22,19 +22,19 @@ const PAGES := {
 		["master", "Master volume", "range", 0.0, 1.0, 0.05],
 		["music", "Music", "range", 0.0, 1.0, 0.05],
 		["effects", "Effects", "range", 0.0, 1.0, 0.05],
-		["environment", "City, sea and crowd", "range", 0.0, 1.0, 0.05],
+		["environment", "Crowd", "range", 0.0, 1.0, 0.05],
 	],
 	"Graphics": [
 		["ui_size", "Interface size", "choice", ["Small", "Normal", "Large"]],
 		["auto_quality", "Automatic resolution", "toggle", "Finds the sharpest picture that still runs smoothly."],
 		["render_scale", "Resolution", "range", 0.45, 1.0, 0.05, "Used while automatic is off."],
-		["effects_quality", "Effects", "choice", ["Low", "Medium", "High"], "Edge smoothing, particles, glow and how many people are about."],
+		["effects_quality", "Effects", "choice", ["Low", "Medium", "High"], "Smooth edges and how many people are about."],
 	],
 	"Gamepad": [
 		["stick_sensitivity", "Stick sensitivity", "range", 0.2, 3.0, 0.05],
 	],
 	"Cheats": [
-		["unlock_all", "Unlock everything", "toggle", "The Legend level, every trick, challenge, place and outfit, and the rooftop. Your own progress stays as it is."],
+		["unlock_all", "Unlock everything", "toggle", "The Legend level, every trick, challenge and outfit. Your own progress stays as it is."],
 	],
 }
 

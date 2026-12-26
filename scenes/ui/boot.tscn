@@ -42,4 +42,4 @@ show_percentage = false
 
 [node name="Text" type="Label" parent="Column"]
 theme_type_variation = &"Muted"
-text = "Walking to the plaza"
+text = "Lacing up"

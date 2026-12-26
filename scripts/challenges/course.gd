@@ -2,6 +2,15 @@ class_name Course
 extends Node3D
 ## Shows what the running objective needs in the world: gates with the next one lit, the area ring, the targets left.
 
+## Covers the far goal for shooting practice.
+class Sheet extends Boards:
+	func _ready() -> void:
+		var at := Vector3(0, Pitch.GOAL.y / 2.0, -Pitch.SIZE.y / 2.0)
+		_box(at, Vector3(Pitch.GOAL.x, Pitch.GOAL.y, 0.08), 0.0, NAVY)
+		_wall(at, Vector3(Pitch.GOAL.x, Pitch.GOAL.y, 0.08))
+		_show()
+
+
 const LIT := Color("ffa02e")
 const DIM := Color("7d8a96")
 
@@ -18,10 +27,11 @@ func present(objective: Objective, challenge: Challenge) -> void:
 		for i in objective.points.size():
 			_parts.append(_gate(objective.gate(i), objective.width))
 	elif objective is Objective.Targets:
+		add_child(Sheet.new())
 		for t: Array in objective.points:
 			var ring := _mesh(_torus(t[3] + 0.03, 0.035), LIT)
-			ring.position = Vector3(t[0] + 0.03, t[1], t[2])
-			ring.rotation.z = PI / 2
+			ring.position = Vector3(t[0], t[1], t[2])
+			ring.rotation.x = PI / 2
 			_parts.append(ring)
 	if challenge.area > 0.0:
 		var ring := _mesh(_torus(challenge.area, 0.03), LIT)

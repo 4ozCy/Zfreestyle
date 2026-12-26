@@ -5,13 +5,13 @@ signal changed(key: String)
 signal device_changed
 
 const PATH := "user://settings.json"
-const VERSION := 3
+const VERSION := 4
 const DEFAULTS := {
 	"version": VERSION,
 	"assist": 1, "hints": true,
 	"swipe_sensitivity": 1.0, "stick_sensitivity": 1.0, "invert_y": false, "camera_distance": 4.2, "camera_motion": 1.0, "ball_camera": true, "recenter": true,
 	"master": 0.9, "music": 0.55, "effects": 0.9, "environment": 0.7,
-	"ui_size": 2, "effects_quality": 1, "auto_quality": true, "auto_level": 3, "render_scale": 0.7, "show_fps": false, "show_physics": false,
+	"ui_size": 2, "effects_quality": 0, "auto_quality": true, "auto_level": 3, "render_scale": 0.7, "show_fps": false, "show_physics": false,
 	"unlock_all": false, "vibration": true, "touch_scale": 1.0, "touch_layout": {},
 	"shortcuts": ["around_the_world", "crossover", "elastico"],
 	"bindings": {},
@@ -25,7 +25,7 @@ const ACTIONS := {
 	"move_forward": "Move forward", "move_back": "Move back", "move_left": "Move left", "move_right": "Move right",
 	"sprint": "Sprint", "jump": "Jump / flick", "touch": "Touch / strike", "trick": "Trick", "control": "Control modifier",
 	"interact": "Interact", "recall_ball": "Recall ball", "recenter_camera": "Recentre camera", "trickbook": "Trickbook",
-	"world_map": "World map", "pause": "Pause", "shortcut_1": "Shortcut 1", "shortcut_2": "Shortcut 2", "shortcut_3": "Shortcut 3",
+	"challenges": "Challenges", "pause": "Pause", "shortcut_1": "Shortcut 1", "shortcut_2": "Shortcut 2", "shortcut_3": "Shortcut 3",
 }
 const JOY_BUTTONS: Array[String] = ["A", "B", "X", "Y", "Back", "Guide", "Start", "L3", "R3", "LB", "RB", "D-pad up", "D-pad down", "D-pad left", "D-pad right"]
 
@@ -53,7 +53,7 @@ func _ready() -> void:
 
 func reload() -> void:
 	values = SaveFile.read(path, DEFAULTS)
-	if values.version < 3:  # these were too much for most phones, and the resolution means the whole picture now
+	if values.version < VERSION:  # from the city, which asked for something else than the hall
 		for key: String in ["effects_quality", "render_scale", "auto_quality", "auto_level"]:
 			values[key] = DEFAULTS[key]
 		values.version = VERSION

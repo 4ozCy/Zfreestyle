@@ -1,6 +1,6 @@
 class_name StreetShow
 extends Node
-## A good combo in the street makes people stop and stand in a circle. A clean finish earns tips from everyone, a drop
+## A good combo brings people over from the touchline, who stand in a circle. A clean finish earns tips from everyone, a drop
 ## costs a spectator. It is over when the player walks off or nothing happens for a while.
 
 signal changed(people: int, tips: int)  ## 0 people: it is over
@@ -20,7 +20,7 @@ var _idle := 0.0
 var _ask := 0.0  ## seconds until somebody can be called again
 
 @onready var world: World = get_parent()
-@onready var _crowd: Crowd = world.get_node("City/Crowd")
+@onready var _crowd: Crowd = world.get_node("Crowd")
 @onready var _player: Freestyler = world.get_node("Player")
 @onready var _coins: Coins = $Coins
 
@@ -91,7 +91,7 @@ func _call_over(count: int) -> void:
 	var space := world.get_world_3d().direct_space_state
 	var free := range(PLACES).map(func(i: int) -> Vector3: return Vector3.BACK.rotated(Vector3.UP, TAU * i / PLACES))
 	for b in people:
-		free = free.filter(func(way: Vector3) -> bool: return (b.home(middle) - middle).normalized().dot(way) < 0.9)
+		free = free.filter(func(way: Vector3) -> bool: return (b.home() - middle).normalized().dot(way) < 0.9)
 	var around := _crowd.bodies().filter(func(b: Bystander) -> bool: return b.visible and not b.visiting() and b.global_position.distance_to(middle) < REACH)
 	around.sort_custom(func(a: Bystander, b: Bystander) -> bool: return a.global_position.distance_squared_to(middle) < b.global_position.distance_squared_to(middle))
 	var view := (-world.camera.global_basis.z).slide(Vector3.UP).normalized()

@@ -30,7 +30,7 @@ const ITEMS: Array[Dictionary] = [
 	{"slot": "ball", "id": "classic", "title": "Classic", "design": 0, "colors": [Color("f0f0e8"), Color("171a1f"), Color("e3572b")]},
 	{"slot": "ball", "id": "coral", "title": "Coral", "price": 90, "design": 1, "colors": [Color("f3efe6"), Color("22334a"), Color("e0694a")]},
 	{"slot": "ball", "id": "tide", "title": "Tide", "price": 140, "design": 2, "colors": [Color("eef4f4"), Color("2f5d73"), Color("5fb0b0")]},
-	{"slot": "ball", "id": "plaza", "title": "Plaza", "price": 140, "design": 3, "colors": [Color("e8dcc4"), Color("b4664e"), Color("3f8583")]},
+	{"slot": "ball", "id": "plaza", "title": "Clay", "price": 140, "design": 3, "colors": [Color("e8dcc4"), Color("b4664e"), Color("3f8583")]},
 	{"slot": "ball", "id": "midnight", "title": "Midnight", "challenge": "rooftop_headline", "design": 1, "colors": [Color("2a3344"), Color("f0c14f"), Color("3d4a63")]},
 	# those of the rivals, who play with them until they are beaten
 	{"slot": "ball", "id": "milo", "title": "Milo's ball", "challenge": "milo", "design": 3, "colors": [Color("f0b65a"), Color("2f5d73"), Color("eef0ee")]},
@@ -42,7 +42,7 @@ const ITEMS: Array[Dictionary] = [
 	{"slot": "ball", "id": "ines", "title": "Inés's ball", "challenge": "ines", "design": 1, "colors": [Color("d98aa0"), Color("3a414b"), Color("eef0ee")]},
 	{"slot": "ball", "id": "nico", "title": "Nico's ball", "challenge": "nico", "design": 0, "colors": [Color("8f3a44"), Color("1f2a38"), Color("e4cf9a")]},
 	{"slot": "ball", "id": "vega", "title": "Vega's ball", "challenge": "vega", "design": 2, "colors": [Color("14181f"), Color("f0c14f"), Color("8d9299")]},
-	{"slot": "ball", "id": "gold", "title": "Golden", "pickups": 24, "design": 3, "colors": [Color("f2c04a"), Color("8a5a1c"), Color("fff0c0")]},
+	{"slot": "ball", "id": "gold", "title": "Golden", "goals": 100, "design": 3, "colors": [Color("f2c04a"), Color("8a5a1c"), Color("fff0c0")]},
 ]
 
 

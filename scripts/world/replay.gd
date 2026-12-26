@@ -106,7 +106,7 @@ func _ready() -> void:
 	_watch(world.get_node("Rival/Body/Avatar"), 1.0 / 32.0)
 	_watch(world.get_node("Rival/Ball/Mesh"), 1.0 / 65.0)
 	_watch(world.get_node("Partner/Body/Avatar"), 1.0 / 32.0)
-	for b: Bystander in (world.get_node("City/Crowd") as Crowd).bodies():
+	for b: Bystander in (world.get_node("Crowd") as Crowd).bodies():
 		_watch(b.avatar, 1.0 / 32.0)
 	_player.avatar.rig.modification_processed.connect(_take_picture)
 	_player.recovered.connect(func() -> void: _cuts.append(_clock))

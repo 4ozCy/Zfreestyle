@@ -1,6 +1,12 @@
 extends Screen
 ## Every challenge: what is open, what is done, and what opens the rest.
 
+const K := Challenge.Kind
+const GROUPS := {
+	"Keeping it up": [K.KEEP_UP, K.STALL, K.AIR], "Tricks": [K.EXECUTION, K.GROUND, K.VARIETY], "Combos": [K.COMBO, K.CREATIVE],
+	"Running and shooting": [K.PRECISION, K.TIME_ATTACK], "Everything at once": [K.DAILY, K.MASTER],
+}
+
 var _list: VBoxContainer
 var _info: VBoxContainer
 var _current: Challenge
@@ -17,8 +23,8 @@ func setup(_args: Dictionary) -> void:
 	_info.get_parent().size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_info.add_theme_constant_override("separation", 12)
 	_group("Rivals", all.filter(func(c: Challenge) -> bool: return c.rival != &""))
-	for id: StringName in Places.DISTRICTS:
-		_group(Places.DISTRICTS[id].title, all.filter(func(c: Challenge) -> bool: return Places.district(c.at) == id and not c.rival))
+	for title: String in GROUPS:
+		_group(title, all.filter(func(c: Challenge) -> bool: return c.kind in GROUPS[title] and not c.rival))
 	_select(all[0])
 
 
@@ -57,7 +63,7 @@ func _select(c: Challenge) -> void:
 	if Progress.open(c):
 		var r := Ui.row(_info)
 		r.alignment = BoxContainer.ALIGNMENT_END
-		Ui.button(r, "Go there and start", interface.start.bind(c), "Primary")
+		Ui.button(r, "Start", interface.start.bind(c), "Primary")
 	else:
 		Ui.paragraph(_info, needs(c), "Strong", 400)
 

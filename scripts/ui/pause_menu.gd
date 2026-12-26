@@ -7,7 +7,7 @@ func setup(_args: Dictionary) -> void:
 	var runner := world.runner
 	var busy := runner.active()
 	$Side/Column.get_parent().offset_left -= Interface.safe_margins(self).left
-	$Side/Column/Where.text = "%s, %s" % [Places.DISTRICTS[Places.district(world.player.global_position)].title, world.daylight.now()]
+	$Side/Column/Where.text = "Free play"
 	_entry("Resume", interface.close_all)
 	if busy:
 		$Side/Column/Where.text = "%s  ·  %s" % [runner.challenge.title, runner.objective.text]
@@ -22,7 +22,6 @@ func setup(_args: Dictionary) -> void:
 		_entry("Replay", interface.open.bind("replay"))
 	_entry("Trickbook", interface.open.bind("trickbook"))
 	_entry("Challenges", interface.open.bind("challenges"))
-	_entry("World Map", interface.open.bind("map"))
 	_entry("Customization", interface.open.bind("wardrobe"))
 	_entry("Settings", interface.open.bind("settings"))
 	if not busy:
@@ -34,7 +33,7 @@ func setup(_args: Dictionary) -> void:
 			interface.ask("Return to the main menu?", "The running %s ends here. Everything else is saved." % ("challenge" if busy else "combo"), "Leave", interface.to_menu)
 		else:
 			interface.to_menu())
-	$Side/Column/Note.text = "Progress saves on its own. Your place in the city is kept as well."
+	$Side/Column/Note.text = "Progress saves on its own."
 
 
 func _entry(text: String, pressed: Callable) -> void:

@@ -1,22 +1,18 @@
 shader_type spatial;
 // People: one mesh per person, the red of the vertex colour is the number of the material (Wardrobe.PALETTE).
-render_mode specular_disabled;
+render_mode specular_disabled, diffuse_lambert, shadows_disabled, fog_disabled;
 
-#include "matte.gdshaderinc"
-
-global uniform vec4 sky_color : source_color;
+const vec3 AIR = vec3(0.05, 0.07, 0.10); // of the hall, on the edges, more on what shines
 uniform vec4 palette[16] : source_color; // alpha = roughness
-instance uniform float studio : instance_index(0) = 0.0; // 1 in the previews, which know no city
 
 varying flat vec4 look;
 
 void vertex() {
 	look = palette[int(COLOR.r * 255.0 + 0.5)];
-	sun = max(sunlight((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, vec3(0.0)), studio);
 }
 
 void fragment() {
 	ALBEDO = look.rgb;
 	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	EMISSION = paint(amount(sky_color.rgb) * rim * rim * (0.13 - 0.08 * look.a)); // the sky on the edges, more on what shines
+	EMISSION = AIR * rim * rim * (1.6 - look.a);
 }

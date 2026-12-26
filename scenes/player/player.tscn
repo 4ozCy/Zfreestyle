@@ -5,7 +5,6 @@
 [ext_resource type="Script" path="res://scripts/freestyle/freestyle.gd" id="3_h17s1"]
 [ext_resource type="Script" path="res://scripts/freestyle/trick_pose.gd" id="4_je7p5"]
 [ext_resource type="Script" path="res://scripts/player/body_feedback.gd" id="5_fm80t"]
-[ext_resource type="Script" path="res://scripts/world/puffs.gd" id="6_gx1jg"]
 [ext_resource type="Script" path="res://scripts/player/follow_camera.gd" id="7_ugbui"]
 [ext_resource type="Script" path="res://scripts/player/player_input.gd" id="8_fcs02"]
 
@@ -40,11 +39,8 @@ stream = SubResource("AudioStreamPolyphonic_857tt")
 unit_size = 4.0
 max_distance = 60.0
 panning_strength = 0.7
-bus = &"Effects"
+bus = &"Hall"
 script = ExtResource("5_fm80t")
-
-[node name="Puffs" type="Node3D" parent="Feedback" unique_id=1475783584]
-script = ExtResource("6_gx1jg")
 
 [node name="Camera" type="Camera3D" parent="." unique_id=1852104639 node_paths=PackedStringArray("body")]
 physics_interpolation_mode = 2

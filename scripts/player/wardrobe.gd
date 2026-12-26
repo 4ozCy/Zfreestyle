@@ -28,7 +28,7 @@ const SLOTS := {
 
 ## Order of the colours in people.gdshader; the parts of the merged mesh carry their number in the vertex colour.
 const PALETTE: Array[StringName] = [&"Skin", &"Hair", &"Top", &"TopTrim", &"Bottom", &"BottomTrim", &"Sock", &"SockTrim", &"Boot", &"BootTrim", &"Sole", &"Accessory", &"Metal", &"Eye", &"Iris", &"Lip"]
-const SHAPES := 12  ## different sets of clothes among the people in the city
+const SHAPES := 12  ## different sets of clothes among the people
 
 static var _parts := {}  ## name -> Mesh, everything the character model can wear
 static var _paint := {}  ## material name -> Color, roughness as alpha
@@ -104,7 +104,7 @@ static func _clothes(l: Dictionary) -> ArrayMesh:
 	return _sets[key]
 
 
-## A believable random outfit for people in the city.
+## A believable random outfit for the people at the side.
 static func random_look(rng: RandomNumberGenerator) -> Dictionary:
 	var cloth: Array[Color] = [Color("e7dccb"), Color("d96f4e"), Color("2f5d73"), Color("f0b65a"), Color("6f8f6b"), Color("3a3f4b"),
 		Color("c9d3d6"), Color("8f4a4a"), Color("e9e6df"), Color("4c6a92")]

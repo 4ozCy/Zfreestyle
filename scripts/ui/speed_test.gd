@@ -86,7 +86,7 @@ func _measure() -> void:
 	var picture := get_viewport().get_texture().get_image()
 	var k := Vector2(picture.get_size()) / get_viewport().get_visible_rect().size
 	var bar := picture.get_pixelv(_bar.get_global_rect().get_center() * k)
-	if not shows_city(picture) or absf(bar.h - Ui.ACCENT.h) > 0.05 or bar.s < 0.4:
+	if not shows_hall(picture) or absf(bar.h - Ui.ACCENT.h) > 0.05 or bar.s < 0.4:
 		fps = [0.0, 0.0]
 	_data.fps[Phone.driver()] = fps
 	for other: String in Phone.DRIVERS:
@@ -117,16 +117,14 @@ func _finish() -> void:
 		_show_results()
 
 
-## Whether there are houses in the upper half: sharp steps from left to right, which an empty screen or a bare sky has not.
-static func shows_city(picture: Image) -> bool:
-	var steps := 0
-	for y in range(1, 10):
-		var before := -1.0
+## Whether the pitch is in the picture, in its own colour.
+static func shows_hall(picture: Image) -> bool:
+	var found := 0
+	for y in range(8, 14):
 		for x in range(1, 40):
-			var l := picture.get_pixel(picture.get_width() * x / 40, picture.get_height() * y / 20).get_luminance()
-			steps += int(before >= 0.0 and absf(l - before) > 0.05)
-			before = l
-	return steps >= 40
+			var c := picture.get_pixel(picture.get_width() * x / 40, picture.get_height() * y / 20)
+			found += int(absf(c.h - Pitch.COURT.h) < 0.06 and c.s > 0.35 and c.v > 0.2)
+	return found > 40
 
 
 ## The better driver over both sizes. `now` stays when the other is hardly faster.

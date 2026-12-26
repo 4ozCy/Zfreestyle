@@ -10,12 +10,12 @@ func _notification(what: int) -> void:
 		world.free()
 
 
-## A bot plays on the plaza for some seconds.
+## A bot plays for some seconds.
 func _play(time: float) -> void:
 	Progress.reset()
 	world = load("res://scenes/world/world.tscn").instantiate()
 	add_child(world)
-	world.enter(Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.12, 12)))
+	world.enter(Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, 0)))
 	ui = world.get_node("Interface")
 	ui.close_all()
 	world.control.set_physics_process(false)
@@ -49,7 +49,7 @@ func test_shows_what_happened() -> void:
 	var foot := _foot()
 	ui.open("replay")
 	check(get_tree().paused and replay.running and world.get_viewport().get_camera_3d() == replay._camera, "the replay stops the game and has a camera of its own")
-	check(not world.get_node("Spots").visible and not world.ball.get_node("Trail").visible, "signs and effects are out of the picture")
+	check(not world.ball.get_node("Trail").visible, "effects are out of the picture")
 	replay.playing = false
 	var worst := [0.0, 0.0]
 	for i in 40:
@@ -70,7 +70,7 @@ func test_shows_what_happened() -> void:
 		check(camera.is_finite() and camera.y > 0.1 and camera.distance_to(world.player.global_position) < 12.0, "camera %s is somewhere sensible: %s" % [Replay.VIEWS[v].title, camera])
 
 	ui.back()
-	check(not get_tree().paused and world.camera.current and rig.active and world.get_node("Spots").visible and ball.transform.is_equal_approx(Transform3D.IDENTITY) and world.player.avatar.transform.is_equal_approx(body), "afterwards everything is as before")
+	check(not get_tree().paused and world.camera.current and rig.active and ball.transform.is_equal_approx(Transform3D.IDENTITY) and world.player.avatar.transform.is_equal_approx(body), "afterwards everything is as before")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(ball.global_position.distance_to(at) < 0.5 and _foot().distance_to(foot) < 0.4, "and goes on from there")
@@ -106,5 +106,5 @@ func test_cuts_and_what_is_offered() -> void:
 	ui.close_all()
 	await seconds(0.2)
 	check(replay._me.samples[-1][0] > last, "then it goes on")
-	world.travel("cage")
-	check(replay.length() == 0.0 and not replay.ready_to_show(), "nothing is left after travelling")
+	world.enter()
+	check(replay.length() == 0.0 and not replay.ready_to_show(), "nothing is left when a new game starts")

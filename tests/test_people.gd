@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## Playing with the people of the city: passes that come back, and keeping the ball up together.
+## Playing with the people at the side: passes that come back, and keeping the ball up together.
 
 var world: World
 var person: Bystander
@@ -11,16 +11,16 @@ func _open(far: float, seed_ := 1) -> void:
 	Progress.reset()
 	world = load("res://scenes/world/world.tscn").instantiate()
 	add_child(world)
-	world.enter(Transform3D(Basis(Vector3.UP, PI), Vector3(-6.5, 0.12, 13)))
+	world.enter()
 	world.get_node("Interface").close_all()
 	world.control.set_physics_process(false)
 	world.control.enabled = false
 	world.partner.rng.seed = seed_
 	world.player.play.rng.seed = seed_
 	await seconds(0.7)
-	person = world.partner.candidate(Vector3(-9.2, 0.08, 14.4), 0.5)
+	person = world.get_node("Crowd").bodies()[2]
 	home = person.global_position
-	var way := world.partner.open_side(home, Vector3.BACK, far)
+	var way := world.partner.open_side(home, Vector3.RIGHT, far)
 	world.player.recover(Transform3D(Basis(Vector3.UP, atan2(-way.x, -way.z)), home + way * far + Vector3.UP * 0.05))
 	world.player.wish = Vector3.ZERO
 	await seconds(1.0)
@@ -84,13 +84,10 @@ func test_leaving_and_challenges_end_it() -> void:
 	await _open(1.9)
 	world.partner.ask(person)
 	await seconds(0.5)
-	world.travel("pier")
+	world.enter()
 	await seconds(0.3)
-	check(world.partner.state == Partner.State.AWAY and world.player.play.mate == null, "travelling ends it")
-	world.enter(Transform3D(Basis(Vector3.UP, PI), Vector3(-6.5, 0.12, 13)))
-	await seconds(1.0)
-	person = world.partner.candidate(Vector3(-9.2, 0.08, 14.4), 0.5)
-	if check(person != null, "they are still around"):
+	check(world.partner.state == Partner.State.AWAY and world.player.play.mate == null, "a new game ends it")
+	if check(person.visible, "they are still around"):
 		world.partner.ask(person)
 		world.runner.start(ChallengeLibrary.find(&"basics"))
 		check(not world.partner.together, "a challenge ends it")
@@ -108,7 +105,7 @@ func test_street_show() -> void:
 	Progress.reset()
 	world = load("res://scenes/world/world.tscn").instantiate()
 	add_child(world)
-	world.enter(Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.12, 12)))
+	world.enter(Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, 2)))
 	world.get_node("Interface").close_all()
 	world.control.set_physics_process(false)
 	world.control.enabled = false
@@ -138,14 +135,14 @@ func test_street_show() -> void:
 	Events.combo_banked.emit(_combo(4000), 2000, false)
 	check(show.people.size() == now - 1 and Progress.data.coins == coins + first * 2, "a drop costs one of them and earns nothing")
 
-	world.player.recover(Transform3D(Basis.IDENTITY, show.middle + Vector3(0, 0, 9)))
+	world.player.recover(Transform3D(Basis.IDENTITY, show.middle + Vector3(0, 0, -9)))
 	await seconds(0.1)
 	check(not show.active() and show.people.is_empty() and Progress.data.stats.best_show == first * 2, "walking off ends it, and the record is kept")
 	await seconds(25)
 	for b: Bystander in homes:
-		check(not b.visible or not b.visiting() and (b._person.has("curve") or b.global_position.distance_to(b._person.at) < 0.3), "everybody is back where they belong")
+		check(not b.visible or not b.visiting() and b.global_position.distance_to(b._person.at) < 0.3, "everybody is back where they belong")
 
-	world.player.recover(Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.12, 12)))
+	world.player.recover(Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, 2)))
 	await seconds(2.5)
 	Events.combo_changed.emit(_combo(800))
 	check(show.active(), "it can start again")

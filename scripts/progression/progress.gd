@@ -9,10 +9,10 @@ const TIER_XP: Array[int] = [0, 1200, 4500, 11000, 24000]
 const TIER_COINS := 150
 const MASTERY := 30  ## quality points (0-3 per landing) that master a trick
 const DEFAULTS := {
-	"version": VERSION, "started": false, "xp": 0, "coins": 60, "position": [], "clock": 0.0,
-	"challenges": {}, "tricks": {}, "favourites": [], "items": [], "places": ["plaza"], "pickups": [],
+	"version": VERSION, "started": false, "xp": 0, "coins": 60,
+	"challenges": {}, "tricks": {}, "favourites": [], "items": [], "pickups": [],  # golden balls of the city that was here before: 24 of them were the way to the golden one
 	"look": {}, "ball": "classic", "daily": {"date": "", "days": 0}, "tutorial": 0,
-	"stats": {"tricks": 0, "touches": 0, "stall_time": 0.0, "best_combo": 0, "best_tricks": 0, "best_juggle": 0, "best_rally": 0, "best_show": 0, "best_multiplier": 1.0, "combos": 0, "play_time": 0.0, "distance": 0.0},
+	"stats": {"goals": 0, "tricks": 0, "touches": 0, "stall_time": 0.0, "best_combo": 0, "best_tricks": 0, "best_juggle": 0, "best_rally": 0, "best_show": 0, "best_multiplier": 1.0, "combos": 0, "play_time": 0.0, "distance": 0.0},
 }
 
 const NEW_TRICK := {"landed": 0, "points": 0}
@@ -47,8 +47,6 @@ func reload() -> void:
 			data.tricks.erase(id)
 	_repair(data.tricks, NEW_TRICK)
 	_repair(data.challenges, NEW_CHALLENGE)
-	if data.position.size() != 4 or not data.position.all(func(v: Variant) -> bool: return v is float and is_finite(v)):
-		data.position = []
 
 
 ## Drops damaged entries and fills in missing fields of the others.
@@ -79,6 +77,12 @@ func showed(tips: int) -> void:
 	if tips > data.stats.best_show:
 		data.stats.best_show = tips
 		_dirty = true
+
+
+## A goal in free play.
+func scored() -> void:
+	data.stats.goals += 1
+	_dirty = true
 
 
 func save() -> void:
@@ -239,8 +243,8 @@ func owns(item: Dictionary) -> bool:
 		return Closet.key(item) in data.items
 	if item.has("challenge"):
 		return passed(item.challenge)
-	if item.has("pickups"):
-		return data.pickups.size() >= item.pickups
+	if item.has("goals"):
+		return data.stats.goals >= item.goals or data.pickups.size() >= 24
 	return true
 
 
@@ -279,25 +283,3 @@ func look() -> Dictionary:
 
 func ball() -> String:
 	return data.ball if owns(Closet.find("ball", data.ball)) else "classic"
-
-
-# --- exploring -----------------------------------------------------------------------------------------
-func knows(id: String) -> bool:
-	return Settings.values.unlock_all or id in data.places
-
-
-func find_place(id: String) -> bool:
-	if id in data.places:
-		return false
-	data.places.append(id)
-	add_xp(50)
-	return true
-
-
-func collect(id: String) -> bool:
-	if id in data.pickups:
-		return false
-	data.pickups.append(id)
-	data.coins += 25
-	add_xp(40)
-	return true

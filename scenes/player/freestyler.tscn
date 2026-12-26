@@ -5,7 +5,6 @@
 [ext_resource type="Script" path="res://scripts/freestyle/freestyle.gd" id="3_c3ama"]
 [ext_resource type="Script" path="res://scripts/freestyle/trick_pose.gd" id="4_tjiam"]
 [ext_resource type="Script" path="res://scripts/player/body_feedback.gd" id="5_gg3b0"]
-[ext_resource type="Script" path="res://scripts/world/puffs.gd" id="6_4pd0i"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_whpyx"]
 radius = 0.27
@@ -38,8 +37,5 @@ stream = SubResource("AudioStreamPolyphonic_857tt")
 unit_size = 4.0
 max_distance = 60.0
 panning_strength = 0.7
-bus = &"Effects"
+bus = &"Hall"
 script = ExtResource("5_gg3b0")
-
-[node name="Puffs" type="Node3D" parent="Feedback" unique_id=1475783584]
-script = ExtResource("6_4pd0i")

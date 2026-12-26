@@ -4,11 +4,9 @@ extends "res://tests/test_case.gd"
 func test_round_trip() -> void:
 	Progress.reset()
 	Progress.add_xp(1500)
-	Progress.collect("bowl")
-	Progress.find_place("alley")
+	Progress.scored()
 	Progress.wear("top", "Vest")
 	Progress.wear("top_color", Color("c4503c"))
-	Progress.data.position = [1.5, 0.25, -7.0, 0.5]
 	Progress._on_trick_landed(Tricks.get_trick(&"crossover"), 3)
 	var c := ChallengeLibrary.find(&"first_touches")
 	Progress.record(c, true, 340)
@@ -51,6 +49,18 @@ func test_shop() -> void:
 	check(Progress.owns(Closet.find("top", "Hoodie")), "but won by passing their challenge")
 
 
+func test_the_golden_ball() -> void:
+	Progress.reset()
+	var gold := Closet.find("ball", "gold")
+	check(not Progress.owns(gold), "not from the start")
+	for i in gold.goals:
+		Progress.scored()
+	check(Progress.owns(gold), "a hundred goals earn it")
+	Progress.reset()
+	Progress.data.pickups = range(24)
+	check(Progress.owns(gold), "and whoever found them all in the city keeps it")
+
+
 func _write(path: String, text: String) -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(text)
@@ -70,7 +80,7 @@ func test_damaged_files() -> void:
 		_write(Progress.path, text)
 		DirAccess.remove_absolute(Progress.path + ".bak")
 		Progress.reload()
-		check(Progress.data.xp == 0 and Progress.data.coins >= 0 and Progress.data.stats is Dictionary and Progress.data.tricks.is_empty() and Progress.data.position == [], "survives: %s" % text.left(30).c_escape())
+		check(Progress.data.xp == 0 and Progress.data.coins >= 0 and Progress.data.stats is Dictionary and Progress.data.tricks.is_empty(), "survives: %s" % text.left(30).c_escape())
 		check(Progress.data.keys().size() == Progress.DEFAULTS.size(), "and has every field")
 	_write(Progress.path, "{\"xp\": 90, \"challenges\": {\"first_touches\": 4, \"keep_up_30\": {\"passed\": true}, \"basics\": {\"best\": \"x\", \"tries\": 3}}}")
 	Progress.reload()

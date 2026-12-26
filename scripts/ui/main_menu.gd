@@ -1,19 +1,15 @@
 extends Screen
-## Title screen over the living plaza.
+## Title screen over the hall.
 
 @onready var _entries: VBoxContainer = $Column/Scroll/Entries
 
 
 func setup(_args: Dictionary) -> void:
-	var started: bool = Progress.data.started
-	if started:
-		_entry("Continue", interface.play)
-	_entry("Play", interface.play.bind(Transform3D(Basis(Vector3.UP, PI), Places.HOME)))
+	_entry("Play", interface.play)
 	_entry("Freestyle Training", interface.start.bind(ChallengeLibrary.find(&"basics")))
 	_entry("Challenges", interface.open.bind("challenges"))
 	_entry("Trickbook", interface.open.bind("trickbook"))
 	_entry("Customization", interface.open.bind("wardrobe"))
-	_entry("World Map", interface.open.bind("map"))
 	_entry("Statistics", interface.open.bind("stats"))
 	_entry("Settings", interface.open.bind("settings"))
 	_entries.get_child(0).add_theme_font_size_override("font_size", 46)

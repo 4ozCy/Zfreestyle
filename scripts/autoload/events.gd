@@ -16,9 +16,6 @@ signal combo_milestone(points: int)
 signal challenge_started(challenge: Challenge)
 signal challenge_finished(challenge: Challenge, passed: bool, result: Dictionary)
 
-signal district_entered(id: StringName)
-signal place_found(id: StringName, title: String)
-signal item_collected(id: StringName)
 signal progress_changed
 signal tier_reached(tier: int)
 signal unlocked(title: String)

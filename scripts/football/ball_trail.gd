@@ -28,7 +28,7 @@ func _process(delta: float) -> void:
 	var speed := _ball.linear_velocity.length()
 	var power := maxf(smoothstep(9.0, 17.0, speed) * 0.55, _shine * smoothstep(1.0, 3.0, speed))
 	var camera := get_viewport().get_camera_3d()
-	if power < 0.03 or camera == null or Settings.values.effects_quality == 0:
+	if power < 0.03 or camera == null:
 		_points.clear()
 		return
 	var at := _ball.get_global_transform_interpolated().origin

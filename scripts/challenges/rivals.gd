@@ -1,8 +1,8 @@
 class_name Rivals
 extends RefCounted
-## The people to beat, from the first one on the plaza to the last one on the roof. Challenges name them in `rival`.
+## The people to beat, from the first one to the best of the hall. Challenges name them in `rival`.
 
-## level: 0 a beginner to 4 the best of the city; sets: what they show in a battle, one list per round; moves: to get past somebody in a duel.
+## level: 0 a beginner to 4 the best of the hall; sets: what they show in a battle, one list per round; moves: to get past somebody in a duel.
 const TABLE := {
 	&"milo": {"name": "Milo", "level": 0,
 		"look": {"skin": Color("d9a074"), "hair": &"Curls", "hair_color": Color("3b2517"), "top": &"Jersey", "top_color": Color("f0b65a"), "top_trim": Color("eef0ee"),

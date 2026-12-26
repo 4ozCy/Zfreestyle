@@ -1,6 +1,6 @@
 class_name Wordmark
 extends Control
-## The name of the game, with the "Z" cut the way it is painted on the plaza.
+## The name of the game.
 
 const FONT := preload("res://assets/fonts/barlow-condensed-bold.ttf")
 

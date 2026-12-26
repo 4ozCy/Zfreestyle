@@ -5,7 +5,7 @@ extends CanvasLayer
 const SCREENS := {
 	"menu": preload("res://scenes/ui/main_menu.tscn"), "pause": preload("res://scenes/ui/pause_menu.tscn"), "confirm": preload("res://scenes/ui/confirm.tscn"),
 	"trickbook": preload("res://scenes/ui/trickbook.tscn"), "challenges": preload("res://scenes/ui/challenges.tscn"), "card": preload("res://scenes/ui/challenge_card.tscn"),
-	"result": preload("res://scenes/ui/challenge_result.tscn"), "wardrobe": preload("res://scenes/ui/wardrobe.tscn"), "map": preload("res://scenes/ui/world_map.tscn"),
+	"result": preload("res://scenes/ui/challenge_result.tscn"), "wardrobe": preload("res://scenes/ui/wardrobe.tscn"),
 	"stats": preload("res://scenes/ui/statistics.tscn"), "settings": preload("res://scenes/ui/settings.tscn"), "speed": preload("res://scenes/ui/speed_test.tscn"),
 	"replay": preload("res://scenes/ui/replay.tscn"),
 }
@@ -135,19 +135,13 @@ func through_dark(change: Callable) -> void:
 	t.tween_property(_fade, "color:a", 0.0, 0.3)
 
 
-func play(at := Transform3D.IDENTITY) -> void:
+func play() -> void:
 	through_dark(func() -> void:
 		var first: bool = not Progress.data.started
-		world.enter(at)
+		world.enter()
 		close_all()
 		if first:
 			ask("First time here?", "The basics take two minutes: moving with the ball, keeping it up, a first trick and a clean finish.", "Learn the basics", start.bind(ChallengeLibrary.find(&"basics")), "Just play"))
-
-
-func travel(id: String) -> void:
-	through_dark(func() -> void:
-		world.travel(id)
-		close_all())
 
 
 func start(c: Challenge) -> void:
@@ -182,8 +176,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	elif event.is_action_pressed("trickbook"):
 		_toggle("trickbook")
-	elif event.is_action_pressed("world_map"):
-		_toggle("map")
+	elif event.is_action_pressed("challenges"):
+		_toggle("challenges")
 	elif event.is_action_pressed("interact") and stack.is_empty():
 		interact()
 	elif event.is_action_pressed("replay") and stack.is_empty() and world.replay.ready_to_show():
@@ -211,8 +205,6 @@ func interact() -> void:
 	match world.near.get("kind", ""):
 		"challenge":
 			open("card", {"challenge": ChallengeLibrary.find(world.near.id)})
-		"rest":
-			through_dark(world.rest)
 		"person":
 			world.partner.ask(world.near.id)
 			Events.notice.emit("Flick it up, then %s sends it over" % Ui.key("touch"))
