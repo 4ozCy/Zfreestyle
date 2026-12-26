@@ -55,6 +55,9 @@ var by_id := {}
 
 func _ready() -> void:
 	for t in _juggling() + _aerial() + _body() + _show() + _flicks() + _ground() + [STRIKE, PASS, POKE]:
+		var code: Variant = Lines.KNOWN.find_key(t.id)
+		if code:  # a line with a name of its own
+			t.merge(Lines.build(code))
 		var trick := _make(t)
 		if not t in [STRIKE, PASS, POKE]:
 			all.append(trick)
@@ -114,13 +117,14 @@ func matching(button: String, control: bool, direction: String, ball: Trick.Ball
 
 
 # --- key builders ---------------------------------------------------------------------
-## The foot circles the live ball. Angles in turns, 0 = under it, positive = up the outside first.
+## The foot circles the live ball. Angles in turns, 0 = under it, positive = up the outside first. The leg swings up in front of the ball,
+## goes over it with the toes up and comes down again on the near side, measured on footage.
 static func _orbit(t0: float, t1: float, from: float, to: float, n := 8, r := Vector2(0.21, 0.25)) -> Array:
 	var out := []
 	for i in n + 1:
 		var a := lerpf(from, to, float(i) / n) * TAU
 		var top := (1.0 - cos(a)) * 0.5
-		out.append([lerpf(t0, t1, float(i) / n), "b", Vector3(sin(a) * r.x, -cos(a) * r.y, -0.02 - 0.05 * top), Vector3(0.3 - 0.45 * top, sin(a) * 0.25, 0.0)])
+		out.append([lerpf(t0, t1, float(i) / n), "b", Vector3(sin(a) * r.x, -cos(a) * r.y, 0.09 * sin(a * signf(to - from)) + 0.08 * top - 0.02), Vector3(0.3 - 0.75 * top, sin(a) * 0.25, 0.0)])
 	return out
 
 
@@ -189,32 +193,16 @@ func _aerial() -> Array:
 	var lean_back := [[-0.1, O], [0.10, Vector3(-0.20, 0, 0.05)], [0.28, Vector3(-0.12, 0, 0)], [0.42, O]]
 	return [
 		{"id": &"crossover", "title": "Crossover", "category": Trick.Category.AERIAL, "difficulty": 2, "points": 90, "button": "trick", "direction": "N",
-			"ball": Trick.Ball.AIR, "meet": FOOT, "min_quality": 1, "events": [{"t": -0.02, "do": "hop", "v": 1.5}, {"t": 0.0, "do": "launch", "apex": 0.72, "to": Vector3(-0.02, FOOT.y, FOOT.z)}],
-			"duration": 0.46, "recover": 0.36,
-			"keys": {"foot": _strike() + [[0.08, "r", Vector3(-0.02, 0.16, 0.18), Vector3(0.2, 0, 0)], [0.20, "r", Vector3(-0.02, 0.02, 0.0), O], [0.30, "h"]],
-				"other": [[-0.08, "s"], [0.02, "b", Vector3(0.24, -0.06, -0.04), Vector3(0.2, 0.1, 0)], [0.09, "b", Vector3(0.18, 0.18, -0.02), Vector3(0.0, 0.1, 0)], [0.15, "b", Vector3(0.0, 0.25, -0.04), O], [0.22, "b", Vector3(-0.19, 0.10, 0.0), Vector3(0, -0.1, 0)], [0.32, "r", Vector3(-0.16, 0.04, 0.26), O], [0.46, "h"]],
-				"chest": lean_back, "hand": wide, "hand2": wide},
+			"min_quality": 1,
 			"tip": "Strike, then the other leg jumps over the ball to the inside."},
 		{"id": &"hop_the_world", "title": "Hop the World", "category": Trick.Category.AERIAL, "difficulty": 3, "points": 150, "tier": 1, "button": "trick", "direction": "F",
-			"ball": Trick.Ball.AIR, "meet": FOOT, "min_quality": 1, "events": [{"t": -0.02, "do": "hop", "v": 1.75}, {"t": 0.0, "do": "launch", "apex": 0.76, "to": Vector3(-0.02, FOOT.y, FOOT.z)}],
-			"duration": 0.50, "recover": 0.38,
-			"keys": {"foot": _strike() + [[0.08, "r", Vector3(-0.02, 0.15, 0.14), Vector3(0.2, 0, 0)], [0.22, "r", Vector3(-0.04, 0.02, 0.0), O], [0.34, "h"]],
-				"other": [[-0.08, "s"], [0.0, "b", Vector3(-0.10, -0.24, -0.06), Vector3(0.2, 0, 0)]] + _orbit(0.05, 0.30, -0.18, -1.0, 7) + [[0.38, "r", Vector3(0.02, 0.10, 0.18), O], [0.50, "h"]],
-				"chest": lean_back, "hand": wide, "hand2": wide},
+			"min_quality": 1,
 			"tip": "Forward + trick. Strike with one foot; the other hops a full circle around the ball."},
 		{"id": &"around_the_world", "title": "Around the World", "category": Trick.Category.AERIAL, "difficulty": 2, "points": 120, "button": "trick", "direction": "S",
-			"ball": Trick.Ball.AIR, "meet": FOOT, "min_quality": 1, "events": [{"t": 0.0, "do": "launch", "apex": 0.70, "to": Vector3(-0.04, FOOT.y, FOOT.z)}],
-			"duration": 0.48, "recover": 0.36,
-			"keys": {"foot": _strike() + _orbit(0.04, 0.29, 0.06, 0.98) + [[0.38, "r", Vector3(0.0, 0.10, 0.16), O], [0.48, "h"]],
-				"pelvis": [[-0.1, O, O], [0.12, Vector3(-0.03, 0.0, -0.05), Vector3(-0.10, 0, -0.12)], [0.42, O, O]],
-				"chest": lean_back, "hand": wide, "hand2": wide},
+			"min_quality": 1,
 			"tip": "Side + trick. The striking foot sweeps around the ball, outside first, before it drops."},
 		{"id": &"reverse_around_the_world", "title": "Reverse Around the World", "category": Trick.Category.AERIAL, "difficulty": 3, "points": 140, "tier": 1, "button": "trick", "direction": "B",
-			"ball": Trick.Ball.AIR, "meet": FOOT, "min_quality": 1, "events": [{"t": 0.0, "do": "launch", "apex": 0.70, "to": Vector3(-0.04, FOOT.y, FOOT.z)}],
-			"duration": 0.48, "recover": 0.36,
-			"keys": {"foot": _strike() + _orbit(0.04, 0.29, -0.06, -0.98) + [[0.38, "r", Vector3(0.0, 0.10, 0.16), O], [0.48, "h"]],
-				"pelvis": [[-0.1, O, O], [0.12, Vector3(-0.03, 0.0, -0.05), Vector3(-0.10, 0, -0.12)], [0.42, O, O]],
-				"chest": lean_back, "hand": wide, "hand2": wide},
+			"min_quality": 1,
 			"tip": "Back + trick. Same circle, inside first."},
 		{"id": &"air_elastico", "title": "Air Elastico", "category": Trick.Category.AERIAL, "difficulty": 3, "points": 160, "tier": 1, "button": "trick", "control": true, "direction": "N",
 			"ball": Trick.Ball.AIR, "meet": Vector3(0.02, 0.40, 0.38), "min_quality": 1,
@@ -226,11 +214,7 @@ func _aerial() -> Array:
 				"chest": [[-0.1, O], [0.0, Vector3(0, 0.1, 0.12)], [0.24, Vector3(-0.05, -0.12, -0.12)], [0.45, O]], "hand": wide, "hand2": wide},
 			"tip": "Outside of the boot nudges the ball away, the inside snaps it back before it drops."},
 		{"id": &"touzani", "title": "Touzani-Style Combo", "category": Trick.Category.AERIAL, "difficulty": 4, "points": 230, "tier": 2, "button": "trick", "control": true, "direction": "F",
-			"ball": Trick.Ball.AIR, "meet": FOOT, "min_quality": 2, "events": [{"t": 0.0, "do": "launch", "apex": 0.92, "to": Vector3(-0.02, FOOT.y, FOOT.z)}, {"t": 0.30, "do": "hop", "v": 1.6}],
-			"duration": 0.72, "recover": 0.56,
-			"keys": {"foot": _strike() + _orbit(0.04, 0.28, 0.06, 0.98) + [[0.36, "r", Vector3(0.0, 0.05, 0.05), O], [0.44, "h"]],
-				"other": [[0.24, "s"], [0.34, "b", Vector3(0.26, -0.30, -0.04), Vector3(0.1, 0.1, 0)], [0.42, "b", Vector3(0.24, 0.04, -0.05), O], [0.48, "b", Vector3(0.06, 0.20, -0.06), O], [0.54, "b", Vector3(-0.18, 0.08, -0.02), O], [0.62, "r", Vector3(-0.14, 0.03, 0.22), O], [0.72, "h"]],
-				"chest": lean_back, "hand": wide, "hand2": wide},
+			"min_quality": 2,
 			"tip": "A full circle with the striking foot, then the other leg crosses over, all in one drop."},
 		{"id": &"behind_the_leg", "title": "Behind the Leg", "category": Trick.Category.AERIAL, "difficulty": 3, "points": 150, "tier": 1, "button": "trick", "control": true, "direction": "B",
 			"ball": Trick.Ball.AIR, "meet": FOOT, "reach": 0.7, "min_quality": 1, "events": [{"t": 0.0, "do": "launch", "apex": 0.38, "to": Vector3(-0.36, 0.23, -0.02)}, {"t": 0.02, "until": 0.58, "do": "slide", "v": O}, {"t": 0.58, "do": "launch", "apex": 0.84, "to": Vector3(-0.02, FOOT.y, FOOT.z)}],
@@ -238,14 +222,10 @@ func _aerial() -> Array:
 			"keys": {"foot": _strike(&"inside", Vector3(0.15, 0.5, 0.8), Vector3(0.03, -0.108, 0.0)) + [[0.07, "c", Vector3(-0.06, -0.03, 0.0), Vector3(0.2, 0.4, 0.6), &"inside"], [0.22, "r", Vector3(0.10, 0.16, -0.12), Vector3(-0.3, 0, 0)], [0.38, "r", Vector3(-0.04, 0.10, -0.34), Vector3(-0.4, -0.7, 0)],
 					[0.50, "r", Vector3(-0.18, 0.02, -0.22), Vector3(-0.1, -1.1, 0)], [0.58, "b", Vector3(0.0, -0.110, 0.0), Vector3(0.2, -1.1, 0)], [0.65, "r", Vector3(-0.32, 0.20, -0.12), Vector3(0.25, -1.1, 0)], [0.78, "r", Vector3(-0.06, 0.10, -0.32), Vector3(-0.3, -0.5, 0)], [0.94, "h"]],
 				"pelvis": [[-0.1, O, O], [0.2, Vector3(-0.02, -0.03, 0.0), O], [0.54, Vector3(-0.03, -0.09, 0.05), Vector3(0.12, 0.45, 0.05)], [0.94, O, O]],
-				"chest": [[-0.1, O], [0.2, Vector3(0.05, 0.05, 0)], [0.54, Vector3(0.12, -0.40, -0.22)], [0.94, O]], "hand": [[0.1, Vector3(0.30, -0.34, 0.10)], [0.5, Vector3(0.46, -0.05, 0.12)], [0.94, Vector3(0.30, -0.34, 0.10)]], "hand2": [[0.1, Vector3(0.30, -0.34, 0.10)], [0.5, Vector3(0.40, 0.02, -0.20)], [0.94, Vector3(0.30, -0.34, 0.10)]]},
+				"chest": [[-0.1, O], [0.2, Vector3(0.05, 0.05, 0)], [0.54, Vector3(0.12, -0.40, -0.22)], [0.94, O]], "hand": [[0.1, Vector3(0.30, -0.34, 0.10)], [0.5, Vector3(0.36, -0.22, 0.14)], [0.94, Vector3(0.30, -0.34, 0.10)]], "hand2": [[0.1, Vector3(0.30, -0.34, 0.10)], [0.5, Vector3(0.36, -0.22, -0.12)], [0.94, Vector3(0.30, -0.34, 0.10)]]},
 			"tip": "Pass the ball across to the far side, then reach round behind the standing leg and lift it from there."},
 		{"id": &"double_around_the_world", "title": "Double Around the World", "category": Trick.Category.AERIAL, "difficulty": 5, "points": 320, "tier": 3, "button": "trick", "control": true, "direction": "S",
-			"ball": Trick.Ball.AIR, "meet": FOOT, "min_quality": 2, "events": [{"t": 0.0, "do": "launch", "apex": 0.72, "to": Vector3(-0.04, FOOT.y, FOOT.z)}],
-			"duration": 0.66, "recover": 0.52,
-			"keys": {"foot": _strike() + _orbit(0.04, 0.46, 0.06, 1.98, 16, Vector2(0.20, 0.215)) + [[0.56, "r", Vector3(0.0, 0.10, 0.16), O], [0.66, "h"]],
-				"pelvis": [[-0.1, O, O], [0.12, Vector3(-0.03, 0.0, -0.07), Vector3(-0.14, 0, -0.14)], [0.44, Vector3(-0.03, 0.0, -0.05), Vector3(-0.12, 0, -0.12)], [0.62, O, O]],
-				"chest": [[-0.1, O], [0.12, Vector3(-0.24, 0, 0.05)], [0.46, Vector3(-0.16, 0, 0)], [0.62, O]], "hand": wide, "hand2": wide},
+			"min_quality": 2,
 			"tip": "Two full circles in one drop. Needs a clean strike."},
 	]
 
@@ -282,9 +262,9 @@ func _show() -> Array:
 
 # --- category E: body freestyle ------------------------------------------------------------------
 func _body() -> Array:
-	var arms_out := [[-0.2, Vector3(0.30, -0.34, 0.10)], [0.0, Vector3(0.39, -0.16, -0.02)], [0.4, Vector3(0.30, -0.34, 0.10)]]
+	var arms_out := [[-0.2, Vector3(0.30, -0.34, 0.10)], [0.0, Vector3(0.35, -0.25, 0.02)], [0.4, Vector3(0.30, -0.34, 0.10)]]
 	var open_wide := [[-0.2, Vector3(0.30, -0.34, 0.10)], [0.05, Vector3(0.40, -0.20, -0.20)], [99.0, Vector3(0.40, -0.20, -0.20)]]  # well away from the ball
-	var balance := [[-0.2, Vector3(0.30, -0.34, 0.10)], [0.05, Vector3(0.42, -0.10, 0.06)], [99.0, Vector3(0.42, -0.10, 0.06)]]
+	var balance := [[-0.2, Vector3(0.30, -0.34, 0.10)], [0.05, Vector3(0.38, -0.21, 0.06)], [99.0, Vector3(0.38, -0.21, 0.06)]]
 	var knee_up := Vector3(0.0, 0.46, 0.33)
 	return [
 		{"id": &"thigh_juggle", "title": "Thigh Juggle", "category": Trick.Category.BODY, "points": 20, "button": "touch", "direction": "*", "part": &"thigh",
@@ -348,13 +328,13 @@ func _flicks() -> Array:
 				"chest": [[0.0, O], [0.2, Vector3(0.12, 0, 0)], [0.36, Vector3(-0.10, 0, 0)], [0.56, O]]},
 			"tip": "Jump button with the ball at your feet. Pull it back, then lift it with the toes."},
 		{"id": &"rainbow_flick", "title": "Rainbow Flick", "category": Trick.Category.FLICK, "difficulty": 4, "points": 180, "tier": 2, "button": "jump", "direction": "F", "meet": Vector3(-0.05, 0.11, 0.34),
-			"events": [{"t": 0.0, "until": 0.50, "do": "slide", "v": Vector3(0, 0, 2.1)}, {"t": 0.20, "until": 0.37, "do": "roll", "v": Vector3(0.0, 2.0, 0.85)}, {"t": 0.36, "do": "hop", "v": 1.5}, {"t": 0.20, "until": 0.50, "do": "slide", "v": Vector3(0, 0, 2.1)},
-			{"t": 0.50, "do": "launch", "apex": 1.65, "to": Vector3(0.0, FOOT.y, 2.7)}], "leaves": 0.50, "way_out": Vector3(0, 0, 1.3), "duration": 1.05, "recover": 0.85,
-			"keys": {"other": [[0.0, "s"], [0.07, "b", Vector3(0.17, 0.10, 0.02), O], [0.15, "f", Vector3(0.09, 0.0, 0.56), O], [0.30, "f", Vector3(0.09, 0.0, 0.56), Vector3(-0.2, 0, 0)], [0.42, "b", Vector3(0, -0.18, -0.06), Vector3(-1.0, 0, 0), &"heel"], [0.50, "b", Vector3(0, -0.108, -0.03), Vector3(-1.25, 0, 0), &"heel"], [0.57, "r", Vector3(0.03, 0.58, -0.40), Vector3(-1.3, 0, 0)], [0.75, "h"]],
-			"foot": [[0.0, "s"], [0.10, "b", Vector3(0.0, 0.0, -0.17), Vector3(-0.5, 0, 0)], [0.18, "b", Vector3(0.0, -0.02, -0.115), Vector3(-0.6, 0, 0)], [0.36, "b", Vector3(0.0, -0.07, -0.09), Vector3(-0.35, 0, 0)], [0.43, "r", Vector3(0.02, 0.14, -0.25), Vector3(-0.5, 0, 0)], [0.53, "r", Vector3(0.02, 0.04, -0.10), Vector3(-0.3, 0, 0)], [0.75, "h"]],
-			"pelvis": [[0.0, O, O], [0.25, Vector3(0, -0.04, 0), Vector3(0.12, 0, 0)], [0.50, Vector3(0, 0.02, 0.02), Vector3(0.22, 0, 0)], [0.70, O, O]],
-			"chest": [[0.0, O], [0.25, Vector3(0.14, 0, 0)], [0.50, Vector3(0.20, 0, 0)], [0.70, O]],
-			"hand": [[0.0, Vector3(0.36, -0.36, 0.08)], [0.30, Vector3(0.38, -0.26, 0.12)], [0.52, Vector3(0.42, -0.14, -0.14)], [0.75, Vector3(0.36, -0.36, 0.08)]], "hand2": [[0.0, Vector3(0.36, -0.36, 0.08)], [0.30, Vector3(0.38, -0.26, -0.12)], [0.52, Vector3(0.42, -0.14, 0.16)], [0.75, Vector3(0.36, -0.36, 0.08)]]},
+			"events": [{"t": 0.0, "until": 0.50, "do": "slide", "v": Vector3(0, 0, 1.95)}, {"t": 0.20, "until": 0.37, "do": "roll", "v": Vector3(0.0, 2.0, 0.35)}, {"t": 0.33, "do": "hop", "v": 2.0},
+			{"t": 0.50, "do": "launch", "apex": 1.65, "to": Vector3(0.0, FOOT.y, 2.7)}], "leaves": 0.50, "way_out": Vector3(0, 0, 1.5), "duration": 1.05, "recover": 0.85,
+			"keys": {"other": [[0.0, "s"], [0.07, "b", Vector3(0.17, 0.10, 0.02), O], [0.15, "f", Vector3(0.07, 0.0, 0.47), O], [0.29, "f", Vector3(0.07, 0.0, 0.47), Vector3(-0.2, 0, 0)], [0.42, "b", Vector3(0, -0.18, -0.06), Vector3(-1.0, 0, 0), &"heel"], [0.50, "b", Vector3(0, -0.108, -0.03), Vector3(-1.25, 0, 0), &"heel"], [0.57, "r", Vector3(0.03, 0.58, -0.40), Vector3(-1.3, 0, 0)], [0.75, "h"]],
+			"foot": [[0.0, "s"], [0.10, "b", Vector3(0.02, 0.0, -0.17), Vector3(-0.35, 0.2, 0)], [0.18, "b", Vector3(0.02, -0.02, -0.115), Vector3(-0.45, 0.2, 0)], [0.36, "b", Vector3(0.0, -0.07, -0.09), Vector3(-0.35, 0.1, 0)], [0.43, "r", Vector3(0.02, 0.18, -0.16), Vector3(-0.5, 0, 0)], [0.53, "r", Vector3(0.02, 0.10, 0.12), Vector3(-0.3, 0, 0)], [0.64, "r", Vector3(0.02, 0.02, 0.22), O], [0.75, "h"]],
+			"pelvis": [[0.0, O, O], [0.25, Vector3(0, 0.03, -0.04), O], [0.50, Vector3(0, 0.02, 0.0), Vector3(0.10, 0, 0)], [0.70, O, O]],
+			"chest": [[0.0, O], [0.25, Vector3(0.0, 0.18, 0)], [0.50, Vector3(0.10, 0.12, 0)], [0.70, O]],
+			"hand": [[0.0, Vector3(0.24, -0.40, 0.08)], [0.30, Vector3(0.22, -0.34, 0.20)], [0.52, Vector3(0.26, -0.28, 0.10)], [0.75, Vector3(0.24, -0.40, 0.08)]], "hand2": [[0.0, Vector3(0.24, -0.40, 0.08)], [0.30, Vector3(0.26, -0.26, 0.22)], [0.52, Vector3(0.28, -0.24, 0.02)], [0.75, Vector3(0.24, -0.40, 0.08)]]},
 				"tip": "Forward + jump. Step past the ball, roll it up the back of your leg and heel it over your head."},
 		{"id": &"drag_scoop", "title": "Drag-Back Scoop", "category": Trick.Category.FLICK, "difficulty": 2, "points": 60, "button": "jump", "direction": "B", "meet": Vector3(0.05, 0.11, 0.58),
 			"events": [{"t": 0.10, "until": 0.30, "do": "roll", "v": Vector3(0, 0, -1.9)}, {"t": 0.10, "until": 0.40, "do": "slide", "v": Vector3(0, 0, -1.9)}, {"t": 0.42, "do": "launch", "apex": 1.05, "to": Vector3(-0.02, FOOT.y, FOOT.z)}],
@@ -377,7 +357,7 @@ func _flicks() -> Array:
 				"other": [[0.0, "s"], [0.08, "b", Vector3(0.16, -0.02, 0), O, &"inside"], [0.14, "b", Vector3(0.105, -0.03, 0), O, &"inside"], [0.30, "b", Vector3(0.105, -0.03, 0), Vector3(-0.15, 0, 0.1), &"inside"], [0.40, "b", Vector3(0.10, -0.05, 0), Vector3(0.45, 0.1, 0.2), &"inside"], [0.48, "r", Vector3(0.17, 0.36, 0.28), Vector3(0.3, 0.1, 0)], [0.72, "h"]],
 				"pelvis": [[0.0, O, O], [0.15, Vector3(0, -0.16, 0), Vector3(0.25, 0, 0)], [0.32, Vector3(0, 0.02, -0.02), O], [0.42, Vector3(0, 0, -0.06), Vector3(-0.20, 0, 0)], [0.72, O, O]],
 				"chest": [[0.0, O], [0.15, Vector3(0.20, 0, 0)], [0.40, Vector3(0.12, 0, 0)], [0.72, O]],
-				"hand": [[0.0, Vector3(0.30, -0.34, 0.10)], [0.14, Vector3(0.32, -0.30, -0.22)], [0.36, Vector3(0.44, -0.04, 0.16)], [0.72, Vector3(0.30, -0.34, 0.10)]], "hand2": [[0.0, Vector3(0.30, -0.34, 0.10)], [0.14, Vector3(0.32, -0.30, -0.22)], [0.36, Vector3(0.44, -0.04, 0.16)], [0.72, Vector3(0.30, -0.34, 0.10)]]},
+				"hand": [[0.0, Vector3(0.30, -0.34, 0.10)], [0.14, Vector3(0.32, -0.30, -0.22)], [0.36, Vector3(0.34, -0.16, 0.24)], [0.72, Vector3(0.30, -0.34, 0.10)]], "hand2": [[0.0, Vector3(0.30, -0.34, 0.10)], [0.14, Vector3(0.32, -0.30, -0.22)], [0.36, Vector3(0.34, -0.16, 0.24)], [0.72, Vector3(0.30, -0.34, 0.10)]]},
 			"tip": "Control + jump. Clamp the ball between your boots, hop, and let go at the top."},
 		{"id": &"stomp_pop", "title": "Stomp Pop", "category": Trick.Category.FLICK, "difficulty": 3, "points": 90, "tier": 1, "button": "jump", "control": true, "direction": "B", "meet": Vector3(0.05, 0.11, 0.52),
 			"events": [{"t": 0.24, "do": "launch", "apex": 0.98, "to": Vector3(-0.02, FOOT.y, FOOT.z)}],

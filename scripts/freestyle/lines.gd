@@ -9,14 +9,16 @@ extends RefCounted
 const WORLDS := {"o": "World", "i": "Reverse World", "O": "Hop World", "c": "Crossover", "C": "Hop Crossover"}
 const TIMES: Array[String] = ["", "", "Double ", "Triple ", "Quadruple "]
 const POINTS := {"o": 120, "i": 140, "O": 150, "c": 80, "C": 90}
-## Lines that already have a name; those of the catalogue bring their own keys.
+## Lines that already have a name.
 const KNOWN := {"o": &"around_the_world", "i": &"reverse_around_the_world", "O": &"hop_the_world", "C": &"crossover", "oo": &"double_around_the_world", "oC": &"touzani"}
 const NAMES := {"oc": "Touzani Around the World", "ic": "Mitch Around the World", "oi": "World and Back", "io": "Reverse World and Back"}
 const PACE: Array[float] = [0.25, 0.20, 0.18]  ## seconds for a full circle: the first, the second, all others
+const ALONE := {false: 0.38, true: 0.30}  ## and for one that has the flight to itself; true = a hop, done before the feet are down
 const BACK := 0.19  ## seconds from the last circle until the foot stands again
 const AFTER := 0.07  ## seconds after the last circle until the next touch is possible
-const FLIGHT := Vector2(0.755, 0.98)  ## the ball stays up this long at least and at most
+const FLIGHT := Vector2(0.66, 1.04)  ## the ball stays up this long at least and at most
 const HOP := 1.65
+const SPARE := 0.10  ## seconds the ball still needs to fall after the last circle that joins in flight
 
 
 ## What the thumb drew as a line for this kicking foot (+1 = left). x = +-2: a full circle that goes to the body's left (+) or right first;
@@ -67,7 +69,7 @@ static func length(code: String, starts := {}) -> float:
 
 ## How long the ball has to be up for it.
 static func flight(code: String) -> float:
-	return maxf(length(code) + 0.27, FLIGHT.x)
+	return maxf(length(code) + (0.36 if code != "" and _hops(code[-1]) else 0.27), FLIGHT.x)  # the leg that hopped has the next touch
 
 
 static func fits(code: String) -> bool:
@@ -82,7 +84,7 @@ static func _schedule(code: String, starts: Dictionary) -> Array[Vector2]:
 		if i > 0 and _hops(code[i]) != _hops(code[i - 1]):
 			t += 0.05  # one leg down, the other one up
 		t = maxf(t, starts.get(i, 0.0))
-		var whole := PACE[mini(i, 2)]
+		var whole: float = ALONE[_hops(code[i])] if i == 0 and (code.length() == 1 or starts.has(1)) and not starts.has(0) else PACE[mini(i, 2)]
 		var end := t + whole * (1.0 if code[i] in "oiO" else 0.7)
 		out.append(Vector2(t, end))
 		t = end
@@ -141,7 +143,8 @@ static func build(code: String, starts := {}, loose := false) -> Dictionary:
 	for letter in code:
 		worth += POINTS[letter]
 	var lean := [[-0.1, Vector3.ZERO], [0.12, Vector3(-0.20, 0, 0.05)], [end, Vector3(-0.14, 0, 0)], [end + 0.16, Vector3.ZERO]]
-	var wide := [[-0.15, Vector3(0.30, -0.34, 0.10)], [0.08, Vector3(0.39, -0.18, 0.02)], [end, Vector3(0.40, -0.12, 0.08)], [end + 0.2, Vector3(0.30, -0.34, 0.10)]]
+	var arms := Vector3(0.40, -0.14, 0.06) if "O" in code or "C" in code else Vector3(0.38, -0.27, 0.02)  # a jump throws them up
+	var wide := [[-0.15, Vector3(0.30, -0.34, 0.10)], [0.12, arms], [end, arms], [end + 0.2, Vector3(0.30, -0.34, 0.10)]]
 	var out := {"id": StringName("line_" + code), "title": title(code), "category": Trick.Category.AERIAL, "difficulty": clampi(code.length() + 1, 2, 5),
 		"points": int(worth * (1.0 + 0.18 * (code.length() - 1))), "button": "trick", "ball": Trick.Ball.AIR, "meet": Tricks.FOOT, "events": events,
 		"duration": end + BACK, "recover": end + AFTER, "draw": how(code), "tip": "A line of your own, all of it in one flight. Which way a circle goes depends on the foot that kicks.",

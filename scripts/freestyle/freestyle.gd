@@ -510,7 +510,7 @@ func _add(r: Request) -> bool:
 		return false
 	var now := t if on else 0.0
 	var foot := side if on else _fresh_foot()
-	if not on and (r.strokes.any(func(k: Vector2i) -> bool: return k.y < 0) or Lines.length(Lines.spell(r.strokes, SIDE[foot]), {0: 0.12}) + 0.13 > rest):
+	if not on and (r.strokes.any(func(k: Vector2i) -> bool: return k.y < 0) or Lines.length(Lines.spell(r.strokes, SIDE[foot]), {0: 0.12}) + Lines.SPARE > rest):
 		return false  # all of it or nothing: the next kick makes the room
 	while not r.strokes.is_empty() and r.strokes[0].y >= 0:
 		var code := (_line if on else "") + Lines.spell([r.strokes[0]], SIDE[foot])
@@ -522,7 +522,7 @@ func _add(r: Request) -> bool:
 			var starts := _starts.duplicate() if on else {0: 0.12}
 			if on and now + 0.05 > Lines.length(_line, _starts):
 				starts[_line.length()] = now + 0.05
-			if Lines.length(code, starts) + 0.13 > now + rest:
+			if Lines.length(code, starts) + Lines.SPARE > now + rest:
 				return false
 			_starts = starts
 			_loose = _loose or not on
