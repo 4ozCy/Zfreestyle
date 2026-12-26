@@ -59,10 +59,7 @@ func test_dribbles_travel_with_the_ball() -> void:
 	await seconds(0.5)
 	for i in ids.size():
 		players[i].play.perform(ids[i])
-	await seconds(0.1)
-	players[0].avatar.stop_gesture()  # what the end of a fidget or a celebration does
-	check(players[0].avatar.motion.clip == &"cross", "nobody else stops the recording under a trick")
-	await seconds(1.2)
+	await seconds(1.3)
 	for i in ids.size():
 		var p := players[i]
 		var gone := (p.global_position - Vector3(i * 12.0, 0, 0)).length()
@@ -70,13 +67,34 @@ func test_dribbles_travel_with_the_ball() -> void:
 		check(p.play.ball_distance() < 1.5, "%s keeps the ball: %.2f m away" % [ids[i], p.play.ball_distance()])
 
 
-## A leg left to the recording has no say in the keys, and gives way softly.
-func test_keys_hand_over_to_the_recording() -> void:
-	var keys := [[0.0, "m"], [0.1, "b", Vector3.ZERO, Vector3.ZERO], [0.3, "b", Vector3.ZERO, Vector3.ZERO], [0.4, "m"]]
-	near(TrickMotion.grip(keys, 0.0), 0.0, 0.01, "recorded at first")
-	near(TrickMotion.grip(keys, 0.05), 0.5, 0.05, "half way over")
-	near(TrickMotion.grip(keys, 0.2), 1.0, 0.01, "on the ball")
-	near(TrickMotion.grip(keys, 0.5), 0.0, 0.01, "recorded again")
+func test_nobody_else_stops_the_recording_under_a_trick() -> void:
+	floor_box()
+	var p := new_player()
+	bot(p, [&"pirouette"])
+	for i in 600:
+		if p.play.cur and p.play.cur.id == &"pirouette" and p.play.t > 0.2:
+			break
+		await get_tree().physics_frame
+	p.avatar.stop_gesture()  # what the end of a fidget or a celebration does
+	check(p.avatar.motion.clip == &"pirouette", "it goes on")
+
+
+## A second press as the first leg lands: the other one goes round before the ball is taken away.
+func test_a_double_stepover_comes_before_the_way_out() -> void:
+	floor_box()
+	var p := new_player()
+	var kicks := [0]
+	await seconds(0.5)
+	p.ball.kicked.connect(func(_s: float, _part: StringName) -> void: kicks[0] += 1)
+	p.play.perform(&"stepover")
+	await seconds(0.25)
+	var first := p.play.side
+	p.play.perform(&"double_stepover")
+	await seconds(0.25)
+	check(p.play.cur != null and p.play.cur.id == &"double_stepover" and p.play.side != first, "the other foot is on its way round")
+	check(kicks[0] == 0 and p.play.combo.sequence.size() == 1, "the ball has not been touched, the first one counts")
+	await seconds(0.6)
+	check(kicks[0] == 1, "one way out for both, %d" % kicks[0])
 
 
 func test_behind_the_leg_uses_the_far_side() -> void:

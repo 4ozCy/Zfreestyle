@@ -34,6 +34,7 @@ var _settle := 0.0  ## time left to straighten up slowly after a stall, so the b
 var _drop := Vector4(0, 0, 0, INF)  ## where and when the ball comes down to foot height
 var _soon: PackedVector3Array = [Vector3.ZERO, Vector3.ZERO]  ## where the feet will be in AHEAD seconds
 var _touching: Array[float] = [0.0, 0.0]  ## reaching for the ball while dribbling
+var _patch: Array[StringName] = [&"instep", &"instep"]  ## with what
 var _sideways := 0.0  ## pelvis over the standing leg
 var _guard := 0.0  ## low and wide in front of somebody with the ball
 
@@ -121,7 +122,6 @@ func _foot(i: int, cur: Trick, t: float, flying: bool, ball: Vector3, contact: V
 		rig.plant_foot(i, root)  # the trick starts from wherever the foot is, even in mid-stride
 	var target := rig.stance_foot(i, root)
 	var weight := 0.0
-	var grip := 1.0
 	_soon[i] = target.origin
 	if working:
 		var f := TrickMotion.Frame.new()
@@ -129,9 +129,9 @@ func _foot(i: int, cur: Trick, t: float, flying: bool, ball: Vector3, contact: V
 		f.contact = contact
 		f.ball = contact if cur.ball == Trick.Ball.AIR and t < 0.0 else ball
 		f.stance = target
+		f.rush = play.rush
 		f.start = root.affine_inverse() * play.start_frame()
 		target = TrickMotion.foot(keys, t, f)
-		grip = TrickMotion.grip(keys, t) if cur.is_captured(t) else 1.0
 		_soon[i] = TrickMotion.foot(keys, minf(t + AHEAD, keys[-1][0]), f).origin
 	elif flying:
 		if _driven[i] != Foot.FLY and _driven[1 - i] != Foot.FLY:
@@ -157,7 +157,7 @@ func _foot(i: int, cur: Trick, t: float, flying: bool, ball: Vector3, contact: V
 	if weight > 0.0:
 		return
 	if source != Foot.STAND:
-		weight = grip
+		weight = 1.0
 		if body.is_on_floor():
 			target.origin.y = maxf(target.origin.y, BodyRig.ANKLE + minf(rig.ground[i], 0.0))
 	p.foot_xf[i] = target
@@ -186,21 +186,21 @@ func _flying_foot(i: int) -> Transform3D:
 func _dribble_foot(i: int, ball: Vector3, delta: float, p: BodyRig.Pose) -> float:
 	var d := play.dribble
 	var near := 0.0
-	if i == d.foot and _playing < 0.5 and play.mode == Freestyle.Mode.GROUND and ball.length() < 1.1:
-		near = maxf(smoothstep(0.14, 0.0, d.next_touch), smoothstep(0.16, 0.03, d.since_touch))
+	if i == d.foot and _playing < 0.5 and play.mode == Freestyle.Mode.GROUND:
+		near = maxf(smoothstep(0.14, 0.0, d.next_touch), smoothstep(0.16, 0.03, d.since_touch)) * smoothstep(1.1, 0.8, ball.length())
 	if _touching[i] > 0.0 and rig.contact[i] and (near <= 0.0 or d.since_touch > 0.02 and d.since_touch < d.next_touch):  # comes down where it is after the touch
 		_touching[i] = 0.0
 		rig.release_foot(i)
 	else:
-		_touching[i] = move_toward(_touching[i], near, delta / 0.09)
+		_touching[i] = move_toward(_touching[i], near, delta / 0.12)
 	var w := smoothstep(0.0, 1.0, _touching[i])
 	if w <= 0.0:
 		return 0.0
 	var dir := rig.get_skeleton().global_basis.inverse() * d.push_dir
 	var s := BodyRig.SIDE[i]
-	var patch := &"instep" if dir.z > 0.75 else &"inside" if dir.x * s < 0.0 else &"outside"
-	if dir.z < -0.2:
-		patch = &"sole"
+	if w < 0.1:  # one touch, one part of the shoe
+		_patch[i] = &"sole" if dir.z < -0.2 else &"instep" if dir.z > 0.75 else &"inside" if dir.x * s < 0.0 else &"outside"
+	var patch := _patch[i]
 	var behind := ball - Vector3(dir.x, 0, dir.z).normalized() * 0.115
 	if patch == &"sole":
 		behind = ball + Vector3(0, 0.112, 0)
@@ -283,11 +283,11 @@ func _torso(cur: Trick, t: float, inv: Transform3D, delta: float, p: BodyRig.Pos
 		var wide := (_soon[0] - _soon[1]).slide(Vector3.UP).length()
 		over.x = clampf(over.x, -0.34, 0.34)
 		pelvis += Vector3(over.x * 0.75, -0.03 - 0.16 * smoothstep(0.25, 0.8, wide), clampf(over.z, -0.25, 0.25) * 0.7)
-		pelvis_rot += Vector3(0.02, -0.40 * stride, over.x * 0.45)
-		chest += Vector3(0.03, 0.85 * stride, over.x * 0.75)
+		pelvis_rot += Vector3(0.08, -0.40 * stride, over.x * 0.45)
+		chest += Vector3(0.10 + 0.20 * smoothstep(0.3, 0.8, wide), 0.85 * stride, over.x * 0.6)
 		for i in 2:
 			var away := maxf(-over.x * BodyRig.SIDE[i], 0.0)
-			hands[i] += Vector3(0.35 * away, 0.45 * away, -0.45 * stride * BodyRig.SIDE[i])
+			hands[i] += Vector3(0.35 * away, 0.12 * away, -0.45 * stride * BodyRig.SIDE[i])
 	var early := t + LAG
 	if _flying > _playing:
 		pelvis_rot = _in_jump(2)

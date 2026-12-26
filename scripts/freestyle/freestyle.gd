@@ -38,7 +38,7 @@ const PACE := 2.0  ## metres per second a held direction carries the ball along 
 const RUN := 3.1  ## the same with Run
 const TURN := 2.2  ## radians per second the body turns towards the held direction meanwhile
 const STEER := 1.2  ## radians the stick can bend the way out of a ground trick
-const STEP_IN := 0.25  ## seconds in which a recorded ground trick gets the feet right to the ball
+const STEP_IN := 0.25  ## seconds in which a ground trick gets the feet right to the ball
 const PUSH_OFF := 0.05  ## seconds before the last touch at which the body starts to go
 const EXIT := 3.0  ## metres per second the body runs after a ball it has sent on its way
 const ASIDE := 0.8  ## metres a touch drawn to the side goes there
@@ -97,7 +97,7 @@ var _done := false
 var _facing := Basis.IDENTITY
 var _heading0 := 0.0
 var _start := Vector3.ZERO  ## where the body would have to start for the ball to lie just right
-var _swerve := 0.0  ## radians a recorded way out still has to turn to where the stick points
+var rush := 0.0  ## metres per second a ground trick goes forward faster than written, kept from the run into it
 var _gap := Vector3.ZERO  ## from the body to _start when the trick began
 var exit := Vector3.ZERO  ## where the body runs by itself after a ball it has sent on its way, metres per second
 var _roll_from := {}
@@ -311,6 +311,10 @@ func step(delta: float) -> void:
 		elif _request.age > BUFFER:
 			_request = null
 		elif not busy():
+			_resolve(_request)
+		elif cur and t >= cur.again and _request.button == "trick" and not _done:
+			_done = true
+			_complete()
 			_resolve(_request)
 		elif t < -0.03 and cur.is_basic() and _request.button == "trick":  # upgrade a pending touch
 			cur = null
@@ -765,9 +769,9 @@ func _begin(trick: Trick, start: float, foot: int) -> void:
 	_heading0 = body.heading
 	_start = body.global_position + (body.ball.global_position - _meet_point(trick, foot)).slide(Vector3.UP)
 	_gap = _start - body.global_position
-	if not trick.follows.is_empty() and trick.clip == &"":  # still rolling off from the trick before
+	if not trick.follows.is_empty():  # still rolling off from the trick before
 		body.ball.linear_velocity *= 0.4
-	_swerve = 0.0
+	rush = clampf(body.velocity.dot(_facing.z) - 1.5, 0.0, 1.5) if trick.travels else 0.0
 	trick_started.emit(trick)
 
 
@@ -803,14 +807,10 @@ func _run(delta: float) -> void:
 		if _clip != trick.clip:
 			_clip = trick.clip
 			body.avatar.led = true
-			body.avatar.gesture(_clip, side == 1, trick.clip_from)
+			body.avatar.gesture(_clip, side == 1)
 		var go := body.avatar.motion.travel()
-		var turn := _swerve * minf(9.0 * delta, 1.0)
-		_swerve -= turn
-		body.heading = wrapf(body.heading + go.z * delta + turn, -PI, PI)
+		body.heading = wrapf(body.heading + go.z * delta, -PI, PI)
 		root_motion = Basis(Vector3.UP, body.heading) * Vector3(go.x, 0, go.y)
-		if trick.ball == Trick.Ball.GROUND and trick.clip_at == 0.0:
-			root_motion += _step_in()
 		root_accel = 60.0
 	for i in trick.events.size():
 		var e := trick.events[i]
@@ -851,19 +851,18 @@ func _sustain(i: int, e: Dictionary) -> void:
 		"roll":
 			if not _roll_from.has(i):
 				_roll_from[i] = body.ball.global_position
-			var v := _mirror(e.v)
+			var v := _mirror(e.v + Vector3(0, 0, rush))
 			var at: Vector3 = _roll_from[i] + v * (t - e.t)
 			if e.v.y == 0.0:
 				at.y = body.ball.global_position.y
 			body.ball.guide(at, v, 0.5)
 			_pushed = true
-			if not cur.clip or t < cur.clip_at:
-				root_motion = Vector3.ZERO
-				root_accel = 16.0
+			root_motion = Vector3.ZERO
+			root_accel = 16.0
 		"slide":
-			root_motion = _mirror(e.v)
+			root_motion = _mirror(e.v + Vector3(0, 0, rush))
 			root_accel = 30.0
-			if cur.ball == Trick.Ball.GROUND and e.t == 0.0:
+			if cur.ball == Trick.Ball.GROUND:
 				root_motion += _step_in()
 				root_accel = 60.0
 		"turn":
@@ -893,12 +892,9 @@ func _fire(e: Dictionary, i: int) -> void:
 		"push":
 			var way := _steer(_mirror(e.v))
 			var v := way * ball.touch_strength + body.velocity.slide(Vector3.UP) * 0.35
-			_swerve += _mirror(e.v).signed_angle_to(way, Vector3.UP)
 			ball.kick(v, &"foot", Vector3.UP.cross(v) / Football.RADIUS)
 			_pushed = true
 			mode = Mode.GROUND
-		"swerve":
-			_swerve += deg_to_rad(e.yaw) * SIDE[side]
 		"catch":
 			if not _reachable():
 				trick_failed.emit(cur, "Out of reach")
