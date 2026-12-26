@@ -45,6 +45,10 @@ func _physics_process(delta: float) -> void:
 		_balance(play)
 		return
 	if play.busy() or play.waiting():
+		var next := _next()
+		if play.cur and play.t >= play.cur.again and not play.waiting() and next and play.cur.id in next.follows:  # the second leg goes round before the way out
+			play.perform(next.id)
+			_advance()
 		return
 	if play.mode == Freestyle.Mode.AIR:
 		_air(play)

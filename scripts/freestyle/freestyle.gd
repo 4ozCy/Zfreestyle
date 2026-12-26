@@ -616,8 +616,8 @@ func _step_of(r: Request) -> Request:
 
 func _draw_ground(r: Request) -> void:
 	var step := _step_of(r)
-	if step.direction == "O" and r.button == "trick":  # the feet take turns, and the circle says which way round
-		step.side = 1 - side if since_previous < 0.6 else _pick_side(Tricks.get_trick(&"stepover"), step)
+	if step.direction == "O" and r.button == "trick":  # the first one is a scissors with the foot that goes this way round, then the feet take turns
+		step.side = 1 - side if since_previous < 0.6 else 1 if r.strokes[0].x > 0 else 0
 		var outside: bool = r.strokes[0].x * SIDE[step.side] > 0.0
 		step.trick = Tricks.get_trick((&"sole_circle" if outside else &"hocus_pocus") if r.control else &"quick_stepover" if outside else &"quick_scissors")
 		if not allowed(step.trick):

@@ -9,6 +9,7 @@ signal rally_ended(passes: int, best: bool)
 enum State { AWAY, RECEIVE, PLAY, WAIT, LEAVE }
 
 const PASS_RANGE := 14.0
+const ROOM := 2.8  ## metres to the player that they keep between two passes
 const PASS_ANGLE := 0.3  ## radians a pass may miss them by
 const PASS_SPEED := 11.0  ## anything faster is a shot
 const ARRIVAL := 3.8  ## speed at which a pass reaches the feet, metres per second
@@ -253,6 +254,7 @@ func _show_off(away: Vector3) -> void:
 
 func _wait(away: Vector3, delta: float) -> void:
 	if not together:
+		body.wish = open_side(body.global_position, -away.normalized(), 1.5) * 0.6 if away.length() < ROOM else Vector3.ZERO
 		if _clock > PATIENCE:
 			leave()
 		return

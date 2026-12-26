@@ -42,7 +42,7 @@ cd build && godot --headless --main-pack game.zip -s "$PWD/../tests/check_pack.g
 | Trickbook, challenges, pause | the three buttons at the top; the back button also pauses | Back, D-pad up, Start |
 | Camera behind you, trick shortcuts | | R3, D-pad |
 
-A trick is a button, a direction and what the ball is doing: Trick with the ball on the ground is a stepover, the same button with the ball in the air is a crossover, with a sideways direction an Around the World. In the air, press when the ring closes around the ball. While you hold Touch for a shot, any trick button turns it into a fake. The words above the buttons (with a gamepad: the line at the bottom) always say what each one would do right now, and the trickbook demonstrates every move. Every move on the ground has a follow-up: press Trick again as it ends (Scissors, Heel Chop; Ball Roll, Roll and Stepover). Stick and buttons can be moved and resized in the settings, gamepad buttons can be changed; *Timing help* has three levels.
+A trick is a button, a direction and what the ball is doing: Trick with the ball on the ground is a stepover, the same button with the ball in the air is a crossover, with a sideways direction an Around the World. In the air, press when the ring closes around the ball. While you hold Touch for a shot, any trick button turns it into a fake. The words above the buttons (with a gamepad: the line at the bottom) always say what each one would do right now, and the trickbook demonstrates every move. Every move on the ground has a follow-up: press Trick again as it ends, or as the first leg lands for a real double stepover (Scissors, Heel Chop; Ball Roll, Roll and Stepover). Stick and buttons can be moved and resized in the settings, gamepad buttons can be changed; *Timing help* has three levels.
 
 **Or draw it.** Slide the thumb on one of the three ball buttons and the body does what you draw. The stick stays free, so you can walk or run while you do it:
 
@@ -53,7 +53,7 @@ A trick is a button, a direction and what the ball is doing: Trick with the ball
 | up | the other leg hops round it | a higher touch; in a stall: on to the thigh, chest, head | back flip (headspring) |
 | down | catch it on the foot | catch it with whatever it reaches next; in a stall: one part down | L-kick (roll) |
 | up or down to a side | | | butterfly, tornado kick (jump twist, split leap) |
-| circle, ball on the ground | a quick stepover or scissors, feet in turn; with Mod: Sole Circle, Hocus Pocus | | |
+| circle, ball on the ground | a scissors with the foot that goes this way round, then the feet take turns; with Mod: Sole Circle, Hocus Pocus | | |
 | any direction, ball on the ground | the trick of that direction | | the flick-up of that direction |
 
 Strokes add up: circle, circle, swipe is one line in one flight, as long as the ball stays up for it. What does not fit waits for the next touch. Let go as the foot meets the ball for a Perfect. Lines you land are kept in the trickbook under *Yours*. Drawing needs a touch screen; on a gamepad the trickbook puts any trick on the D-pad.
@@ -110,14 +110,14 @@ godot --headless --fixed-fps 60 -s tests/run_tests.gd -- tricks save   # some su
 
 The tests run far faster than play. On an overloaded computer that can crash Godot itself, in its audio thread (it frees a sound's old volume after two frames, however short they are); run the suite again then.
 
-Last full run: 2490 checks, 0 failed.
+Last full run: 2495 checks, 0 failed.
 
 | Suites | Checks | What they look at |
 |---|---|---|
 | ball, player, combo | 61 | bounce, roll, spin and flight; no tunnelling through walls; movement, recovery; scoring rules |
 | motion | 99 | the animated body frame by frame through all tricks and dribbling: no joint flips over, standing feet stay where they are, gestures, celebrations, eyes and breath |
-| lines | 442 | drawing: every line of up to three strokes lands with either foot, strokes added in flight, letting go in time, stalls from part to part, what a thumb draws is read right |
-| tricks | 376 | every trick is started by its own input, flows into a follow-up, dribbles travel with the ball, hits the ball where the foot is, ends safely, and fails when mistimed; shots meet the ball standing and running, and stay under the bar |
+| lines | 448 | drawing: every line of up to three strokes lands with either foot, strokes added in flight, letting go in time, stalls from part to part, what a thumb draws is read right |
+| tricks | 375 | every trick is started by its own input, flows into a follow-up, dribbles travel with the ball, hits the ball where the foot is, ends safely, and fails when mistimed; shots meet the ball standing and running, and stay under the bar |
 | challenges | 346 | valid data, no reward for just standing there, timers, drops, areas, restarts, rewards paid once, battles and duels |
 | runs | 45 | a bot plays every challenge to the end with the real ball, including all daily ones |
 | people, replay | 77 | passes come back; keepy uppy together; shows, tips; the replay shows what happened |
@@ -133,7 +133,7 @@ Last full run: 2490 checks, 0 failed.
 - Gamepad input was tested with simulated events, not with a pad in hand.
 - If the game is killed rather than closed, up to 20 seconds of progress are lost.
 
-Not made: captured ball juggling, because nobody gives any away under a free licence (walking, running, turning, idling, gestures, balancing on one leg, footwork under 17 dribbles and the 12 acrobatic moves are motion capture, shots follow captured kicks, where a foot meets the ball is authored by hand); juggling while sitting; saving a replay as a video, online features, other languages.
+Not made: captured ball juggling, because nobody gives any away under a free licence (walking, running, turning, idling, gestures, balancing on one leg and the 12 acrobatic moves are motion capture; the tricks with the ball are keyed by hand after slow-motion footage of real players, shots follow captured kicks, where a foot meets the ball is authored by hand); juggling while sitting; saving a replay as a video, online features, other languages.
 
 ## Credits
 

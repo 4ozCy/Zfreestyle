@@ -379,7 +379,7 @@ func _flicks() -> Array:
 # --- category A: ground tricks ----------------------------------------------------------------------------
 func _ground() -> Array:
 	return [
-		{"id": &"quick_stepover", "title": "Reverse Stepover", "points": 30, "direction": "O", "drawn": true, "draw": "Draw a circle the other way round", "meet": Vector3(0, 0.11, 0.17), "events": [], "duration": 0.60, "recover": 0.36,
+		{"id": &"quick_stepover", "title": "Reverse Stepover", "points": 30, "direction": "O", "drawn": true, "draw": "Draw a second circle the same way", "meet": Vector3(0, 0.11, 0.17), "events": [], "duration": 0.60, "recover": 0.36,
 			"keys": {"foot": [[0.0, "s"], [0.07, "b", Vector3(0.24, 0.07, -0.10), Vector3(-0.3, 0.1, 0), &"ankle"], [0.13, "b", Vector3(0.25, 0.05, 0.12), Vector3(0.1, 0.1, 0), &"ankle"], [0.18, "b", Vector3(0.10, 0.05, 0.24), Vector3(0.15, -0.2, 0), &"ankle"], [0.23, "b", Vector3(-0.10, 0.05, 0.22), Vector3(0.15, -0.4, 0), &"ankle"], [0.28, "b", Vector3(-0.21, 0.04, 0.08), Vector3(0.05, -0.2, 0), &"ankle"], [0.34, "f", Vector3(-0.20, 0.0, 0.14), Vector3(0, 0.0, 0)], [0.44, "f", Vector3(-0.20, 0.0, 0.14), Vector3(-0.1, 0.0, 0)], [0.60, "h"]], "other": BESIDE + [[0.40, "f", Vector3(0.38, 0.0, -0.04), Vector3(-0.1, 0.1, 0)], [0.58, "h"]]},
 				"tip": "The rare one: from the outside in. The foot comes down between the ball and the standing leg."},
 		{"id": &"quick_scissors", "title": "Quick Scissors", "points": 30, "direction": "O", "drawn": true, "draw": "Draw a circle", "meet": Vector3(0, 0.11, 0.17), "events": [], "duration": 0.62, "recover": 0.38,

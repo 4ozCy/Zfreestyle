@@ -183,6 +183,18 @@ func test_a_string_on_the_ground() -> void:
 	check(landed.size() == 4 and landed[0] != landed[1], "three circles with alternating feet and a way out: %s" % [landed])
 
 
+## Whichever way the first circle goes, the foot that fits does a scissors.
+func test_the_first_circle_is_a_scissors() -> void:
+	floor_box()
+	for way: Vector2i in [OUT, BACK]:
+		var p := new_player(Vector3(way.x * 5, 0, 0))
+		await seconds(0.7)
+		var landed := _landed(p)
+		_draw(p, "trick", [way])
+		await seconds(0.9)
+		check(landed == [Tricks.get_trick(&"quick_scissors").title], "circle %s: %s" % [way, landed])
+
+
 ## The stick moves and turns the player while the ball stays up.
 func test_keeping_it_up_on_the_run() -> void:
 	floor_box()
