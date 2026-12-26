@@ -14,6 +14,7 @@ signal combo_changed(combo: Combo)
 signal combo_banked(combo: Combo, points: int, clean: bool)
 signal locked_trick(trick: Trick)
 signal passed  ## a touch has sent the ball over to the mate
+signal poked  ## a tackle reaches where the ball should be
 
 enum Mode { FREE, GROUND, AIR, STALL }
 
@@ -65,6 +66,9 @@ var tier := 4  ## highest unlocked progression tier
 var dribble := Dribble.new()
 var mate: Freestyle  ## plain touches in the air go over to them
 var hands_off := false  ## leaves a ball that comes near to the others
+var foe: Freestyle  ## in a duel the other one; without the ball all there is to do is tackle
+var stunned := 0.0  ## seconds off balance: no steps, no tricks
+var shot := Callable()  ## (power, without a miss) -> velocity: where a strike goes in a duel
 var rng := RandomNumberGenerator.new()
 
 var _request: Request
@@ -91,6 +95,10 @@ var _sent := false
 # --- requests --------------------------------------------------------------------------
 func press(button: String, control := false, direction := "N") -> void:
 	_held[button] = true
+	if foe and hands_off:
+		if button == "touch":
+			poke()
+		return
 	if button == "touch" and not control and mode in [Mode.FREE, Mode.GROUND] and not ball_in_air() and ball_distance() < 1.7:
 		charge = 0.0
 		return
@@ -109,8 +117,26 @@ func release(button: String) -> void:
 		perform(&"strike")
 
 
+## Kicks the ball away at once, power 0..1.
+func strike(power: float) -> void:
+	_power = power
+	perform(&"strike")
+
+
+## Reaches for the other one's ball.
+func poke() -> void:
+	if busy() or not body.is_on_floor():
+		return
+	var to := body.ball.global_position - body.global_position
+	body.heading = rotate_toward(body.heading, atan2(to.x, to.z), 0.8)
+	body.global_basis = Basis(Vector3.UP, body.heading)
+	_begin(Tricks.get_trick(&"poke"), 0.0, 0 if to.dot(body.global_basis.x) > 0.0 else 1)
+
+
 ## Asks for one specific trick: shortcuts, demonstrations, tests.
 func perform(id: StringName, foot := -1) -> void:
+	if foe and hands_off:
+		return
 	var r := Request.new()
 	r.trick = Tricks.get_trick(id)
 	r.button = r.trick.button
@@ -151,7 +177,7 @@ func waiting() -> bool:
 
 
 func busy() -> bool:
-	return cur != null and t < cur.recover
+	return stunned > 0.0 or cur != null and t < cur.recover
 
 
 func ball_in_air() -> bool:
@@ -197,6 +223,12 @@ func step(delta: float) -> void:
 				_chase()
 		Mode.STALL:
 			_hold(delta)
+	if stunned > 0.0:
+		stunned -= delta
+		_request = null
+		charge = -1.0
+		root_motion = Vector3.ZERO
+		root_accel = 9.0
 	_combo_clock()
 
 
@@ -492,6 +524,9 @@ func _fire(e: Dictionary, i: int) -> void:
 			body.velocity.y = e.v
 		"strike":
 			_strike()
+		"poke":
+			_pushed = true
+			poked.emit()
 
 
 func _reachable() -> bool:
@@ -541,7 +576,7 @@ func _land_pending() -> void:
 func _complete() -> void:
 	previous = cur.id
 	since_previous = 0.0
-	if cur.is_basic() or cur.id == &"strike":
+	if cur.is_basic() or cur.id in [&"strike", &"poke"]:
 		return
 	var airborne := mode == Mode.AIR
 	var good := mode == Mode.STALL if cur.stall else body.ball.height() > 0.14 if airborne else ball_distance() < 2.1
@@ -560,7 +595,11 @@ func _complete() -> void:
 
 func _strike() -> void:
 	var aim := body.aim if body.aim != Vector3.ZERO else body.global_basis.z
-	body.ball.kick(strike_velocity(aim, _power), &"strike", Vector3.UP.cross(aim) * 12.0)
+	var v := strike_velocity(aim, _power)
+	if shot.is_valid():
+		v = shot.call(_power, false)
+		aim = v.slide(Vector3.UP).normalized()
+	body.ball.kick(v, &"strike", Vector3.UP.cross(aim) * 12.0)
 	_pushed = true
 	mode = Mode.FREE
 

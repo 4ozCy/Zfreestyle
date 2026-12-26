@@ -45,7 +45,7 @@ script = ExtResource("2")
 
 [node name="Line" type="Label" parent="Column"]
 theme_type_variation = &"Muted"
-text = "Port Solana. One ball, no opponents."
+text = "Port Solana. One ball, your style."
 
 [node name="Top" type="Control" parent="Column"]
 custom_minimum_size = Vector2(0, 6)

@@ -49,6 +49,7 @@ func _enter(c: Challenge) -> void:
 	for n: Node in [self, body, ball, bot]:
 		n.process_mode = Node.PROCESS_MODE_INHERIT
 	body.avatar.wear(who.look)
+	Closet.dress_ball(ball, String(c.rival))
 	body.play.assist = 1
 	bot.sloppiness = Rivals.SLIPS[who.level]
 	body.recover(_spot(c))
@@ -93,6 +94,15 @@ func perform(round_: int) -> void:
 	list.assign(who.sets[round_ % who.sets.size()])
 	bot.start(list)
 	bot.loop = true
+
+
+## In a duel both play with one ball; null gives them their own back.
+func share(other: Football) -> void:
+	body.play.cancel()
+	body.ball = other if other else ball
+	ball.visible = other == null
+	ball.process_mode = Node.PROCESS_MODE_INHERIT if other == null else Node.PROCESS_MODE_DISABLED
+	bot.set_physics_process(false)
 
 
 ## Stops and waits with the ball at the feet.

@@ -4,6 +4,18 @@ extends SceneTree
 ##   godot --headless --fixed-fps 60 -s tests/run_tests.gd -- tricks save  only these
 ## Suites do not depend on each other, so several processes can share the work. Exit code 1 if anything failed.
 
+## A script error ends a test early without failing a check, so each one counts as a failure.
+class Errors extends Logger:
+	var found: Array[String] = []
+	var _lock := Mutex.new()  # threads report here too
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _notify: bool, type: int, _traces: Array[ScriptBacktrace]) -> void:
+		if type == ERROR_TYPE_SCRIPT:
+			_lock.lock()
+			found.append("script error: %s (%s:%d)" % [rationale if rationale else code, file, line])
+			_lock.unlock()
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -15,6 +27,8 @@ func _run() -> void:
 	root.get_node("Progress").path = folder + "/progress.json"
 	root.get_node("Settings").path = folder + "/settings.json"
 	root.get_node("Progress").reset()
+	var errors := Errors.new()
+	OS.add_logger(errors)
 	var wanted := OS.get_cmdline_user_args()
 	var checks := 0
 	var failed := 0
@@ -33,7 +47,9 @@ func _run() -> void:
 			var suite: Node = script.new()
 			root.add_child(suite)
 			var before := Time.get_ticks_msec()
+			errors.found.clear()
 			await suite.call(m.name)
+			suite.failures.append_array(errors.found)
 			checks += suite.checks
 			failed += suite.failures.size()
 			print("%s  %s.%s (%d checks, %.1f s)" % ["ok  " if suite.failures.is_empty() else "FAIL", name, m.name.trim_prefix("test_"), suite.checks, (Time.get_ticks_msec() - before) / 1000.0])

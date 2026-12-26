@@ -23,6 +23,7 @@ func _ready() -> void:
 		await world.ready
 	hud.world = world
 	$Touch.world = world
+	world.runner.cut = through_dark
 	$Screens.resized.connect(_fit)
 	_fit()
 	Settings.device_changed.connect(_update)

@@ -31,6 +31,7 @@ var _settle := 0.0  ## time left to straighten up slowly after a stall, so the b
 var _drop := Vector4(0, 0, 0, INF)  ## where and when the ball comes down to foot height
 var _touching: Array[float] = [0.0, 0.0]  ## reaching for the ball while dribbling
 var _sideways := 0.0  ## pelvis over the standing leg
+var _guard := 0.0  ## low and wide in front of somebody with the ball
 
 var _motion := Spring.new()  ## follows the velocity; its speed is the acceleration without the noise
 var _bob := Spring.new()
@@ -222,9 +223,11 @@ func _weight(cur: Trick, t: float, inv: Transform3D, delta: float, p: BodyRig.Po
 	elif _still > REST_AFTER:
 		aside = -BodyRig.SIDE[0 if _driven[0] == Foot.REST else 1] * 0.05
 	_sideways = lerpf(_sideways, aside, 1.0 - exp(-7.0 * delta))
-	p.sway = Vector3(lean.x * 0.35 + _sideways, _bob.value.y, lean.y * 0.35) * steady
+	_guard = move_toward(_guard, 1.0 if body.guarding and cur == null else 0.0, delta * 5.0)
+	rig.spread = _guard * 0.17
+	p.sway = Vector3(lean.x * 0.35 + _sideways, _bob.value.y - _guard * 0.09, lean.y * 0.35 - _guard * 0.04) * steady
 	p.sway_rot = Vector3(lean.y + clampf(v.z / 5.4, 0.0, 1.0) * 0.07 * (1.0 - _playing), 0, -lean.x - _sideways * 0.9) * steady
-	p.sway_chest = (_turn.value + Vector3(0, 0, _sideways * 1.6)) * steady
+	p.sway_chest = (_turn.value + Vector3(_guard * 0.24, 0, _sideways * 1.6)) * steady
 
 
 func _torso(cur: Trick, t: float, inv: Transform3D, delta: float, p: BodyRig.Pose) -> void:

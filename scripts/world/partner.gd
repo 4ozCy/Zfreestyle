@@ -42,6 +42,7 @@ func _ready() -> void:
 	body.hide()
 	body.process_mode = Node.PROCESS_MODE_DISABLED
 	body.play.mate = null
+	body.ball_leaves = 1.6  # past the friends they stand with
 	_crowd.avoid.append(body)
 	_ball.kicked.connect(func(_strength: float, part: StringName) -> void: _struck = _struck or part == &"strike")
 	body.play.passed.connect(_on_passed.bind(false))

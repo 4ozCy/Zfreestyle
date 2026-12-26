@@ -13,15 +13,19 @@ func setup(args: Dictionary) -> void:
 	var column: VBoxContainer = $Card/Column
 	Ui.label(column, c.title, "Accent")
 	Ui.label(column, "Done" if passed else "Not this time", "Title")
+	var status := runner.objective.status() if runner.objective else ""
 	if not passed:
-		Ui.paragraph(column, "%s. %s" % [result.reason, runner.objective.status()] if runner.objective and runner.objective.status() != "" else "%s." % result.reason, "", 420)
+		Ui.paragraph(column, "%s. %s" % [result.reason, status] if status else "%s." % result.reason, "", 420)
+	elif c.rival:
+		Ui.paragraph(column, "You beat %s. %s" % [c.title, status], "", 420)
 	var r := Ui.row(column, 26)
-	_figure(r, "Score", int(result.score))
-	_figure(r, "Best", int(result.best))
+	if not c.rival:  # there the points of the tricks mean nothing
+		_figure(r, "Score", int(result.score))
+		_figure(r, "Best", int(result.best))
 	var t := Ui.column(r, 0)
 	Ui.label(t, "Time", "Muted")
 	Ui.label(t, Ui.clock(result.seconds), "Heading")
-	if result.record and passed and result.xp == 0:
+	if result.record and passed and result.xp == 0 and not c.rival:
 		Ui.label(column, "New best", "Strong", Ui.GOLD)
 	if result.xp > 0:
 		column.add_child(HSeparator.new())

@@ -32,6 +32,16 @@ const ITEMS: Array[Dictionary] = [
 	{"slot": "ball", "id": "tide", "title": "Tide", "price": 140, "design": 2, "colors": [Color("eef4f4"), Color("2f5d73"), Color("5fb0b0")]},
 	{"slot": "ball", "id": "plaza", "title": "Plaza", "price": 140, "design": 3, "colors": [Color("e8dcc4"), Color("b4664e"), Color("3f8583")]},
 	{"slot": "ball", "id": "midnight", "title": "Midnight", "challenge": "rooftop_headline", "design": 1, "colors": [Color("2a3344"), Color("f0c14f"), Color("3d4a63")]},
+	# those of the rivals, who play with them until they are beaten
+	{"slot": "ball", "id": "milo", "title": "Milo's ball", "challenge": "milo", "design": 3, "colors": [Color("f0b65a"), Color("2f5d73"), Color("eef0ee")]},
+	{"slot": "ball", "id": "tess", "title": "Tess's ball", "challenge": "tess", "design": 0, "colors": [Color("eef0ee"), Color("6f8f6b"), Color("1f2a38")]},
+	{"slot": "ball", "id": "sunny", "title": "Sunny's ball", "challenge": "sunny", "design": 2, "colors": [Color("f0b65a"), Color("e2572b"), Color("fff0c0")]},
+	{"slot": "ball", "id": "rook", "title": "Rook's ball", "challenge": "rook", "design": 1, "colors": [Color("3a414b"), Color("e2572b"), Color("1f2a38")]},
+	{"slot": "ball", "id": "kojo", "title": "Kojo's ball", "challenge": "kojo", "design": 3, "colors": [Color("4f8f8b"), Color("e3bb68"), Color("1f2a38")]},
+	{"slot": "ball", "id": "dex", "title": "Dex's ball", "challenge": "dex", "design": 2, "colors": [Color("7d6f9e"), Color("eef0ee"), Color("2f6d8a")]},
+	{"slot": "ball", "id": "ines", "title": "Inés's ball", "challenge": "ines", "design": 1, "colors": [Color("d98aa0"), Color("3a414b"), Color("eef0ee")]},
+	{"slot": "ball", "id": "nico", "title": "Nico's ball", "challenge": "nico", "design": 0, "colors": [Color("8f3a44"), Color("1f2a38"), Color("e4cf9a")]},
+	{"slot": "ball", "id": "vega", "title": "Vega's ball", "challenge": "vega", "design": 2, "colors": [Color("14181f"), Color("f0c14f"), Color("8d9299")]},
 	{"slot": "ball", "id": "gold", "title": "Golden", "pickups": 24, "design": 3, "colors": [Color("f2c04a"), Color("8a5a1c"), Color("fff0c0")]},
 ]
 

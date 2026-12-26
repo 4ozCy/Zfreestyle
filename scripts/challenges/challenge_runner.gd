@@ -24,7 +24,9 @@ var clock := 0.0  ## countdown while READY, then seconds since the start
 var drops := 0
 var banked := 0
 var result := {}
+var cut := func(change: Callable) -> void: change.call()  ## how people are put somewhere else; the interface darkens the picture for it
 var _ball_was := Vector3.ZERO
+var _props: Array[Node3D] = []  ## what a stage has put up, until the run is left
 
 
 func _ready() -> void:
@@ -44,6 +46,11 @@ func spotlight(on: Freestyler) -> void:
 	if player.has_node("Camera"):
 		player.get_node("Camera").guest = on
 		player.get_node("Input").benched = on != null
+
+
+func put_up(prop: Node3D) -> void:
+	_props.append(prop)
+	add_child(prop)
 
 
 func running() -> bool:
@@ -98,6 +105,9 @@ func _leave() -> void:
 	if objective:
 		objective.end()
 		objective = null
+	for p in _props:
+		p.queue_free()
+	_props.clear()
 	if rival:
 		rival.busy = false
 	if crowd:

@@ -26,12 +26,18 @@ func test_every_challenge_can_be_passed() -> void:
 		if shard.size() == 2 and i % int(shard[1]) != int(shard[0]):
 			continue
 		var c: Challenge = list[i]
-		seed(7)
-		world.player.play.rng.seed = 7
-		world.runner.start(c)
-		await until(func() -> bool: return world.runner.state == ChallengeRunner.State.DONE, LIMIT)
-		var r := world.runner.result
-		var passed: bool = world.runner.state == ChallengeRunner.State.DONE and Progress.passed(c.id) and r.get("reason", "") == ""
+		var passed := false
+		var r := {}
+		for attempt in 5 if c.stages.any(func(s: Dictionary) -> bool: return s.do == "duel") else 1:  # a good player does not win every duel
+			seed(7 + attempt)
+			world.player.play.rng.seed = 7 + attempt
+			world.rival.body.play.rng.seed = 70 + attempt
+			world.runner.start(c)
+			await until(func() -> bool: return world.runner.state == ChallengeRunner.State.DONE, LIMIT)
+			r = world.runner.result
+			passed = world.runner.state == ChallengeRunner.State.DONE and Progress.passed(c.id) and r.get("reason", "") == ""
+			if passed:
+				break
 		check(passed, "%s: %s at stage %d, %s" % [c.title, r.get("reason", "never finished"), world.runner.stage + 1, world.runner.objective.status()])
 		if OS.has_environment("VERBOSE"):
 			print("  %-28s %s  %5.1f s of %3.0f  %6d points  %d drops" % [c.title, "pass" if passed else "FAIL", world.runner.clock, c.time, world.runner.banked, world.runner.drops])

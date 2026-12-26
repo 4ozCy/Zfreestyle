@@ -23,11 +23,16 @@ func _ready() -> void:
 func _on_touched(_part: StringName, _side: int, quality: int) -> void:
 	buzz([8, 10, 14, 20][quality], [0.15, 0.2, 0.35, 0.6][quality])
 	var trick := _player.play.cur
-	if quality == 3 and trick and trick.difficulty >= 3 and Settings.values.camera_motion > 0.0:
+	if quality == 3 and trick and trick.difficulty >= 3:
 		_camera.fov -= 4.0 * float(Settings.values.camera_motion)
+		slow(get_tree(), 0.08)
+
+
+static func slow(tree: SceneTree, seconds: float) -> void:
+	if Settings.values.camera_motion > 0.0:
 		Engine.time_scale = 0.3
 		# bound to the engine, so it also comes back when the world is left in the middle of it
-		get_tree().create_timer(0.08, true, false, true).timeout.connect(Engine.set_time_scale.bind(1.0))
+		tree.create_timer(seconds, true, false, true).timeout.connect(Engine.set_time_scale.bind(1.0))
 
 
 func _kick(trauma: float, ms: int, strength: float) -> void:

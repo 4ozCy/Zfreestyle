@@ -78,6 +78,8 @@ func _shown(name: String) -> bool:
 		return true
 	if world.control.benched:  # what would do nothing now is out of the way
 		return name in ["touch", "pause", "book", "map"]
+	if name == "recall":
+		return world.player.play.foe == null
 	return name != "interact" or not world.near.is_empty()
 
 
@@ -226,13 +228,15 @@ func caption(name: String) -> String:
 		return ""
 	if world.control.benched:
 		return "Faster" if name == "touch" else ""
+	if play.foe and play.hands_off:
+		return "Tackle" if name == "touch" else ""
 	if name == "jump" and (play.mode == Freestyle.Mode.FREE or play.mode == Freestyle.Mode.GROUND and world.player.velocity.length() > 3.8):
 		return "Jump"
 	if play.mode == Freestyle.Mode.FREE:
 		return ""
 	if name == "touch":
 		if play.mode == Freestyle.Mode.GROUND:
-			return "Strike"
+			return "Strike" if play.foe == null else "Through the legs" if world.runner.objective.panna_on(0) else "Shoot"
 		if play.mate and play.mode == Freestyle.Mode.AIR and not _on.has("control"):
 			return "Pass over"
 		if play.mode == Freestyle.Mode.STALL:

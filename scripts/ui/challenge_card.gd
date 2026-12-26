@@ -40,4 +40,4 @@ static func details(column: VBoxContainer, c: Challenge) -> void:
 	var daily := c.kind == Challenge.Kind.DAILY
 	if Progress.daily_done() if daily else Progress.passed(c.id):
 		Ui.picture(pay, "check", 20, Ui.GOOD)
-		Ui.label(pay, "Paid today" if daily else "Best %s" % Ui.number(Progress.best(c.id)), "Muted")
+		Ui.label(pay, "Paid today" if daily else "Beaten" if c.rival else "Best %s" % Ui.number(Progress.best(c.id)), "Muted")

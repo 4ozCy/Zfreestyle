@@ -87,7 +87,7 @@ func begin(runner: ChallengeRunner) -> void:
 	for w: Array in _wires:
 		w[0].connect(w[1])
 	if runner.crowd:
-		runner.crowd.gather(runner.player.global_position.lerp(rival.body.global_position, 0.5), AUDIENCE)
+		runner.crowd.gather(runner.player.global_position.lerp(rival.body.global_position, 0.5), func(_way: Vector3) -> float: return AUDIENCE)
 	_next()
 
 

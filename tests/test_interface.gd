@@ -566,3 +566,30 @@ func test_waiting_pose_ends() -> void:
 	world.to_menu()
 	await seconds(1.0)
 	check(not world.player.avatar.gesturing(), "and drops them when the menu opens")
+
+
+func test_screens_of_a_duel() -> void:
+	Progress.reset()
+	await _open()
+	world.enter()
+	ui.close_all()
+	world.runner.start(ChallengeLibrary.find(&"tess"))
+	await seconds(1.8)
+	var o: Duel = world.runner.objective
+	var touch: TouchControls = ui.get_node("Touch")
+	var hud: Hud = ui.get_node("Hud")
+	check(hud.get_node("Versus").is_visible_in_tree() and not hud.get_node("Challenge").visible, "the score stands at the top, not in the panel")
+	o.brains[1] = null
+	o._give(0)
+	check(touch.caption("touch") == "Shoot", "with the ball: %s" % touch.caption("touch"))
+	o._give(1)
+	check(touch.caption("touch") == "Tackle" and touch.caption("trick") == "", "without it: %s, %s" % [touch.caption("touch"), touch.caption("trick")])
+	o.points.assign([5, 3])
+	o._finish()
+	await seconds(3.0)
+	var said := " ".join(ui.stack[-1].find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)) if ui.stack else ""
+	check(said.contains("5 : 3") and said.contains("Tess's ball") and not said.contains("Score"), "the result names the goals and the prize: %s" % said)
+	check(await _press("Continue"), "and closes")
+	await seconds(1.0)
+	check(ui.stack.is_empty() and not world.runner.active() and world.player.play.foe == null, "back to free play")
+	check(Progress.owns(Closet.find("ball", "tess")), "the ball is the player's now")

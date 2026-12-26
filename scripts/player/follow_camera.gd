@@ -22,6 +22,7 @@ var guest: Freestyler:
 		_side = 0.0
 		_framing = 0.0
 		yaw = guest.heading + ASIDE if guest else body.heading + PI  # from the front, or over the player's shoulder
+var along := INF  ## direction of the court in a duel: the view keeps coming back to it, from further away
 var yaw := 0.0
 var pitch := REST_PITCH
 var distance := 4.2
@@ -118,6 +119,8 @@ func _process(delta: float) -> void:
 		if play.mate:  # both in the picture
 			middle = here.lerp(play.mate.body.get_global_transform_interpolated().origin, 0.45)
 		target = target.lerp(middle + Vector3.UP * (0.85 + up * 0.18), k)
+		if along != INF:
+			target = target.lerp(Vector3(ball.x, target.y, ball.z), 0.3)
 	# vertical motion is filtered harder so steps and hops do not bob the view
 	var ease := 1.0 - exp(-14.0 * delta)
 	_focus.x = lerpf(_focus.x, target.x, ease)
@@ -138,7 +141,11 @@ func _process(delta: float) -> void:
 		var off := angle_difference(atan2(line.x, line.z), yaw)
 		if absf(off) < ASIDE and line.length() < distance + 1.5:
 			yaw += (ASIDE - absf(off)) * (1.0 if off >= 0.0 else -1.0) * (1.0 - exp(-4.0 * delta))
-	if _recenter > 0.0:
+	if along != INF:
+		if _idle > 0.8:
+			yaw = lerp_angle(yaw, along, 1.0 - exp(-3.0 * delta))
+			pitch = lerpf(pitch, 0.40, 1.0 - exp(-3.0 * delta))
+	elif _recenter > 0.0:
 		_recenter -= delta
 		yaw = lerp_angle(yaw, who.heading + PI, 1.0 - exp(-9.0 * delta))
 		pitch = lerpf(pitch, REST_PITCH, 1.0 - exp(-9.0 * delta))
@@ -146,7 +153,7 @@ func _process(delta: float) -> void:
 		if absf(behind) < 2.4:  # running toward the camera should not spin it around
 			yaw += behind * delta * 0.7
 	var p := pitch
-	var want := lerpf(distance, clampf(distance, 2.8, 3.6) if play.mate == null else maxf(distance, 4.4), k)
+	var want := maxf(distance, 5.4) if along != INF else lerpf(distance, clampf(distance, 2.8, 3.6) if play.mate == null else maxf(distance, 4.4), k)
 	var view_yaw := yaw
 	if not _shot.is_empty():
 		_shot_time += delta

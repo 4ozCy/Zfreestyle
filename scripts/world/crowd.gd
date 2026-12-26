@@ -57,7 +57,8 @@ func applaud(volume: float) -> void:
 
 
 ## Everybody comes to watch what happens around `middle`; without arguments they go about their business again.
-func gather(middle := Vector3.INF, radius := 0.0) -> void:
+## `far` tells how many metres away they stand in a direction, 0 = nobody there.
+func gather(middle := Vector3.INF, far := Callable()) -> void:
 	for p in _audience:
 		if p.body:
 			p.body.leave()
@@ -68,7 +69,10 @@ func gather(middle := Vector3.INF, radius := 0.0) -> void:
 	for i in 24:
 		var turn := TAU * (i * 0.382 + 0.05)  # golden angle: any number of people is spread all round
 		var way := Vector3(sin(turn), 0, cos(turn))
-		var at := place_for(get_world_3d().direct_space_state, middle, way, radius + 0.45 * (i % 3))
+		var off: float = far.call(way)
+		if off <= 0.0:
+			continue
+		var at := place_for(get_world_3d().direct_space_state, middle, way, off + 0.45 * (i % 3))
 		if at != Vector3.INF and _audience.all(func(p: Dictionary) -> bool: return p.at.distance_to(at) > 0.8):
 			_audience.append({"at": at, "yaw": atan2(-way.x, -way.z), "act": "watch", "body": null, "index": 500 + i})
 

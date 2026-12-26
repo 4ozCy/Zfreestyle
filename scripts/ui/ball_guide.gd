@@ -6,11 +6,13 @@ const FOOT_HEIGHT := 0.33
 
 var play: Freestyle
 var ball: Football
+var runner: ChallengeRunner
 var _wait := INF
 var _path: PackedVector3Array = []
 var _hit := 0.0  ## a ring that opens where the ball was met, coloured by how well
 var _hit_at := Vector3.ZERO
 var _hit_quality := 0
+var _legs := Vector3.INF  ## between the other one's feet, when a tap would go through
 var _busy := false  ## there was something to draw
 
 
@@ -30,12 +32,15 @@ func _physics_process(_delta: float) -> void:
 		_wait = ball.fall(FOOT_HEIGHT).w - Freestyle.LEAD
 	if play.charge > 0.12:
 		var aim := play.body.aim if play.body.aim != Vector3.ZERO else play.body.global_basis.z
-		_path = ball.predict(70, ball.global_position, play.strike_velocity(aim, clampf(play.charge / 0.8, 0.0, 1.0)))
+		var power := clampf(play.charge / 0.8, 0.0, 1.0)
+		_path = ball.predict(70, ball.global_position, play.shot.call(power, true) if play.shot.is_valid() else play.strike_velocity(aim, power))
+	var duel := runner.objective as Duel
+	_legs = duel.legs(1) + Vector3.UP * 0.12 if duel and duel.owner == 0 and duel.panna_on(0) else Vector3.INF
 
 
 func _process(delta: float) -> void:
 	_hit = maxf(_hit - delta / 0.32, 0.0)
-	var busy := play and (_hit > 0.0 or _wait < 0.5 or play.charge > 0.12 or play.mode == Freestyle.Mode.STALL)
+	var busy := play and (_legs != Vector3.INF or _hit > 0.0 or _wait < 0.5 or play.charge > 0.12 or play.mode == Freestyle.Mode.STALL)
 	if busy or _busy:
 		queue_redraw()
 	_busy = busy
@@ -48,6 +53,10 @@ func _draw() -> void:
 	var at := ball.get_global_transform_interpolated().origin
 	if camera.is_position_behind(at):
 		return
+	if _legs != Vector3.INF and not camera.is_position_behind(_legs):
+		var gate := camera.unproject_position(_legs)
+		var wide := camera.unproject_position(_legs + camera.global_basis.x * 0.2).distance_to(gate)
+		draw_arc(gate, wide, PI, TAU, 24, Ui.GOLD, 5.0, true)
 	var c := camera.unproject_position(at)
 	var r := camera.unproject_position(at + camera.global_basis.x * Football.RADIUS).distance_to(c)
 	if _hit > 0.0 and _hit_quality > 0 and not camera.is_position_behind(_hit_at):

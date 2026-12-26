@@ -24,6 +24,9 @@ const STEP := 0.3  ## highest curb the body walks up without jumping
 var wish := Vector3.ZERO  ## desired direction in the world, length 0..1
 var sprinting := false
 var close_control := false  ## walk and strafe without turning away
+var guarding := false  ## stay in front of whoever has the ball, on wide legs
+var side_on := 0.0  ## radians turned away from the ball meanwhile, so that it does not go through them as easily
+var ball_leaves := 0.55  ## metres a ball that was played away goes before it can bounce off the body again
 var aim := Vector3.ZERO  ## where strikes go, usually the camera direction
 var heading := 0.0
 var floor_y := 0.0
@@ -82,6 +85,10 @@ func _physics_process(delta: float) -> void:
 		var face := goal
 		if close_control:
 			face = aim if ball == null or play.ball_distance() > 2.0 else ball.global_position - global_position
+		elif guarding:  # the faster it gets, the more it turns into running
+			var to := ball.global_position - global_position
+			var run := smoothstep(1.4, 3.2, flat.length()) * 0.8
+			face = Basis(Vector3.UP, lerp_angle(atan2(to.x, to.z) + side_on, atan2(flat.x, flat.z), run)).z
 		if face.length() > 0.1:
 			var speed_factor := lerpf(1.0, 0.65, clampf(flat.length() / sprint_speed, 0.0, 1.0))
 			var w := turn_rate * speed_factor * 1.6  # critically damped: the turn starts and ends softly
@@ -119,7 +126,7 @@ func _physics_process(delta: float) -> void:
 	_lift = move_toward(_lift, 0.0, delta * 1.8)
 	avatar.position.y = _lift
 	var local := global_basis.inverse() * velocity
-	avatar.set_motion(local, close_control or playing, on_floor or playing or play.mode == Freestyle.Mode.AIR, delta)
+	avatar.set_motion(local, close_control or playing or guarding and flat.length() < 2.3, on_floor or playing or play.mode == Freestyle.Mode.AIR, delta)
 	avatar.rig.velocity = velocity
 	_probe_feet()
 
@@ -145,7 +152,10 @@ func _step_up(delta: float) -> void:
 func _block_ball() -> void:
 	var loose := play.mode == Freestyle.Mode.FREE
 	var bit := 4 if get_collision_layer_value(4) else 2  # people of the crowd have a layer of their own
-	if loose and not ball.get_collision_mask_value(bit) and play.ball_distance() < 0.55 and ball.global_position.y < global_position.y + 1.9:
+	if play.foe:  # the duel looks after legs in the way
+		ball.set_collision_mask_value(bit, false)
+		return
+	if loose and not ball.get_collision_mask_value(bit) and play.ball_distance() < ball_leaves and ball.global_position.y < global_position.y + 1.9:
 		return  # still leaving the body
 	ball.set_collision_mask_value(bit, loose)
 

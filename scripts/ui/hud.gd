@@ -13,6 +13,7 @@ var world: World:
 		$Versus.world = value
 		$BallGuide.play = value.player.play
 		$BallGuide.ball = value.ball
+		$BallGuide.runner = value.runner
 		value.runner.stage_cleared.connect(func(text: String) -> void:
 			Sound.play(&"stage")
 			_show_pop("Next part", text, Ui.GOOD, 1.6))
@@ -89,6 +90,9 @@ func _on_combo_changed(combo: Combo) -> void:
 	if combo.is_empty():
 		_next_milestone = 0
 		return
+	if world.player.play.foe:  # goals are what counts there
+		_combo.hide()
+		return
 	if _combo_fade:
 		_combo_fade.kill()
 	if not _combo.visible:
@@ -112,7 +116,7 @@ func _on_combo_changed(combo: Combo) -> void:
 
 
 func _on_combo_banked(combo: Combo, points: int, clean: bool) -> void:
-	if points < 40:
+	if points < 40 or world.player.play.foe:
 		_combo.hide()
 		return
 	_score.text = Ui.number(points)
@@ -177,7 +181,7 @@ func _state(play: Freestyle) -> String:
 		Freestyle.Mode.STALL:
 			return "" if play.stall_part == &"sole" else "Stall %.1f s" % play.stall_time
 	var far := play.ball_distance()
-	return "Ball %d m away" % int(far) if far > 3.0 else ""
+	return "Ball %d m away" % int(far) if far > 3.0 and play.foe == null else ""
 
 
 func _update_place() -> void:
@@ -196,19 +200,22 @@ func _update_hints(play: Freestyle) -> void:
 	if Settings.values.hints and not Settings.use_touch():  # the touch buttons say it themselves
 		var way := PlayerInput.direction()
 		var trick := play.preview("trick", false, way)
-		match play.mode:
-			Freestyle.Mode.FREE:
-				if play.ball_distance() > 4.0:
-					lines.append([["recall_ball"], "Bring the ball back"])
-			Freestyle.Mode.GROUND:
-				lines = [[["jump"], play.preview("jump", false, way)], [["trick"], trick], [["touch"], "Strike, hold for power"]]
-			Freestyle.Mode.AIR:
-				lines = [[["touch"], "Pass it over" if play.mate else "Keep up"], [["trick"], trick], [["control", "touch"], "Stall"]]
-			Freestyle.Mode.STALL:
-				if play.stall_part == &"foot":
-					lines = [[["touch"], "Pop up"], [["trick"], trick], [["control", "touch"], "Set down"]]
-				elif play.stall_part != &"sole":
-					lines = [[["touch"], "Pop up"]]
+		if play.foe:
+			lines = [[["touch"], "Tackle"]] if play.hands_off else [[["touch"], "Shoot, hold for power, tap for the legs"], [["trick"], trick]]
+		else:
+			match play.mode:
+				Freestyle.Mode.FREE:
+					if play.ball_distance() > 4.0:
+						lines.append([["recall_ball"], "Bring the ball back"])
+				Freestyle.Mode.GROUND:
+					lines = [[["jump"], play.preview("jump", false, way)], [["trick"], trick], [["touch"], "Strike, hold for power"]]
+				Freestyle.Mode.AIR:
+					lines = [[["touch"], "Pass it over" if play.mate else "Keep up"], [["trick"], trick], [["control", "touch"], "Stall"]]
+				Freestyle.Mode.STALL:
+					if play.stall_part == &"foot":
+						lines = [[["touch"], "Pop up"], [["trick"], trick], [["control", "touch"], "Set down"]]
+					elif play.stall_part != &"sole":
+						lines = [[["touch"], "Pop up"]]
 	var key := str(Settings.device, Settings.use_touch(), near, lines.map(func(l: Array) -> String: return str(l[0], l[1].id if l[1] is Trick else l[1])))
 	if key == _hint_key:
 		return

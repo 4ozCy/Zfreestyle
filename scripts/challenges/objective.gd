@@ -46,6 +46,7 @@ static func make(d: Dictionary) -> Objective:
 		"targets": o = Targets.new()
 		"hold": o = Hold.new()
 		"battle": o = Battle.new()
+		"duel": o = Duel.new()
 	assert(o != null, "unknown objective " + str(d.do))
 	for k: String in d:
 		if k != "do":

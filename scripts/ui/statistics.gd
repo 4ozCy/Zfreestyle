@@ -47,7 +47,7 @@ func setup(_args: Dictionary) -> void:
 	_figure(grid, "Time played", "%d h %02d min" % [int(s.play_time) / 3600, int(s.play_time) / 60 % 60])
 	var best := Ui.panel(right)
 	Ui.label(best, "Challenge records", "Accent")
-	var passed := ChallengeLibrary.all().filter(func(c: Challenge) -> bool: return Progress.best(c.id) > 0)
+	var passed := ChallengeLibrary.all().filter(func(c: Challenge) -> bool: return Progress.best(c.id) > 0 and not c.rival)
 	passed.sort_custom(func(a: Challenge, b: Challenge) -> bool: return Progress.best(a.id) > Progress.best(b.id))
 	if passed.is_empty():
 		Ui.label(best, "Nothing passed yet. First Touches is waiting on the plaza.", "Muted")

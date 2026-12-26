@@ -249,3 +249,28 @@ func test_the_pier_leads_to_the_lighthouse() -> void:
 	world.player.wish = Vector3.BACK
 	await seconds(6.0)
 	check(world.player.global_position.z < 99.5, "the sea still ends the beach")
+
+
+func test_courts_lie_on_free_ground() -> void:
+	await _open()
+	var space := world.get_world_3d().direct_space_state
+	for c in ChallengeLibrary.all():
+		if not c.stages.any(func(s: Dictionary) -> bool: return s.do == "duel"):
+			continue
+		var place := Transform3D(Basis(Vector3.UP, deg_to_rad(c.yaw)), c.at)
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = BoxShape3D.new()
+		q.shape.size = Vector3(Court.SIZE.x + 0.2, 1.7, Court.SIZE.y + 0.2)
+		q.transform = place.translated_local(Vector3.UP * 1.0)
+		q.collision_mask = 1 | 32 | 64
+		var inside := space.intersect_shape(q).map(func(h: Dictionary) -> String: return h.collider.name)
+		check(inside.is_empty(), "%s: nothing stands on the court %s" % [c.title, inside])
+		var low := INF
+		var high := -INF
+		for x in range(-4, 5):
+			for z in range(-7, 8):
+				var at := place * Vector3(x, 0, z)
+				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP, at + Vector3.DOWN, 1))
+				low = minf(low, hit.position.y if hit else -INF)
+				high = maxf(high, hit.position.y if hit else INF)
+		check(high - low < 0.05, "%s: the court is level (%.2f m)" % [c.title, high - low])

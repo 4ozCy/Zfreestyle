@@ -50,6 +50,7 @@ class Pose:
 var pose := Pose.new()
 var ground: Array[float] = [0.0, 0.0]  ## floor height under each foot relative to the root, fed by the avatar
 var grounded := true
+var spread := 0.0  ## metres each foot stands further out than usual
 var velocity := Vector3.ZERO  ## world velocity of the root, used to lead steps
 var carry := {}  ## body part -> centre of a ball resting on it, root space, last frame
 var carry_side := 0  ## whose thigh "thigh" means
@@ -178,6 +179,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	var need := 0.0
 	for i in 2:
 		var f := _locked(i, feet_anim[i], root, delta)
+		f.origin.x += SIDE[i] * spread
 		f.origin.y += ground[i] if grounded else 0.0
 		if p.stance > 0.0:
 			f = f.interpolate_with(stance_foot(i, root), p.stance)
@@ -257,7 +259,7 @@ func _update_steps(delta: float, root: Transform3D) -> void:
 			_step_t[i] = minf(_step_t[i] + delta / 0.19, 1.0)
 	for i in 2:
 		var o := 1 - i
-		var home := root * Vector3(SIDE[i] * 0.125, 0, 0.02 * SIDE[i])
+		var home := root * Vector3(SIDE[i] * (0.125 + spread), 0, 0.02 * SIDE[i])
 		var err := (_plant[i] - home).slide(Vector3.UP).length()
 		var turn := absf(angle_difference(_plant_yaw[i], yaw + SIDE[i] * 0.14))
 		var busy := _step_t[i] < 1.0 or pose.foot_weight[i] > 0.5

@@ -26,7 +26,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_press(button)
 		elif event.is_action_released(button):
 			body.play.release(button)
-	if event.is_action_pressed("recall_ball"):
+	if event.is_action_pressed("recall_ball") and body.play.foe == null:
 		if body.play.ball_distance() > 1.2 or body.play.mode == Freestyle.Mode.FREE:
 			Events.ball_lost.emit()
 			body.recall_ball()

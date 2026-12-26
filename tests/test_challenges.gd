@@ -218,3 +218,119 @@ func test_battle() -> void:
 	check(not o._wires.any(func(w: Array) -> bool: return w[0].is_connected(w[1])), "and nobody keeps listening")
 	for n in get_children():
 		n.free()
+
+
+func test_duel() -> void:
+	Engine.time_scale = 1.0
+	Settings.values.camera_motion = 0.0  # no slow motion
+	var c := _make({"title": "Tess", "rival": &"tess", "stages": [{"do": "duel"}]})
+	var r := _stage(c)
+	var p := r.player
+	r.start(c)
+	var o: Duel = r.objective
+	var him := r.rival.body
+	check(him.ball == p.ball and not r.rival.ball.visible, "both play with one ball")
+	p.wish = Vector3.BACK
+	await seconds(1.0)
+	check(p.velocity.length() < 0.1 and p.global_position.distance_to(him.global_position) > 4.0, "nobody moves before the start")
+	p.wish = Vector3.ZERO
+	o.brains[1] = null  # he only stands there from now on
+	await seconds(1.0)
+	check(o.owner == 0 and him.play.hands_off and not p.play.hands_off, "the player starts with the ball")
+
+	him.global_position.x = 3.5
+	p.play.strike(0.7)
+	await until(func() -> bool: return o.owner == 1, 6.0)
+	check(o.points == [0, 0] and o.owner == 1, "a goal from the own half does not count, the other one goes on: %s" % o.status())
+
+	var recall := InputEventAction.new()
+	recall.action = "recall_ball"
+	recall.pressed = true
+	var control := PlayerInput.new()
+	control.body = p
+	var ball_was := p.ball.global_position
+	control._unhandled_input(recall)
+	control.free()
+	check(p.ball.global_position.distance_to(ball_was) < 0.05, "nobody whistles the ball back in the middle of it")
+
+	await seconds(1.0)
+	_put_in_front(p, him, 1.0)
+	await seconds(0.3)
+	p.play.press("touch")
+	await seconds(0.4)
+	check(o.owner != 1 and o._last == 0, "a tackle takes the ball away (owner %d)" % o.owner)
+	_put_in_front(p, him, 2.2)
+	o._have(1)
+	p.play.press("touch")
+	await seconds(0.2)
+	check(p.play.stunned > 0.0 and o.owner == 1, "out of reach it only costs time")
+
+	await _attack(o, Vector3(0, 0.02, 1.0), Vector3(3.8, 0.02, 0))
+	p.play.strike(0.4)
+	await until(func() -> bool: return o.points[0] > 0, 3.0)
+	check(o.points == [1, 0], "a goal from the other half counts one: %s" % o.status())
+	await until(func() -> bool: return o.owner == 1, 4.0)
+	check(o.owner == 1 and him.play.ball_distance() < 1.0, "then the other one starts")
+
+	for z: float in [0.6, -4.5]:  # straight on into the goal, and picked up again behind him
+		o.points.assign([0, 0])
+		await _attack(o, Vector3(0, 0.02, z), Vector3(0, 0.02, z + 1.8))
+		him.guarding = true  # stands in the way on wide legs
+		await seconds(0.7)
+		check(o.panna_on(0), "wide legs can be played through")
+		p.play.strike(0.0)
+		await until(func() -> bool: return o.owner < 0, 1.0)
+		if z < 0.0:
+			o.brains[0] = DuelBrain.new(o, 0, 4, [])  # runs after it, round the other one
+		await until(func() -> bool: return o.points[0] > 0, 2.5)
+		o.brains[0] = null
+		p.sprinting = false
+		p.wish = Vector3.ZERO
+		check(o.points == [2, 0] and (o._pause > 0.0) == (z > 0.0), "through the legs counts two: %s" % o.status())
+	check(o.pannas == [2, 0], "both are counted")
+
+	o.points.assign([4, 4])
+	o.clock = 0.01
+	await seconds(0.1)
+	check(o.golden and r.running(), "level when the time is up: the next goal decides (%s, %.2f s, pause %.1f, state %d)" % [o.status(), o.clock, o._pause, r.state])
+	await _attack(o, Vector3(0, 0.02, 1.0), Vector3(3.8, 0.02, 0))
+	p.play.strike(0.4)
+	await until(func() -> bool: return r.state == ChallengeRunner.State.DONE, 3.0)
+	check(r.state == ChallengeRunner.State.DONE and Progress.passed(c.id), "and wins it: %s" % o.status())
+	r.close()
+
+	r.start(c)
+	await seconds(3.0)
+	r.close()
+	await seconds(0.1)
+	check(him.ball == r.rival.ball and r.rival.ball.visible and him.ball != p.ball, "leaving in the middle gives everybody their own ball")
+	check(p.play.foe == null and not p.play.hands_off and p.play.stunned <= 0.0 and not p.play.shot.is_valid(), "and the player is free again")
+	check(r.get_children().is_empty() and not o._wires.any(func(w: Array) -> bool: return w[0].is_connected(w[1])), "nothing is left of the court")
+	for n in get_children():
+		n.free()
+
+
+func _put_in_front(p: Freestyler, him: Freestyler, far: float) -> void:
+	p.recover(Transform3D(Basis(Vector3.UP, him.heading + PI), him.global_position + him.global_basis.z * far))
+	him.recall_ball()
+
+
+## The player with the ball in the rival's half and the rival at `his`, both in the court's frame.
+func _attack(o: Duel, at: Vector3, his: Vector3) -> void:
+	await until(func() -> bool: return o._pause == 0.0 and o.bodies[0].play.stunned <= 0.0, 4.0)
+	o.bodies[1].recover(o.place * Transform3D(Basis(Vector3.UP, PI), his))
+	o.bodies[0].recover(o.place * Transform3D(Basis.IDENTITY, at))
+	o._give(0)
+	await seconds(0.3)
+
+
+func test_duel_is_lost_by_watching() -> void:
+	var c := ChallengeLibrary.find(&"tess")
+	var r := _stage(c)
+	r.start(c)
+	await until(func() -> bool: return r.state == ChallengeRunner.State.DONE, 150.0)
+	var o: Duel = r.objective
+	check(o.points[1] >= Duel.POINTS and not Progress.passed(c.id) and r.result.reason != "", "the rival wins against somebody who only stands there: %s" % o.status())
+	r.close()
+	for n in get_children():
+		n.free()

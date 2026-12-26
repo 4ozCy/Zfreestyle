@@ -1,6 +1,6 @@
 # Zfreestyle
 
-Open-world football freestyle for Android: one ball, a small city by the sea, no opponents. Made with Godot 4.7 and GDScript.
+Open-world football freestyle for Android: one ball, a small city by the sea, nine rivals. Made with Godot 4.7 and GDScript.
 
 ![Solana Plaza at golden hour](docs/plaza.jpg)
 

@@ -24,6 +24,8 @@ func _physics_process(delta: float) -> void:
 	if runner.objective != _for:
 		_for = runner.objective
 		_plan(_for, runner.challenge.tier)
+	if _for is Duel:
+		return
 	if _for is Objective.Gates:
 		_drive(_for)
 	elif _for is Objective.Targets:
@@ -42,6 +44,11 @@ static func known(tier: int, category := -1, ball := -1) -> Array[StringName]:
 
 
 func _plan(o: Objective, tier: int) -> void:
+	if o is Duel:  # the moves of a good player, as far as this tier has them
+		bot.set_physics_process(false)
+		var moves := [&"stepover", &"scissors", &"la_croqueta", &"elastico"].filter(func(id: StringName) -> bool: return id in known(tier))
+		o.brains[0] = DuelBrain.new(o, 0, 4, moves)
+		return
 	var r: Array[StringName] = []
 	bot.touches_between = 1
 	bot.stall_for = 0.8

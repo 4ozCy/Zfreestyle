@@ -170,6 +170,7 @@ func _explore() -> void:
 	place = Places.spot(at)
 	if place != "" and Progress.find_place(place):
 		Events.place_found.emit(place, Places.SPOTS[place][0])
+	$Spots.visible = not runner.active()
 	_set_near({} if runner.active() else _closest(at))
 
 

@@ -1,6 +1,6 @@
 class_name Versus
 extends PanelContainer
-## The two sides of a battle: who is on, how long still, and whom each judge prefers right now.
+## The two sides of a battle or a duel: who is on, how long still, the score, and whom each judge prefers right now.
 
 const BAR := 8.0
 
@@ -8,6 +8,7 @@ var world: World
 var _names: Array[Label] = []
 var _points: Array[Label] = []
 var _time: Label
+var _row: Control  ## of the judges
 var _judges: Array[Control] = []
 var _shares: Array[float] = [0.5, 0.5, 0.5]  ## the player's part of every bar
 var _ticked := 0
@@ -29,9 +30,9 @@ func _ready() -> void:
 	for l: Label in [_names[0], _points[0], _time, _points[1], _names[1]]:
 		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		head.add_child(l)
-	var row := Ui.row(column, 14)
+	_row = Ui.row(column, 14)
 	for i in Battle.JUDGES.size():
-		var c := Ui.column(row, 3)
+		var c := Ui.column(_row, 3)
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		Ui.label(c, Battle.JUDGES[i], "Small", Ui.MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var bar := Control.new()
@@ -51,9 +52,24 @@ func _paint(bar: Control, i: int) -> void:
 
 func _process(delta: float) -> void:
 	var o := world.runner.objective
-	visible = o is Battle and world.runner.state != ChallengeRunner.State.IDLE
-	if visible:
+	visible = (o is Battle or o is Duel) and world.runner.state != ChallengeRunner.State.IDLE
+	if not visible:
+		return
+	_row.visible = o is Battle
+	if o is Battle:
 		_battle(o, delta)
+	else:
+		_duel(o)
+
+
+func _duel(o: Duel) -> void:
+	var left := ceili(o.clock)
+	_put(_time, "Next goal" if o.golden else Ui.clock(left))
+	_time.modulate = Ui.BAD if left <= 10 and not o.golden else Color.WHITE
+	for i in 2:
+		_put(_names[i], "You" if i == 0 else o.name)
+		_put(_points[i], str(o.points[i]))
+		_names[i].modulate = Ui.ACCENT if o.owner == i else Color.WHITE
 
 
 func _battle(o: Battle, delta: float) -> void:
