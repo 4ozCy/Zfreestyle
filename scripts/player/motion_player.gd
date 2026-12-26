@@ -132,10 +132,15 @@ func _look() -> void:
 	_task = WorkerThreadPool.add_task(func() -> void: _found = lib.search(ask, what, enough), true)
 
 
+func finish_search() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
 ## What the search on the other thread came up with, one frame later.
 func _take_found() -> void:
-	WorkerThreadPool.wait_for_task_completion(_task)
-	_task = -1
+	finish_search()
 	var now := int(frame) + (LIBRARY.count if mirrored else 0)
 	if _found >= 0 and clip == &"" and absi(_found - now) >= 9:
 		_switch(_found % LIBRARY.count, _found >= LIBRARY.count)

@@ -18,6 +18,10 @@ var _error := 0.0
 var _home := Vector3.INF
 
 
+func _ready() -> void:
+	body.recovered.connect(func() -> void: _home = Vector3.INF)  # put somewhere else: that is the new place
+
+
 ## Plays something else from here, once.
 func start(tricks: Array[StringName]) -> void:
 	routine = tricks
@@ -95,13 +99,14 @@ func _ground(play: Freestyle) -> void:
 	var trick := _next()
 	if trick == null:
 		return
-	if trick.ball == Trick.Ball.AIR:
+	var in_air := trick.ball == Trick.Ball.AIR
+	var home := (_home - body.global_position).slide(Vector3.UP)
+	if home.length() > 1.5 and trick.follows.is_empty() and trick.id not in Freestyle.KICKS and (in_air or body.global_basis.z.angle_to(home) > 0.6):  # the tricks travel: dribble back, or at least round
+		body.wish = home.normalized()
+		return
+	if in_air:
 		play.perform(&"toe_flick")
 	else:
-		var home := (_home - body.global_position).slide(Vector3.UP)
-		if home.length() > 1.5 and trick.follows.is_empty() and trick.id not in Freestyle.KICKS and body.global_basis.z.angle_to(home) > 0.6:  # dribble round, the tricks travel
-			body.wish = home.normalized()
-			return
 		play.perform(trick.id)
 		_advance()
 	_wait = 0.25

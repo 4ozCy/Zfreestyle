@@ -8,6 +8,7 @@ var yaw := 0.35
 var pitch := 0.10
 var distance := 3.6
 var focus := Vector3(0, 0.95, 0)
+var rings: Array[float] = [1.75, 1.80, 1.92]  ## radii of the floor's discs from the top one down, every second one a line
 
 
 func _ready() -> void:
@@ -45,17 +46,17 @@ func _ready() -> void:
 	shape.shape = box
 	shape.position.y = -0.5
 	floor_body.add_child(shape)
-	for ring: Array in [[1.75, -0.01, Pitch.COURT], [1.80, -0.018, Ui.TEXT], [1.92, -0.024, Pitch.COURT]]:  # cut out of the middle of the pitch
+	for i in rings.size():  # cut out of the middle of the pitch
 		var disc := MeshInstance3D.new()
 		var mesh := CylinderMesh.new()
-		mesh.top_radius = ring[0]
-		mesh.bottom_radius = ring[0]
+		mesh.top_radius = rings[i]
+		mesh.bottom_radius = rings[i]
 		mesh.height = 0.02
 		mesh.radial_segments = 64
 		disc.mesh = mesh
-		disc.position.y = ring[1]
+		disc.position.y = -0.01 - 0.007 * i
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = ring[2]
+		mat.albedo_color = Ui.TEXT if i % 2 else Pitch.COURT
 		mat.roughness = 0.9
 		disc.material_override = mat
 		disc.layers = 2

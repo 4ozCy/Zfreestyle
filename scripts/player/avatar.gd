@@ -34,6 +34,11 @@ func _ready() -> void:
 		_bones.append(sk.find_bone(name))
 
 
+## A search still on its way when the game closes takes the engine down with it.
+func _exit_tree() -> void:
+	motion.finish_search()
+
+
 func wear(look: Dictionary) -> void:
 	Wardrobe.apply(model, look)
 	joy = look.get("celebration", &"cheer")

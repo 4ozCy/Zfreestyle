@@ -9,6 +9,10 @@ var _bot := Bot.new()
 var _body: Freestyler
 
 
+func _init() -> void:
+	rings = [1.75, 1.80, 4.2, 4.26, 9.0]  # tricks travel
+
+
 func build() -> void:
 	distance = 4.1
 	yaw = 0.7

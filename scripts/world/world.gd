@@ -10,7 +10,7 @@ signal scored(metres: float)  ## a goal outside of challenges, from that far
 enum Mode { MENU, PLAY }
 
 const TALK := 2.5  ## metres at which a person can be asked
-const DEMO: Array[StringName] = [&"toe_flick", &"around_the_world", &"crossover", &"thigh_juggle", &"hop_the_world", &"head_juggle", &"air_elastico", &"foot_stall", &"elastico", &"roulette"]
+const DEMO: Array[StringName] = [&"toe_flick", &"around_the_world", &"crossover", &"thigh_juggle", &"hop_the_world", &"head_juggle", &"air_elastico", &"foot_stall", &"toe_taps", &"foundations"]  ## all of them on the spot, the menu's camera stands still
 
 var mode := Mode.MENU
 var near := {}  ## {"kind": "challenge" | "person" | "partner", "id", "title", "hint"}

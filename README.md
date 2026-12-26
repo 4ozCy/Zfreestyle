@@ -71,6 +71,7 @@ Strokes add up: circle, circle, swipe is one line in one flight, as long as the 
 - **Ball**: a rigid body with drag, spin lift, and its own bounce on floor, boards and nets. Tricks and shots strike it at real contacts; nothing is glued to the foot.
 - **Shots**: modelled on captured kicks. Hold Touch and the leg draws back, further the harder it gets; a tap is a side-foot pass.
 - **69 tricks and your own lines**: juggling, aerial, flick-ups, stalls, 29 moves on the ground, 12 acrobatic ones. 38 are open from the start, the rest come with the tiers. On top of that any string of circles and crossovers that fits into one flight is a trick with a name, 159 of them, none locked.
+- **Dribbles that go somewhere**: under 17 of the ground moves the body does what somebody really did past a defender, drop of the shoulder, wide plant and push-off included; the feet are led to the ball on top of that. You run on after the ball where the stick points.
 - **Moves under the ball**: flips, cartwheel, butterfly, spins, a roll and more, each one a real recording of the whole body, with the ball kicked just high enough to come down where the move ends.
 - **Freedom to move**: walk, run and turn with the ball in the air, send ground tricks where the stick points, pass the ball from foot to thigh to chest to head.
 - **Nine rivals**: freestyle battles, round against round, and 1 v 1 duels to five points on a small court, where a ball through the legs counts double.
@@ -109,7 +110,7 @@ godot --headless --fixed-fps 60 -s tests/run_tests.gd -- tricks save   # some su
 
 The tests run far faster than play. On an overloaded computer that can crash Godot itself, in its audio thread (it frees a sound's old volume after two frames, however short they are); run the suite again then.
 
-Last full run: 2469 checks, 0 failed.
+Last full run: 2488 checks, 0 failed.
 
 | Suites | Checks | What they look at |
 |---|---|---|
@@ -132,7 +133,7 @@ Last full run: 2469 checks, 0 failed.
 - Gamepad input was tested with simulated events, not with a pad in hand.
 - If the game is killed rather than closed, up to 20 seconds of progress are lost.
 
-Not made: captured ball juggling, because nobody gives any away under a free licence (walking, running, turning, idling, gestures, balancing on one leg and the 12 acrobatic moves are motion capture, shots follow captured kicks, the leg work round the ball is authored by hand); juggling while sitting; saving a replay as a video, online features, other languages.
+Not made: captured ball juggling, because nobody gives any away under a free licence (walking, running, turning, idling, gestures, balancing on one leg, footwork under 17 dribbles and the 12 acrobatic moves are motion capture, shots follow captured kicks, where a foot meets the ball is authored by hand); juggling while sitting; saving a replay as a video, online features, other languages.
 
 ## Credits
 
