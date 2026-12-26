@@ -41,7 +41,7 @@ func test_catalogue() -> void:
 		for d in c.stages:
 			var o := Objective.make(d)
 			check(o.text != "" and o.goal > 0.0 and not o.done(), "%s: stage has a text and starts unfinished" % c.title)
-			for id: StringName in d.get("ids", []):
+			for id: StringName in d.get("ids", []).slice(0, 1 if d.get("any") else 99):  # of any, the first is the easy one
 				check(Tricks.get_trick(id).tier <= c.tier, "%s asks for %s, which its players know" % [c.title, id])
 			if d.do == "unique":
 				var known := Tricks.all.filter(func(t: Trick) -> bool: return t.tier <= c.tier and not t.is_basic() and (o.category < 0 or t.category == o.category)).size()

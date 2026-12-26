@@ -150,6 +150,7 @@ func _read(finger: int, at: Vector2) -> void:
 		world.control.sketch(name, stroke.control)
 	_trail.append(Vector3(at.x, at.y, 0.0))
 	world.control.draw(name, found, stroke.control)
+	Progress.data.stats.drawn += found.size()
 
 
 func _drag(name: String, at: Vector2, by: Vector2) -> void:
@@ -302,6 +303,8 @@ func caption(name: String) -> String:
 			return "Set down" if _on.has("control") and play.stall_part == &"foot" else "Pop up"
 	if name == "trick" and play.sketched():
 		return play.sketched()
+	if name == "trick" and play.mode == Freestyle.Mode.AIR and Progress.data.stats.drawn < 3:  # until it is known
+		return "Draw a circle"
 	var trick := play.preview(name, _on.has("control"), PlayerInput.direction())
 	return trick.title if trick else ""
 

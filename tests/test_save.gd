@@ -91,6 +91,20 @@ func test_damaged_files() -> void:
 	Progress.reset()
 
 
+func test_lines_of_your_own_are_kept() -> void:
+	Progress.reset()
+	for code: String in ["oc", "o"]:
+		Events.trick_landed.emit(Tricks.line(code), 2)
+	Progress.data.tricks["line_oxo"] = {"landed": 1, "points": 3}
+	Progress.data.tricks["line_ooooooooo"] = {"landed": 1, "points": 3}
+	Progress.save()
+	Tricks.by_id.erase(&"line_oc")  # the way it is after a start
+	Progress.reload()
+	check(Progress.own_lines().map(func(t: Trick) -> String: return t.title) == ["Touzani Around the World"], "only the real one: %s" % [Progress.data.tricks.keys()])
+	check(Progress.landed_count() == 1, "and it does not count as one of the catalogue")
+	Progress.reset()
+
+
 func test_settings_and_bindings() -> void:
 	Settings.set_value("swipe_sensitivity", 1.7)
 	Settings.set_value("shortcuts", ["crossover", "stepover", "roulette"])

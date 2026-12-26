@@ -494,7 +494,8 @@ func _draw(r: Request) -> void:
 func _add(r: Request) -> bool:
 	var rest := body.ball.fall(Tricks.FOOT.y).w
 	var on := cur != null and cur.category == Trick.Category.AERIAL and _line != "" and not _done
-	if r.strokes.is_empty() or rest == INF or not on and (cur != null and (t < 0.0 or not cur.is_basic()) or body.ball.height() > 1.5):
+	var free := cur == null or t >= 0.0 and cur.is_basic() or cur.category == Trick.Category.FLICK and _done  # flicked up and round it goes
+	if r.strokes.is_empty() or rest == INF or not on and (not free or body.ball.height() > 1.5):
 		return false
 	var now := t if on else 0.0
 	var foot := side if on else _fresh_foot()
@@ -606,7 +607,11 @@ func _draw_ground(r: Request) -> void:
 	var step := _step_of(r)
 	if step.direction == "O" and r.button == "trick":  # the feet take turns, and the circle says which way round
 		step.side = 1 - side if since_previous < 0.6 else _pick_side(Tricks.get_trick(&"stepover"), step)
-		step.trick = Tricks.get_trick(&"quick_stepover" if r.strokes[0].x * SIDE[step.side] > 0.0 else &"quick_scissors")
+		var outside: bool = r.strokes[0].x * SIDE[step.side] > 0.0
+		step.trick = Tricks.get_trick((&"sole_circle" if outside else &"hocus_pocus") if r.control else &"quick_stepover" if outside else &"quick_scissors")
+		if not allowed(step.trick):
+			locked_trick.emit(step.trick)
+			step.trick = Tricks.get_trick(&"sole_circle")
 	_choose_ground(step)
 	if _request == null:
 		r.strokes.pop_front()

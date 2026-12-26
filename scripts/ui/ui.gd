@@ -178,6 +178,9 @@ static func key(action: String) -> String:
 
 ## Replaces {action} in a text with the bound key.
 static func with_keys(text: String) -> String:
+	var thumb := Settings.use_touch()
+	text = text.replace("{circle}", "draw a circle on {trick}" if thumb else "hold a sideways direction and press {trick}")
+	text = text.replace("{catch}", "swipe down on {touch}" if thumb else "hold {control} and press {touch}")
 	for action: String in Settings.ACTIONS:
 		text = text.replace("{%s}" % action, key(action))
 	return text.replace("{move}", "the stick" if Settings.use_touch() else "the left stick")

@@ -33,6 +33,19 @@ static func spell(strokes: Array[Vector2i], s: float) -> String:
 	return out
 
 
+## A line that can be done, for spellings that come from a save file.
+static func valid(code: String) -> bool:
+	return code != "" and code.length() <= 6 and Array(code.split("")).all(func(k: String) -> bool: return WORLDS.has(k)) and fits(code)
+
+
+## How to draw it, seen from the kicking foot.
+static func how(code: String) -> String:
+	var parts: PackedStringArray = []
+	for k in code:
+		parts.append({"o": "circle out", "i": "circle in", "O": "swipe up", "c": "swipe across", "C": "swipe aside"}[k])
+	return "Draw " + ", ".join(parts)
+
+
 static func title(code: String) -> String:
 	if NAMES.has(code):
 		return NAMES[code]
@@ -131,7 +144,7 @@ static func build(code: String, starts := {}, loose := false) -> Dictionary:
 	var wide := [[-0.15, Vector3(0.30, -0.34, 0.10)], [0.08, Vector3(0.39, -0.18, 0.02)], [end, Vector3(0.40, -0.12, 0.08)], [end + 0.2, Vector3(0.30, -0.34, 0.10)]]
 	var out := {"id": StringName("line_" + code), "title": title(code), "category": Trick.Category.AERIAL, "difficulty": clampi(code.length() + 1, 2, 5),
 		"points": int(worth * (1.0 + 0.18 * (code.length() - 1))), "button": "trick", "ball": Trick.Ball.AIR, "meet": Tricks.FOOT, "events": events,
-		"duration": end + BACK, "recover": end + AFTER, "tip": "Drawn on the Trick button.",
+		"duration": end + BACK, "recover": end + AFTER, "draw": how(code), "tip": "A line of your own, all of it in one flight. Which way a circle goes depends on the foot that kicks.",
 		"keys": {"foot": foot, "chest": lean, "hand": wide, "hand2": wide,
 			"pelvis": [[-0.1, Vector3.ZERO, Vector3.ZERO], [0.12, Vector3(-0.03, 0.0, -0.06), Vector3(-0.12, 0, -0.12)], [end, Vector3(-0.02, 0.0, -0.05), Vector3(-0.10, 0, -0.10)], [end + 0.16, Vector3.ZERO, Vector3.ZERO]]}}
 	if not other.is_empty():

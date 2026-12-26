@@ -1,7 +1,7 @@
 extends Screen
 ## All tricks with a live demonstration, the input, mastery, favourites, shortcuts and practice.
 
-const FILTERS: Array[String] = ["All", "Ground", "Juggling", "Aerial", "Flick-ups", "Body & stalls", "Favourites"]
+const FILTERS: Array[String] = ["All", "Ground", "Juggling", "Aerial", "Flick-ups", "Stalls", "Acrobatics", "Yours", "Favourites"]
 
 var _filter := 0
 var _picks: ButtonGroup
@@ -13,7 +13,7 @@ var _demo: TrickDemo
 
 
 func setup(_args: Dictionary) -> void:
-	var body := page("Trickbook", "%d of %d landed, %d mastered" % [Progress.data.tricks.size(), Tricks.all.size(), Progress.mastered_count()])
+	var body := page("Trickbook", "%d of %d landed, %d mastered" % [Progress.landed_count(), Tricks.all.size(), Progress.mastered_count()])
 	var left := Ui.column(body, 12)
 	left.custom_minimum_size.x = 640
 	_tabs = Ui.tabs(left, FILTERS, "All", func(name: String) -> void: _show_filter(FILTERS.find(name)))
@@ -32,12 +32,13 @@ func _show_filter(i: int) -> void:
 	_filter = i
 	_picks = ButtonGroup.new()
 	Ui.clear(_list)
-	for t in Tricks.all:
-		if i in range(1, 6) and t.category != i - 1 or i == 6 and not String(t.id) in Progress.data.favourites:
+	var own := Progress.own_lines()
+	for t: Trick in own if FILTERS[i] == "Yours" else Tricks.all + own if FILTERS[i] == "Favourites" else Tricks.all:
+		if i in range(1, 7) and t.category != i - 1 or FILTERS[i] == "Favourites" and not String(t.id) in Progress.data.favourites:
 			continue
 		_row(t)
 	if _list.get_child_count() == 0:
-		Ui.label(_list, "No favourites yet. Star a trick and it shows up here.", "Muted")
+		Ui.paragraph(_list, "Draw several circles and swipes on Trick while the ball is up. Every new line you land is kept here." if FILTERS[i] == "Yours" else "No favourites yet. Star a trick and it shows up here.", "Muted")
 	elif _trick == null:
 		_select(Tricks.all[0])
 
@@ -84,14 +85,19 @@ func _describe() -> void:
 	var head := Ui.row(_info, 14)
 	Ui.label(head, t.title, "Heading")
 	Pips.add(head, t.difficulty)
-	Ui.label(head, "%s  ·  starts %s  ·  %d points" % [Trick.CATEGORY_NAMES[t.category], "on the ground" if t.ball == Trick.Ball.GROUND else "in the air", t.points], "Muted").size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var about := Ui.label(head, "%s  ·  starts %s  ·  %d points" % [Trick.CATEGORY_NAMES[t.category], "on the ground" if t.ball == Trick.Ball.GROUND else "in the air", t.points], "Muted")
+	about.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL  # a long title takes its place
+	about.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	Ui.paragraph(_info, t.tip, "")
 	var how := Ui.row(_info, 10)
 	Ui.label(how, "Input", "Muted")
 	Ui.label(how, t.input_text(), "Strong", Ui.ACCENT)
 	var landed := int(Progress.data.tricks.get(String(t.id), {}).get("landed", 0))
-	Ui.spacer(how)
-	Ui.label(how, "Unlocks at %s" % Progress.TIERS[t.tier] if not open else "Mastered, landed %d times" % landed if Progress.mastered(t.id) else "Mastery %d%%, landed %d times" % [int(Progress.mastery(t.id) * 100), landed], "Muted")
+	var state := Ui.label(how, "Unlocks at %s" % Progress.TIERS[t.tier] if not open else "Mastered, landed %d times" % landed if Progress.mastered(t.id) else "Mastery %d%%, landed %d times" % [int(Progress.mastery(t.id) * 100), landed], "Muted")
+	state.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	state.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var r := Ui.row(_info, 10)
 	var fav: bool = String(t.id) in Progress.data.favourites
 	var star := Ui.button(r, "Favourite", _toggle_favourite)

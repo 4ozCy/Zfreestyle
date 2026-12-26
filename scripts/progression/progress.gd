@@ -12,7 +12,7 @@ const DEFAULTS := {
 	"version": VERSION, "started": false, "xp": 0, "coins": 60,
 	"challenges": {}, "tricks": {}, "favourites": [], "items": [], "pickups": [],  # golden balls of the city that was here before: 24 of them were the way to the golden one
 	"look": {}, "ball": "classic", "daily": {"date": "", "days": 0}, "cup": {"seats": [], "ties": [], "titles": 0}, "tutorial": 0,
-	"stats": {"goals": 0, "tricks": 0, "touches": 0, "stall_time": 0.0, "best_combo": 0, "best_tricks": 0, "best_juggle": 0, "best_rally": 0, "best_show": 0, "best_multiplier": 1.0, "combos": 0, "play_time": 0.0, "distance": 0.0},
+	"stats": {"goals": 0, "tricks": 0, "touches": 0, "stall_time": 0.0, "best_combo": 0, "best_tricks": 0, "best_juggle": 0, "best_rally": 0, "best_show": 0, "best_multiplier": 1.0, "combos": 0, "play_time": 0.0, "distance": 0.0, "drawn": 0},
 }
 
 const NEW_TRICK := {"landed": 0, "points": 0}
@@ -43,7 +43,9 @@ func reload() -> void:
 	data.xp = maxi(data.xp, 0)
 	data.coins = maxi(data.coins, 0)
 	for id: String in data.tricks.keys():
-		if not Tricks.by_id.has(StringName(id)):  # no longer exists
+		if id.begins_with("line_") and Lines.valid(id.trim_prefix("line_")):
+			Tricks.line(id.trim_prefix("line_"))
+		elif not Tricks.by_id.has(StringName(id)):  # no longer exists
 			data.tricks.erase(id)
 	_repair(data.tricks, NEW_TRICK)
 	_repair(data.challenges, NEW_CHALLENGE)
@@ -188,7 +190,21 @@ func mastered(id: StringName) -> bool:
 
 
 func mastered_count() -> int:
-	return data.tricks.keys().filter(func(id: String) -> bool: return mastered(id)).size()
+	return Tricks.all.filter(func(t: Trick) -> bool: return mastered(t.id)).size()
+
+
+func landed_count() -> int:
+	return Tricks.all.filter(func(t: Trick) -> bool: return data.tricks.has(String(t.id))).size()
+
+
+## Lines without a place in the catalogue that the player has landed, the most valuable first.
+func own_lines() -> Array[Trick]:
+	var out: Array[Trick] = []
+	for id: String in data.tricks:
+		if id.begins_with("line_"):
+			out.append(Tricks.line(id.trim_prefix("line_")))
+	out.sort_custom(func(a: Trick, b: Trick) -> bool: return a.points > b.points)
+	return out
 
 
 # --- challenges ------------------------------------------------------------------------------------

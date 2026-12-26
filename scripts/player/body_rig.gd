@@ -81,6 +81,7 @@ var _jumped: Array[bool] = [false, false]  ## it did in the last one
 var _target: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _slip: Array[Spring] = [Spring.new(), Spring.new()]  ## what is left of the previous motion after such a change
 var _twist: Array[Spring] = [Spring.new(), Spring.new()]
+var _recorded: Array[float] = [1.0, 1.0]  ## how much of each leg is the captured one: its own hinge then says where the knee points, also upside down
 var _knee: Array[float] = [0.0, 0.0]  ## eased knee_out
 var _open: Array[float] = [0.0, 0.0]  ## radians each knee is turned out to stay below the chest
 var _foot_speed: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -240,6 +241,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	if p.look > 0.0:
 		_look(sk, root, p, delta)
 	for i in 2:
+		_recorded[i] = move_toward(_recorded[i], (1.0 - p.stance) * (1.0 - p.foot_weight[i]), delta / 0.15)
 		_knee[i] = lerpf(_knee[i], p.knee_out[i] * p.foot_weight[i], 1.0 - exp(-18.0 * delta))
 	_leg(sk, 0, &"LeftUpperLeg", &"LeftLowerLeg", &"LeftFoot", feet[0], delta)
 	_leg(sk, 1, &"RightUpperLeg", &"RightLowerLeg", &"RightFoot", feet[1], delta)
@@ -367,7 +369,10 @@ func _below_chest(i: int, knee: Vector3, hip: Vector3, down: Vector3, pelvis: Ba
 
 
 func _leg(sk: Skeleton3D, i: int, up: StringName, low: StringName, foot: StringName, f: Transform3D, delta: float) -> void:
-	var hip := sk.get_bone_global_pose(_b[up]).origin
+	var recorded := _recorded[i]
+	var thigh := sk.get_bone_global_pose(_b[up])
+	var hip := thigh.origin
+	var hinge := (thigh.basis * (_rest[up] as Transform3D).basis.inverse()).x
 	var reach := f.origin - hip
 	var easy := THIGH + SHIN - SOFT
 	if reach.length() > easy:
@@ -375,10 +380,10 @@ func _leg(sk: Skeleton3D, i: int, up: StringName, low: StringName, foot: StringN
 	# the knee points where hip and foot agree; carried along with the leg, so it never flips however high the foot goes
 	var pelvis := sk.get_bone_global_pose(_b[&"Hips"]).basis * (_rest[&"Hips"] as Transform3D).basis.inverse()
 	var down := (f.origin - hip).normalized()
-	var pole := (Quaternion(-pelvis.y.normalized(), down) * pelvis.z * 0.6 + down.cross(f.basis.x) * 0.6).normalized()
+	var pole := (Quaternion(-pelvis.y.normalized(), down) * pelvis.z * lerpf(0.6, 0.3, recorded) + down.cross(f.basis.x.lerp(hinge, 0.5 * recorded)) * 0.6).normalized()
 	pole = pole.rotated(down, -SIDE[i] * _knee[i])
 	var knee := _joint(hip, f.origin, THIGH, SHIN, pole)
-	knee = _below_chest(i, knee, hip, down, pelvis, delta)
+	knee = _below_chest(i, knee, hip, down, pelvis, delta).lerp(knee, recorded)
 	var a := (knee - hip)
 	var c := (f.origin - knee)
 	var face := a.normalized() - c.normalized() + pole * 0.05

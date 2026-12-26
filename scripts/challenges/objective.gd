@@ -93,10 +93,11 @@ class Land extends Objective:
 	var ids: Array = []
 	var each := 1
 	var quality := 0
+	var any := false  ## one of them is enough
 	var _count := {}
 
 	func prepare() -> void:
-		goal = ids.size() * each
+		goal = each if any else ids.size() * each
 		if text == "":
 			text = "Land %s%s" % [Objective.names(ids), " × %d" % each if each > 1 else ""]
 

@@ -12,8 +12,8 @@ const TABLE: Array[Dictionary] = [
 			{"do": "gates", "width": 3.0, "text": "Take the ball through the gates", "hint": "Move with {move}. The ball stays at your feet, {sprint} pushes it further ahead.", "points": [Vector3(0, 0, 4), Vector3(-4, 0, -1), Vector3(-2, 0, -7)]},
 			{"do": "land", "ids": [&"toe_flick"], "text": "Flick the ball up", "hint": "Stand still and press {jump}."},
 			{"do": "touches", "goal": 6, "text": "Six touches", "hint": "Press {touch} when the ring closes around the falling ball. Dropped it? {jump} brings it back up."},
-			{"do": "land", "ids": [&"around_the_world"], "hint": "While the ball falls, hold a sideways direction and press {trick} instead of {touch}."},
-			{"do": "hold", "part": &"foot", "goal": 1.5, "text": "Catch the ball on your foot", "hint": "Hold {control} and press {touch} as the ball comes down. Balance with {move}."},
+			{"do": "land", "ids": [&"around_the_world", &"reverse_around_the_world"], "any": true, "text": "Take your leg round the ball", "hint": "While the ball is up, {circle}. Keep up again and it counts."},
+			{"do": "hold", "part": &"foot", "goal": 1.5, "text": "Catch the ball on your foot", "hint": "As the ball comes down, {catch}. Balance with {move}."},
 			{"do": "bank", "points": 60, "text": "Finish a combo under control", "hint": "Keep it up, stall on your foot, then {control} + {touch} sets the ball down gently."}]},
 	# --- A: keep-up endurance ---
 	{"id": &"first_touches", "title": "First Touches", "kind": K.KEEP_UP, "xp": 150, "coins": 40,
