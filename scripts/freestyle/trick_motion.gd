@@ -5,6 +5,7 @@ extends RefCounted
 ## Foot keys: [time, space, position, rotation(toes up, toes out, sole in), shoe point]
 ##   "s" the foot's current footprint    "h" the relaxed standing spot (feet end here)
 ##   "r" root space, y = 0 on the floor  "c" around the contact point    "b" around the live ball
+##   "f" a spot on the floor, seen from where the trick starts           "m" left to the recording
 ## Body keys: [time, position, rotation(pitch, yaw, roll)] for "pelvis", [time, rotation] for "chest",
 ## [time, position(out, up, forward)] for "hand" (working side) and "hand2".
 
@@ -15,22 +16,32 @@ class Frame:
 	var ball := Vector3.ZERO
 	var contact := Vector3.ZERO
 	var stance := Transform3D.IDENTITY
+	var start := Transform3D.IDENTITY
 
 
 static func active(keys: Array, t: float) -> bool:
 	return not keys.is_empty() and t >= keys[0][0] and t <= keys[-1][0]
 
 
+## How much the keys and not the recording lead the foot.
+static func grip(keys: Array, t: float) -> float:
+	var i := _segment(keys, t)
+	var k := smoothstep(keys[i][0], keys[i + 1][0], t)
+	return lerpf(0.0 if keys[i][1] == "m" else 1.0, 0.0 if keys[i + 1][1] == "m" else 1.0, k)
+
+
 static func foot(keys: Array, t: float, f: Frame) -> Transform3D:
 	var i := _segment(keys, t)
-	var a := _foot_key(keys[i], f)
-	var b := _foot_key(keys[i + 1], f)
+	var a := _foot_key(keys[i if keys[i][1] != "m" else i + 1], f)
+	var b := _foot_key(keys[i + 1 if keys[i + 1][1] != "m" else i], f)
 	var ta: float = keys[i][0]
 	var tb: float = keys[i + 1][0]
 	if tb - ta > 5.0:  # an endless last key holds the pose
 		return a
-	var before := _foot_key(keys[maxi(i - 1, 0)], f)
-	var after := _foot_key(keys[mini(i + 2, keys.size() - 1)], f)
+	var first: Array = keys[maxi(i - 1, 0)]
+	var last: Array = keys[mini(i + 2, keys.size() - 1)]
+	var before := _foot_key(first, f) if first[1] != "m" else a
+	var after := _foot_key(last, f) if last[1] != "m" else b
 	var w := _times(keys, i)
 	var pos := _curve(before.origin, a.origin, b.origin, after.origin, w, t - ta)
 	var turn := _curve(BodyRig.turn_between(a.basis, before.basis), Vector3.ZERO, BodyRig.turn_between(a.basis, b.basis), BodyRig.turn_between(a.basis, after.basis), w, t - ta)
@@ -88,6 +99,9 @@ static func _foot_key(k: Array, f: Frame) -> Transform3D:
 			return BodyRig.foot_at(f.contact + pos, rot, patch, f.side)
 		"b":
 			return BodyRig.foot_at(f.ball + pos, rot, patch, f.side)
+		"f":
+			var at := BodyRig.foot_at(pos, rot, &"ankle", f.side)
+			return f.start * at
 		"r":
 			return BodyRig.foot_at(pos, rot, &"ankle", f.side)
 		"h":

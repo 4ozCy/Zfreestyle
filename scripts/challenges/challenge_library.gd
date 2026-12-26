@@ -61,9 +61,9 @@ const TABLE: Array[Dictionary] = [
 			"points": [Vector3(7, 0, -8), Vector3(5.5, 0, -15.5), Vector3(0, 0, -17.5), Vector3(-5.5, 0, -15.5), Vector3(-7, 0, -8), Vector3(-7, 0, 0), Vector3(-7, 0, 8), Vector3(-5.5, 0, 15.5), Vector3(0, 0, 17.5), Vector3(5.5, 0, 15.5), Vector3(7, 0, 8), Vector3(7, 0, 0)]}]},
 	# --- G: ground control ---
 	{"id": &"postage_stamp", "title": "Postage Stamp", "kind": K.GROUND, "xp": 250, "coins": 60,
-		"brief": "Five different ground tricks and the ball never leaves the ring.", "time": 60.0, "area": 4.0, "stages": [{"do": "unique", "goal": 5, "category": Trick.Category.GROUND, "repeats": 3}]},
+		"brief": "Five different ground tricks and the ball never leaves the ring.", "time": 60.0, "area": 5.5, "stages": [{"do": "unique", "goal": 5, "category": Trick.Category.GROUND, "repeats": 3}]},
 	{"id": &"close_quarters", "title": "Close Quarters", "kind": K.GROUND, "xp": 450, "coins": 90, "tier": 1, "after": [&"postage_stamp"],
-		"brief": "A Drag-Back that flows into a Roulette, then an Elastico. Tight.", "time": 75.0, "area": 3.6, "stages": [{"do": "land", "ids": [&"drag_back", &"roulette"], "text": "Drag-Back into Roulette"}, {"do": "land", "ids": [&"elastico", &"la_croqueta"]}]},
+		"brief": "A Drag-Back that flows into a Roulette, then an Elastico. Tight.", "time": 75.0, "area": 5.0, "stages": [{"do": "land", "ids": [&"drag_back", &"roulette"], "text": "Drag-Back into Roulette"}, {"do": "land", "ids": [&"elastico", &"la_croqueta"]}]},
 	# --- H: air control ---
 	{"id": &"no_bounce", "title": "No Bounce", "kind": K.AIR, "xp": 350, "coins": 80, "tier": 1, "after": [&"round_the_clock"],
 		"brief": "The floor is out of bounds. Three aerial tricks in one go.", "no_ground": true, "stages": [{"do": "unique", "goal": 3, "category": Trick.Category.AERIAL, "repeats": 9, "one_combo": true, "text": "3 different aerial tricks before the ball lands"}]},

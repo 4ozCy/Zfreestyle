@@ -77,6 +77,7 @@ func _plan(o: Objective, tier: int) -> void:
 			r.append_array([&"foot_stall", &"ball_roll"])
 	bot.routine = r
 	bot.index = 0
+	bot._home = world.runner.challenge.at
 	bot.set_physics_process(not r.is_empty() and not (o is Objective.Gates or o is Objective.Targets))
 
 

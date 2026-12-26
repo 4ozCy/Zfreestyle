@@ -8,7 +8,7 @@ const EVERY := 0.12  ## seconds between two looks
 const WORTH := 0.5  ## how much better another moment has to be
 const WARP := Vector2(0.75, 1.3)  ## a take is slowed down or sped up this much to match the speed of the body
 const TRAVELS: Array[StringName] = [&"backflip", &"toprock", &"cossack", &"jump_spin", &"high_backflip", &"side_flip", &"butterfly", &"tornado_kick", &"l_kick",
-	&"pirouette", &"handspring", &"cartwheel", &"b_twist", &"split_leap", &"roll"]  ## gestures that move the body as it was recorded
+	&"pirouette", &"handspring", &"cartwheel", &"b_twist", &"split_leap", &"roll", &"cut", &"cross", &"spin", &"check", &"over"]  ## gestures that move the body as it was recorded
 const SOFT := 14.0  ## how fast what is left of the old motion dies away, per second
 
 var frame := 0.0
@@ -33,6 +33,7 @@ var _wait := 0.0
 var _last: PackedFloat32Array = []
 var _rate := 1.0
 var _task := -1
+var _legs: PackedFloat32Array = []  ## see go_on_from
 var _found := -1
 
 
@@ -60,10 +61,17 @@ func travel() -> Vector3:
 	return LIBRARY.speeds[int(frame)] * (Vector3(-1, 1, -1) if mirrored else Vector3.ONE) if clip in TRAVELS else Vector3.ZERO
 
 
-func gesture(id: StringName, loop: bool, flip := false) -> void:
+## `from` = seconds into the recording.
+func gesture(id: StringName, loop: bool, flip := false, from := 0.0) -> void:
 	clip = id
 	loops = loop
-	_switch(LIBRARY.clips[id][0], flip)
+	_switch(LIBRARY.clips[id][0] + from * MotionLibrary.FPS, flip)
+
+
+## Looks for the recorded moment that goes on from these legs, see BodyRig.legs, instead of from the last recorded pose.
+func go_on_from(legs: PackedFloat32Array) -> void:
+	_legs = legs
+	_wait = 0.0
 
 
 func stop_gesture() -> void:
@@ -115,8 +123,11 @@ func _look() -> void:
 	var ask := lib.moments.slice(now * lib.width, (now + 1) * lib.width)
 	for k in want.size():
 		ask[k] = want[k] * lib.scale[k]
+	for k in _legs.size():
+		ask[want.size() + k] = _legs[k] * lib.scale[want.size() + k]
 	var fits: bool = lib.use[i] & kind != 0 and lib.left[i] >= 3
-	var enough := lib.distance(now, ask) - WORTH if fits else INF
+	var enough := lib.distance(now, ask) - WORTH if fits and _legs.is_empty() else INF
+	_legs = []
 	var what := kind
 	_task = WorkerThreadPool.add_task(func() -> void: _found = lib.search(ask, what, enough), true)
 

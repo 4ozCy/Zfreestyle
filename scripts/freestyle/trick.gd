@@ -9,7 +9,8 @@ enum Category { GROUND, JUGGLING, AERIAL, FLICK, BODY, SHOW }
 enum Ball { GROUND, AIR }
 
 const CATEGORY_NAMES: Array[String] = ["Ground", "Juggling", "Aerial", "Flick-ups", "Body & stalls", "Acrobatics"]
-const CLIP_START := 0.07  ## seconds after the kick when the captured movement takes over
+const CLIP_START := 0.07  ## seconds after a kick when the captured movement takes over
+const FOLLOW := 0.09  ## seconds the leg swings on after the last touch of a ground trick, then the body runs after the ball
 
 @export var id: StringName
 @export var title := ""
@@ -41,7 +42,17 @@ const CLIP_START := 0.07  ## seconds after the kick when the captured movement t
 @export var duration := 0.35
 @export var recover := 0.25  ## from here the next action may start
 @export var stall := false  ## ends holding the ball on the body part
-@export var clip: StringName = &""  ## captured movement the whole body does while the ball is up
+@export var clip: StringName = &""  ## captured movement the whole body does, while the ball is up or under a ground trick
+@export var clip_at := 0.0  ## seconds into the trick when it takes over
+@export var clip_from := 0.0  ## seconds into the recording where it starts
+
+var leaves := INF  ## when a ground trick has sent the ball away for good
+var way_out := Vector3.ZERO  ## the last push
+
+
+## The recording or the run after the ball moves the whole body now; authored keys only lead a foot to the ball.
+func is_captured(t: float) -> bool:
+	return clip != &"" and t >= clip_at or t > leaves + FOLLOW
 
 
 func is_basic() -> bool:

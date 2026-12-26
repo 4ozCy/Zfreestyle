@@ -231,6 +231,8 @@ func _play() -> void:
 		routine.assign(tricks[rng.randi() % tricks.size()])
 	routine.append(&"instep_juggle" if together else &"pass")
 	_enter(State.PLAY)
+	var away := (_player.global_position - body.global_position).slide(Vector3.UP).normalized()
+	_side = open_side(body.global_position, away.rotated(Vector3.UP, PI / 2.0), 3.0)
 	bot.start(routine)
 
 
@@ -239,10 +241,12 @@ func _show_off(away: Vector3) -> void:
 	if play.mode == Freestyle.Mode.GROUND and bot.index >= bot.routine.size() and not play.busy() and not play.waiting():
 		bot.index = bot.routine.size() - 1  # did not get to the ball in time: once more
 	play.mate = _player.play if together and bot.index >= bot.routine.size() else null  # once the last touch is on its way
-	var turn := play.mode == Freestyle.Mode.GROUND and not together and bot.index == bot.routine.size() - 1 and absf(angle_difference(body.heading, atan2(away.x, away.z))) > 0.35
+	var next := bot.index if bot.index < bot.routine.size() else 0
+	var way := away if next == bot.routine.size() - 1 else _side  # tricks go across in front of the player, the pass goes to them
+	var turn := play.mode == Freestyle.Mode.GROUND and not together and not play.busy() and Tricks.get_trick(bot.routine[next]).follows.is_empty() and absf(angle_difference(body.heading, atan2(way.x, way.z))) > 0.35
 	bot.set_physics_process(not turn)
-	if turn:  # take the ball round to face them before passing
-		body.wish = away.normalized() * 0.5
+	if turn:  # take the ball round first
+		body.wish = way.normalized() * 0.5
 	if _clock > 15.0 or play.mode == Freestyle.Mode.FREE and (play.ball_distance() > 2.5 or _clock > 1.0) and not play.busy() or _player.play.mode == Freestyle.Mode.GROUND and _player.play.ball_distance() < play.ball_distance():
 		_enter(State.WAIT)  # lost it, or the player took it back
 

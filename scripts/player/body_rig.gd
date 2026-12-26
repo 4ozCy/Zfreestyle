@@ -135,6 +135,18 @@ func release_foot(i: int) -> void:
 	_lock[i] = Vector3.INF
 
 
+## Middle of both soles and how fast they and the body move, in root space, as MotionLibrary.moments has them after the path.
+func legs() -> PackedFloat32Array:
+	var go := get_skeleton().global_basis.inverse() * velocity
+	var out: PackedFloat32Array = []
+	for f in foot_out:
+		var at := f * Vector3(0, -ANKLE, 0.07)
+		out.append_array([at.x, at.y, at.z])
+	for v in _foot_speed + [Vector3.ZERO]:
+		out.append_array([v.x + go.x, v.z + go.z, v.y])
+	return out
+
+
 func _carry_over(i: int, f: Transform3D, delta: float) -> Transform3D:
 	var target := f
 	if _jump[i]:  # one frame straight on, then it is known how fast the new target moves

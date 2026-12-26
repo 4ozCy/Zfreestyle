@@ -190,7 +190,9 @@ CLIPS = {"idle": ("77_02", .1, 7.7), "stretch": ("42_01", 1.9, 9.3), "hands_hips
 MOVES = {"jump_spin": ("75_09", 2.62, 3.55, 2), "cartwheel": ("90_11", 0, 1.0, 2), "side_flip": ("90_08", 2.38, 3.4, 1.55), "tornado_kick": ("90_06", 3.08, 4.2, 1),
          "butterfly": ("87_01", 1.5, 2.95, 1), "b_twist": ("85_02", 4.0, 5.7, 1), "high_backflip": ("88_01", .5, 1.85, 2), "handspring": ("90_14", 4.72, 6.3, 1.3),
          "pirouette": ("88_10", 4.15, 5.3, 2), "l_kick": ("85_14", 10.12, 11.3, 1), "roll": ("90_34", 1.95, 3.5, .8), "split_leap": ("05_08", 2.3, 3.2, 1)}
-CLIPS |= {"balance": ("49_18", 2.0, 8.0)} | MOVES
+# Footwork past a defender: what the body does under a trick with the ball on the ground. The left foot works.
+FEINTS = {"cut": ("78_19", 0, 1.1), "cross": ("78_18", 0, 1.1), "spin": ("78_13", 0, 1.3), "check": ("78_05", 0, 1.1), "over": ("78_34", .75, 2.25)}
+CLIPS |= {"balance": ("49_18", 2.0, 8.0)} | MOVES | FEINTS
 
 
 def build(cmu, xsens, out):
@@ -209,7 +211,7 @@ def build(cmu, xsens, out):
     for name, path, t0, t1, pace, use, parts in takes:
         rot, hips = load(path, t0, t1, pace)
         sole = soles(rot, hips)
-        low = floor_height((soles(*load(path, pace=pace)) if name in MOVES else sole)[..., 1].min((1, 2)))
+        low = floor_height((soles(*load(path, pace=pace)) if name in MOVES or name in FEINTS else sole)[..., 1].min((1, 2)))
         sole[..., 1] -= low
         hips = hips - [0, low, 0]
         at, yaw = root_path(rot, hips, name == "backflip")

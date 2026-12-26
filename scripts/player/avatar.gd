@@ -13,6 +13,7 @@ const LOOPS: Array[StringName] = [&"hands_hips", &"talk", &"listen", &"cheer", &
 @onready var contact: MeshInstance3D = $Contact
 @onready var hair: SpringBoneSimulator3D = $Freestyler/Freestyler/Skeleton3D/Hair
 
+var led := false  ## a trick moves the whole body: a fidget or a celebration that runs out must not stop it
 var motion := MotionPlayer.new()
 var joy := &"cheer"  ## how this one celebrates
 var floor_y := 0.0
@@ -58,7 +59,7 @@ func set_motion(velocity: Vector3, on_floor: bool, guarding := false, path := Pa
 	motion.kind = MotionLibrary.TAKES[&"guard" if guarding else &"any"]
 	_on_floor = on_floor
 	if motion.speed > 0.8 and gesturing() and not motion.clip in MotionPlayer.TRAVELS:
-		stop_gesture()
+		motion.stop_gesture()
 	if path.is_empty():
 		for i in 3:
 			var t: float = MotionPlayer.LIBRARY.horizon[i]
@@ -68,6 +69,11 @@ func set_motion(velocity: Vector3, on_floor: bool, guarding := false, path := Pa
 			motion.want[7 + i * 2] = 1.0
 	else:
 		motion.want = path.duplicate()
+
+
+## The recording goes on from how the legs are now, after they were led by a trick.
+func take_over() -> void:
+	motion.go_on_from(rig.legs())
 
 
 func _process(delta: float) -> void:
@@ -117,9 +123,9 @@ func _place_arms(delta: float) -> void:
 
 
 ## Plays a captured scene once, or over and over until stop_gesture, instead of the movement.
-func gesture(clip: StringName, mirrored := false) -> void:
+func gesture(clip: StringName, mirrored := false, from := 0.0) -> void:
 	_arms = clip
-	motion.gesture(&"idle" if clip in [&"hands_hips", &"trophy"] else clip, clip in LOOPS, mirrored)
+	motion.gesture(&"idle" if clip in [&"hands_hips", &"trophy"] else clip, clip in LOOPS, mirrored, from)
 	if clip == &"trophy" and _trophy == null:
 		_trophy = Trophy.new()
 		rig.get_skeleton().add_child(_trophy)
@@ -140,7 +146,8 @@ func celebrate(trophy := false) -> void:
 
 
 func stop_gesture() -> void:
-	motion.stop_gesture()
+	if not led:
+		motion.stop_gesture()
 
 
 func gesturing() -> bool:

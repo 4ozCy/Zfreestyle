@@ -99,8 +99,9 @@ func _ground(play: Freestyle) -> void:
 		play.perform(&"toe_flick")
 	else:
 		var home := (_home - body.global_position).slide(Vector3.UP)
-		if home.length() > 1.5 and body.ball.linear_velocity.length() < 0.5 and trick.follows.is_empty():
-			body.heading = atan2(home.x, home.z)
+		if home.length() > 1.5 and trick.follows.is_empty() and trick.id not in Freestyle.KICKS and body.global_basis.z.angle_to(home) > 0.6:  # dribble round, the tricks travel
+			body.wish = home.normalized()
+			return
 		play.perform(trick.id)
 		_advance()
 	_wait = 0.25

@@ -38,6 +38,9 @@ const PACE := 2.0  ## metres per second a held direction carries the ball along 
 const RUN := 3.1  ## the same with Run
 const TURN := 2.2  ## radians per second the body turns towards the held direction meanwhile
 const STEER := 1.2  ## radians the stick can bend the way out of a ground trick
+const STEP_IN := 0.25  ## seconds in which a recorded ground trick gets the feet right to the ball
+const PUSH_OFF := 0.05  ## seconds before the last touch at which the body starts to go
+const EXIT := 3.0  ## metres per second the body runs after a ball it has sent on its way
 const ASIDE := 0.8  ## metres a touch drawn to the side goes there
 const SOON := 0.30  ## seconds before the contact at which a drawn move begins
 const LIFTED: Array[float] = [0.10, 0.22]  ## seconds between lifting the thumb and the contact: perfect, great
@@ -93,6 +96,10 @@ var _fired: Array[bool] = []
 var _done := false
 var _facing := Basis.IDENTITY
 var _heading0 := 0.0
+var _start := Vector3.ZERO  ## where the body would have to start for the ball to lie just right
+var _swerve := 0.0  ## radians a recorded way out still has to turn to where the stick points
+var _gap := Vector3.ZERO  ## from the body to _start when the trick began
+var exit := Vector3.ZERO  ## where the body runs by itself after a ball it has sent on its way, metres per second
 var _roll_from := {}
 var _pushed := false
 var _pending: Trick
@@ -151,7 +158,7 @@ func sketch(button: String, control := false) -> void:
 	_lifted = 99.0
 	if button == "touch" and cur and cur.is_basic():
 		return
-	if cur and cur.button == button and (t < 0.06 if cur.ball == Trick.Ball.AIR else t < 0.2 and not _pushed):
+	if cur and cur.button == button and (t < 0.06 if cur.ball == Trick.Ball.AIR else t < 0.2 and not _fired.has(true)):
 		cur = null
 	_open_sheet(button, control)
 
@@ -276,11 +283,11 @@ func ball_distance() -> float:
 # --- main step, called by the body every physics frame ----------------------------------------
 func step(delta: float) -> void:
 	root_motion = Vector3.INF
+	exit = Vector3.ZERO
 	since_previous += delta
 	_lifted += delta if _lifted < 99.0 else 0.0
-	if _clip != &"" and mode != Mode.STALL and (cur == null or cur.clip != _clip):
-		body.avatar.stop_gesture()
-		_clip = &""
+	if mode != Mode.STALL and (cur == null or cur.clip != _clip):
+		_let_go()
 	if not combo.is_empty():
 		combo.duration += delta
 	if charge >= 0.0:
@@ -317,7 +324,7 @@ func step(delta: float) -> void:
 			if cur == null:
 				_control(delta)
 		Mode.AIR:
-			if root_motion == Vector3.INF:
+			if root_motion == Vector3.INF and exit == Vector3.ZERO:
 				_chase()
 		Mode.STALL:
 			_hold(delta)
@@ -732,7 +739,15 @@ func _approach(trick: Trick, foot: int, limit: float) -> void:
 
 
 # --- running a trick --------------------------------------------------------------------------------
+func _let_go() -> void:
+	if _clip != &"":
+		body.avatar.led = false
+		body.avatar.stop_gesture()
+		_clip = &""
+
+
 func _begin(trick: Trick, start: float, foot: int) -> void:
+	_let_go()
 	cur = trick
 	t = start
 	side = foot
@@ -748,6 +763,11 @@ func _begin(trick: Trick, start: float, foot: int) -> void:
 	_fired.resize(trick.events.size())
 	_facing = body.global_basis
 	_heading0 = body.heading
+	_start = body.global_position + (body.ball.global_position - _meet_point(trick, foot)).slide(Vector3.UP)
+	_gap = _start - body.global_position
+	if not trick.follows.is_empty() and trick.clip == &"":  # still rolling off from the trick before
+		body.ball.linear_velocity *= 0.4
+	_swerve = 0.0
 	trick_started.emit(trick)
 
 
@@ -764,7 +784,14 @@ func _run(delta: float) -> void:
 			t = minf(t + delta * 1.5, 0.0)
 		if not _pushed and body.aim != Vector3.ZERO:
 			body.heading = rotate_toward(body.heading, atan2(body.aim.x, body.aim.z), 11.0 * delta)
-	if trick.ball == Trick.Ball.GROUND and mode != Mode.AIR and not trick.stall:
+	if trick.clip and t >= trick.clip_at:
+		pass
+	elif t > trick.leaves - PUSH_OFF:
+		if body.wish == Vector3.ZERO:
+			exit = _mirror(trick.way_out).limit_length(EXIT)
+		if t > trick.leaves + Trick.FOLLOW and t - delta <= trick.leaves + Trick.FOLLOW:
+			body.avatar.take_over()
+	elif trick.ball == Trick.Ball.GROUND and mode != Mode.AIR and not trick.stall:
 		if not _pushed:
 			_approach(trick, side, 7.0 if trick.id in KICKS else 4.5)
 		else:
@@ -772,13 +799,18 @@ func _run(delta: float) -> void:
 			if trick.id == &"strike" and body.wish == Vector3.ZERO:  # the swing takes the body along
 				root_motion = body.global_basis.z * lerpf(0.9, 0.0, t / trick.duration)
 			root_accel = 14.0
-	if trick.clip and t >= Trick.CLIP_START:
+	if trick.clip and t >= trick.clip_at:
 		if _clip != trick.clip:
 			_clip = trick.clip
-			body.avatar.gesture(_clip, side == 1)
+			body.avatar.led = true
+			body.avatar.gesture(_clip, side == 1, trick.clip_from)
 		var go := body.avatar.motion.travel()
-		body.heading = wrapf(body.heading + go.z * delta, -PI, PI)
+		var turn := _swerve * minf(9.0 * delta, 1.0)
+		_swerve -= turn
+		body.heading = wrapf(body.heading + go.z * delta + turn, -PI, PI)
 		root_motion = Basis(Vector3.UP, body.heading) * Vector3(go.x, 0, go.y)
+		if trick.ball == Trick.Ball.GROUND and trick.clip_at == 0.0:
+			root_motion += _step_in()
 		root_accel = 60.0
 	for i in trick.events.size():
 		var e := trick.events[i]
@@ -799,6 +831,17 @@ func _run(delta: float) -> void:
 			_follow = 1.2
 
 
+## The first steps make up for a ball that lay a bit off.
+func _step_in() -> Vector3:
+	var u := clampf(t / STEP_IN, 0.0, 1.0)
+	return _gap * 6.0 * u * (1.0 - u) / STEP_IN
+
+
+## The body as it would have stood at the start with the ball in exactly the right place.
+func start_frame() -> Transform3D:
+	return Transform3D(_facing, _start)
+
+
 func _mirror(v: Vector3) -> Vector3:
 	return _facing * (v * Vector3(SIDE[side], 1, 1))
 
@@ -814,11 +857,15 @@ func _sustain(i: int, e: Dictionary) -> void:
 				at.y = body.ball.global_position.y
 			body.ball.guide(at, v, 0.5)
 			_pushed = true
-			root_motion = body.wish * 0.0
-			root_accel = 16.0
+			if not cur.clip or t < cur.clip_at:
+				root_motion = Vector3.ZERO
+				root_accel = 16.0
 		"slide":
 			root_motion = _mirror(e.v)
 			root_accel = 30.0
+			if cur.ball == Trick.Ball.GROUND and e.t == 0.0:
+				root_motion += _step_in()
+				root_accel = 60.0
 		"turn":
 			var k := smoothstep(e.t, e.until - 0.02, t)
 			body.heading = _heading0 + deg_to_rad(lerpf(e.get("from", 0.0), e.yaw, k)) * SIDE[side]
@@ -844,10 +891,14 @@ func _fire(e: Dictionary, i: int) -> void:
 				mate.receive()
 				passed.emit()
 		"push":
-			var v := _steer(_mirror(e.v)) * ball.touch_strength + body.velocity.slide(Vector3.UP) * 0.35
+			var way := _steer(_mirror(e.v))
+			var v := way * ball.touch_strength + body.velocity.slide(Vector3.UP) * 0.35
+			_swerve += _mirror(e.v).signed_angle_to(way, Vector3.UP)
 			ball.kick(v, &"foot", Vector3.UP.cross(v) / Football.RADIUS)
 			_pushed = true
 			mode = Mode.GROUND
+		"swerve":
+			_swerve += deg_to_rad(e.yaw) * SIDE[side]
 		"catch":
 			if not _reachable():
 				trick_failed.emit(cur, "Out of reach")
@@ -990,7 +1041,8 @@ func _chase() -> void:
 		at = Vector4(ball.global_position.x, 0, ball.global_position.z, 0.12)
 	var goal := Vector3(at.x, 0, at.z) - body.global_basis * (meet * Vector3(SIDE[foot], 0, 1))
 	var gap := (goal - body.global_position).slide(Vector3.UP)
-	root_motion = Vector3.ZERO if gap.length() < 0.03 else (gap / maxf(at.w * 0.7, 0.09)).limit_length(maxf(STEP_SPEED[assist], _pace() * 1.4 * body.wish.length()))
+	var overhead := not before and ball.height() > 1.4 and body.global_basis.z.dot(ball.global_position - body.global_position) < 0.35  # from behind: let it come past the face first
+	root_motion = Vector3.ZERO if gap.length() < 0.03 else (gap / maxf(at.w * (1.3 if overhead else 0.7), 0.09)).limit_length(maxf(STEP_SPEED[assist], _pace() * 1.4 * body.wish.length()))
 	root_accel = 22.0
 
 
@@ -1025,6 +1077,7 @@ func _catch() -> void:
 		touched.emit(stall_part, side, quality)
 	if stall_part in [&"foot", &"thigh"] and _clip == &"":  # on one leg, the way somebody really stands on one
 		_clip = &"balance"
+		body.avatar.led = true
 		body.avatar.gesture(_clip, side == 0)
 	_land_pending()
 

@@ -209,8 +209,7 @@ func test_ground_tricks_go_where_the_stick_points() -> void:
 		p.play.perform(&"stepover", 1)
 		await until(func() -> bool: return p.play.cur != null, 1.0)
 		p.wish = Vector3(x, 0, 0.3) if x != 0.0 else Vector3.ZERO
-		await until(func() -> bool: return p.play._pushed, 1.0)
-		await seconds(0.05)
+		await until(func() -> bool: return p.play.cur == null or p.play.t > p.play.cur.leaves + 0.05, 1.5)
 		ways.append(p.ball.linear_velocity)
 	check(ways[0].x < ways[1].x - 0.4 or ways[2].x > ways[1].x + 0.4, "%s" % [ways])
 	check(ways[2].x > ways[0].x + 1.0, "left and right differ: %s" % [ways])

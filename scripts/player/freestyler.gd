@@ -92,7 +92,7 @@ func _physics_process(delta: float) -> void:
 		if wish.length() > 0.3 and avatar.motion.contact != [false, false]:
 			avatar.stop_gesture()
 	else:
-		_goal = wish * target_speed()
+		_goal = wish * target_speed() if play.exit == Vector3.ZERO else play.exit
 		_rate = minf(quickness, strength * exp(1.0) / maxf(flat.distance_to(_goal), 0.01))
 		if on_floor:
 			var j := _push + (flat - _goal) * _rate

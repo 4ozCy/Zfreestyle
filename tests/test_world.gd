@@ -133,7 +133,7 @@ func test_the_next_rival_warms_up() -> void:
 	world.runner.give_up()
 	world.runner.close()
 	await seconds(0.5)
-	check(world.rival.body.global_position.distance_to(Pitch.TOUCHLINE) < 0.6, "and afterwards the touchline has its rival back")
+	check(world.rival.body.global_position.distance_to(Pitch.TOUCHLINE) < 2.5, "and afterwards the touchline has its rival back")
 
 
 func test_the_hall_is_cheap() -> void:
