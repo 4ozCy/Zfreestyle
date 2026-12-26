@@ -9,7 +9,9 @@ const PITCH_MAX := 1.15
 const FAR := 7.5
 const RADIUS := 0.22
 const REST_PITCH := 0.30  ## high enough to see the ball past the legs
-const SIDE_VIEW := 1.15  ## radians around the body from which the ball stays visible while juggling
+const FRONT := 2.15  ## radians round from the back while juggling: the face, the chest and the ball in front of it
+const BESIDE := 1.15  ## the same with a partner to show as well
+const LENS := 50.0  ## degrees, long enough that people do not bend at the edges
 const ASIDE := 0.55  ## radians between the line to somebody else and the body standing around there
 const SHOULDER := 0.34  ## metres the body stands left of the centre while walking
 
@@ -103,7 +105,7 @@ func _physics_process(_delta: float) -> void:
 ## Metres free for the camera on one side of the body.
 func _room(who: Freestyler, side: float) -> float:
 	_query.transform = Transform3D(Basis.IDENTITY, who.global_position + Vector3.UP * 0.8)
-	_query.motion = Basis(Vector3.UP, who.heading + PI + side * SIDE_VIEW).z * FAR
+	_query.motion = Basis(Vector3.UP, who.heading + PI + side * BESIDE).z * FAR
 	return get_world_3d().direct_space_state.cast_motion(_query)[0] * FAR
 
 
@@ -135,14 +137,15 @@ func _process(delta: float) -> void:
 	_focus.y = lerpf(_focus.y, target.y, 1.0 - exp((-5.0 if who.is_on_floor() else -9.0) * delta))
 
 	var behind := angle_difference(yaw, who.heading + PI)
-	if juggling and _side == 0.0 and _idle > 0.4 and (_framing < 0.05 or play.mate):
+	if juggling and _side == 0.0 and _idle > 0.8:
 		_side = 1.0 if behind < 0.0 else -1.0
 		if play.mate and _room(who, -_side) > _room(who, _side) + 0.5:
 			_side = -_side
 	elif not juggling:
 		_side = 0.0
-	if _side != 0.0 and absf(behind) < SIDE_VIEW:
-		yaw += _side * (SIDE_VIEW + 0.05 - absf(behind)) * (1.0 - exp(-2.6 * delta))
+	var round := BESIDE if play.mate else FRONT
+	if _side != 0.0 and absf(behind) < round:
+		yaw += _side * (round + 0.05 - absf(behind)) * (1.0 - exp(-2.2 * delta))
 	if guest:  # whoever is waiting does not stand in the picture
 		var line := body.global_position - guest.global_position
 		var off := angle_difference(atan2(line.x, line.z), yaw)
@@ -159,8 +162,8 @@ func _process(delta: float) -> void:
 	elif Settings.values.recenter and _idle > 1.6 and speed > 2.0 and not juggling:
 		if absf(behind) < 2.4:  # running toward the camera should not spin it around
 			yaw += behind * delta * 0.7
-	var p := pitch
-	var want := maxf(distance, 5.4) if along != INF else lerpf(distance, clampf(distance, 2.8, 3.6) if play.mate == null else maxf(distance, 4.4), k)
+	var p := lerpf(pitch, 0.14, k) if _side != 0.0 else pitch
+	var want := maxf(distance, 6.2) if along != INF else lerpf(distance, clampf(distance, 2.8, 3.4) if play.mate == null else maxf(distance, 5.2), k)
 	var view_yaw := yaw
 	if not _shot.is_empty():
 		_shot_time += delta
@@ -183,7 +186,7 @@ func _process(delta: float) -> void:
 	# pull in at once when something is in the way, ease back out
 	d = d if d < current else lerpf(current, d, 1.0 - exp(-6.0 * delta))
 	global_position = _focus + basis.z * clampf(d, 0.6, FAR)
-	fov = lerpf(fov, 62.0 + clampf(speed - 4.0, 0.0, 2.0) * 2.5 * float(Settings.values.camera_motion) - 4.0 * k - 7.0 * minf(play.charge, 0.8), 1.0 - exp(-4.0 * delta))
+	fov = lerpf(fov, LENS + clampf(speed - 4.0, 0.0, 2.0) * 2.5 * float(Settings.values.camera_motion) - 7.0 * minf(play.charge, 0.8), 1.0 - exp(-4.0 * delta))
 	trauma = maxf(trauma - delta * 1.8, 0.0)
 	var shake := trauma * trauma * 0.25
 	h_offset = SHOULDER * (1.0 - k) * clampf(d / 3.0, 0.0, 1.0) + _noise.get_noise_2d(_clock * 40.0, 0.0) * shake

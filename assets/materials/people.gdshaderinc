@@ -10,6 +10,7 @@ instance uniform vec3 swing : instance_index(1) = vec3(0.0); // how far loose cl
 
 const int TOP = 4;
 const vec3 AIR = vec3(0.05, 0.07, 0.10); // of the hall, on the edges
+const vec3 BACKLIGHT_COLOR = vec3(0.62, 0.70, 0.80); // of the lamps behind whoever is looked at
 const vec4 BACK = vec4(0.28483, 0.14771, 32.544, 15.198); // middle of the back and digits per sheet, printed by the builder
 const vec2 DIGIT = vec2(64.0, 96.0) / 2048.0;
 

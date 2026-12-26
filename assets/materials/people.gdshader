@@ -12,6 +12,7 @@ void fragment() {
 	ROUGHNESS = rough;
 	NORMAL_MAP = slot > 1 ? texture(folds, UV).xyz : vec3(0.5, 0.5, 1.0);
 	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	EMISSION = (AIR + color * 0.10) * rim * rim * rim * 1.6;
-	AO = 0.78 + 0.22 * (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	EMISSION = (AIR + color * 0.10 + BACKLIGHT_COLOR * (color + 0.15) * smoothstep(-0.1, 0.7, up)) * rim * rim * rim * 1.6;
+	AO = 0.70 + 0.30 * up;
 }

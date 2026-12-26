@@ -14,8 +14,9 @@ const BENCH := 0.40
 ## Discs on the sheet that covers the far goal for shooting practice: x, y, z, radius.
 const TARGETS := [[-1.0, 0.5, -19.94, 0.4], [0.0, 1.5, -19.94, 0.4], [1.0, 0.5, -19.94, 0.4], [-1.0, 1.5, -19.94, 0.4], [0.0, 0.5, -19.94, 0.4], [1.0, 1.5, -19.94, 0.4]]
 
-const COURT := Color("2f7484")
-const AREA := Color("286675")
+const COURT := Color("2b7389")
+const AREA := Color("215f74")
+const EMBLEM := Color("3b88a0")
 const APRON := Color("b65a3c")
 const LINE := Color("f2f4f1")
 const WALL := Color("34475a")
@@ -51,6 +52,7 @@ func _ready() -> void:
 	_wall(Vector3.UP * (HALL.y + 0.5), Vector3(60, 1, 80), 0.0, _netting)
 	add_child(floor_)
 	_floor()
+	_emblem()
 	_markings()
 	for z: float in [-1.0, 1.0]:
 		_goal(z * SIZE.y / 2.0, GOAL, PALE, RED)
@@ -104,7 +106,7 @@ func _light(at: Vector3) -> float:
 		sum += 1.0 / (1.0 + Vector2(at.x, at.z).distance_squared_to(l) / 26.0)
 	var out := maxf(absf(at.x) - SIZE.x / 2.0 - ROOM, absf(at.z) - SIZE.y / 2.0 - ROOM)
 	var shade := 1.0 - 0.24 * smoothstep(-1.1, 0.0, out) * (1.0 - smoothstep(0.0, 0.3, at.y))
-	return clampf(0.56 + sum * 0.24, 0.0, 1.0) * shade * (1.0 - 0.5 * smoothstep(0.1, 5.0, out)) * (1.0 - 0.8 * smoothstep(2.5, HALL.y, at.y))
+	return clampf(0.34 + sum * 0.28, 0.0, 1.0) * shade * (1.0 - 0.5 * smoothstep(0.1, 5.0, out)) * (1.0 - 0.8 * smoothstep(2.5, HALL.y, at.y))
 
 
 func _floor() -> void:
@@ -123,6 +125,22 @@ func _tile(corners: Array[Vector2], color: Color, y := 0.0) -> void:
 		var at := _on(corners[i], y)
 		_ground.set_color(_lit(color, _light(at)))
 		_ground.add_vertex(at)
+
+
+## The ball of the logo, painted into the centre circle.
+func _emblem() -> void:
+	var disc := _arc(Vector2.ZERO, 3.0, 0.0, TAU, 96)
+	var out := _arc(Vector2.ZERO, 2.3, 0.0, TAU, 60)
+	var inner := _arc(Vector2.ZERO, 0.95, PI / 2.0, PI / 2.0 + TAU, 5)
+	for i in 96:
+		_tile([disc[i], disc[i + 1], Vector2.ZERO, Vector2.ZERO], AREA, 0.003)
+	for i in 60:
+		_tile([out[i], out[i + 1], Vector2.ZERO, Vector2.ZERO], EMBLEM, 0.005)
+	for i in 5:
+		_tile([inner[i], inner[i + 1], Vector2.ZERO, Vector2.ZERO], AREA, 0.007)
+		var way := inner[i].normalized()
+		var side := way.orthogonal() * 0.13
+		_tile([inner[i] - side, inner[i] + side, way * 2.31 + side, way * 2.31 - side], AREA, 0.007)
 
 
 func _markings() -> void:
@@ -257,7 +275,7 @@ func _stand(turn: float, length: float) -> void:
 				continue  # stairs
 			var at := t * Vector3(x + 0.1, y, (i - (seats - 1) / 2.0) * SEAT)
 			var who := rng.randi() % 15 if rng.randf() < FULL else 15
-			var data := Color(who / 15.0, rng.randf(), (0.86 - 0.085 * row) * rng.randf_range(0.88, 1.0))
+			var data := Color(who / 15.0, rng.randf(), (0.66 - 0.075 * row) * rng.randf_range(0.88, 1.0))
 			for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
 				_people.set_color(data)
 				_people.set_uv(corner)
