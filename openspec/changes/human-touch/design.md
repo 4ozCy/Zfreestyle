@@ -6,7 +6,8 @@ See proposal.md for why. What matters for the approach:
 
 - One runner plays everything. `Freestyle` has a clock `t` whose 0 is the contact, keys and events are written against that clock, and `_launch()` computes a flight that comes down at a given spot. `TrickPose` turns the state into a body pose every drawn frame, and `BodyRig` handles weight, balance and joints on top (0.13.0).
 - `_launch()` already scatters the landing spot by quality (`SPREAD`: 26, 13, 6, 2 cm), but the height never depends on anything except the held button.
-- The body moves only about 2 cm between touches even with loose timing, less than that scatter suggests. Why is not known yet and has to be found first (task 1.2).
+- The body moves only about 2 cm between touches on average even with loose timing. The cause (task 1.2): nothing holds it back, the scatter is simply small. It is even over the whole disc, so a great touch comes down 4 cm off on average and a good one 7 cm, and the first 3 cm are ignored. A larger scatter is all it needs.
+- Flights last a whole number of physics steps, on purpose: the ball is then exactly at the foot in the step of the contact. Heights therefore come in steps of about 3 cm. Exact flight times were tried and put the boot up to 9 cm off the ball.
 - `Freestyle.rng` is seeded per figure, so tests can repeat a run exactly.
 - There is no free motion capture of ball juggling. The torso and arms under keep-ups already come from other captures; the legs are keyed by hand. This change cannot be solved by swapping in recordings.
 
@@ -36,10 +37,11 @@ A person's rhythm drifts; it is not a dice roll per touch. Tempo and the pose of
 
 - *Alternative, independent random values:* reads as jitter, and can put two extremes side by side.
 
-### 3. Height comes from the state of the button at the contact, then once more shortly after
-Released before the contact is low, held is normal, and still held about 0.1 s after the contact lifts the ball to high. Bending a touch just after the contact exists already for drawn strokes (`_launch(..., true)`), so the same path is used.
+### 3. Height comes from how long the button was down, and a hold lifts the ball with the foot
+At the contact a finished press is known in full: 0.05 s is low, 0.13 s and more is normal, with a smooth way between, and the ball gets all of its speed there. A button that is still down starts from normal and takes the ball higher during the next 0.12 s, while the boot goes up under it. There is no edge at which one frame more or less changes the height much, which matters because an ordinary tap ends almost exactly at the contact.
 
-- *Alternative, measuring how long it was held before the contact:* the ideal press is only 0.1 s before the contact, too short to tell three heights apart.
+- *Alternative, low before the contact and normal after it (first plan):* an ordinary tap would have flipped between the two by chance.
+- *Alternative, always starting low and lifting for as long as the button is down:* tried. A held ball gained half its speed 77 cm away from the boot and seemed to float.
 - *Alternative, separate buttons:* more on the screen, and nobody asked for it.
 
 Only a real press has this meaning. `perform()`, which the bot, rivals and trickbook use, and passes to a partner keep the normal height.

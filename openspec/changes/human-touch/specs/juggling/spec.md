@@ -39,17 +39,22 @@ The quality of a touch SHALL decide how far the ball comes down from the comfort
 How long the touch button is held SHALL choose between a low, a normal and a high keep-up.
 
 #### Scenario: Quick tap
-- **WHEN** the touch button is let go before the foot meets the ball
+- **WHEN** the touch button is pressed in time and let go within 0.07 s
 - **THEN** the ball rises 35 to 50 cm above the contact
 - **AND** the next touch comes at least 0.1 s sooner than after a normal one
 
 #### Scenario: Normal press
-- **WHEN** the button is still held as the foot meets the ball and let go right after
+- **WHEN** the touch button is pressed in time and let go after about 0.1 s, as the foot meets the ball
 - **THEN** the ball rises about 60 cm above the contact, as it did before this change
 
 #### Scenario: Held press
 - **WHEN** the button stays held through the touch
 - **THEN** the ball rises at least 1.2 m above the contact
+- **AND** the foot goes up with the ball for as long as it gains speed
+
+#### Scenario: Somewhere in between
+- **WHEN** a press lasts one sixtieth of a second longer than another one
+- **THEN** the ball rises less than 20 cm higher
 
 ### Requirement: Other ways to play keep their height
 Keep-ups that no finger has pressed, and passes in a keepy uppy with somebody else, SHALL keep a normal height whatever button is held.

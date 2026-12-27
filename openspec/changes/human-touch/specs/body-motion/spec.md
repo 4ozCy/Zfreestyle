@@ -11,7 +11,7 @@ While the ball is kept up, the body SHALL keep moving between two touches: weigh
 
 #### Scenario: Standing keep-ups
 - **WHEN** the ball is kept up on the spot with perfect timing
-- **THEN** the hips travel at least 3 cm between every two touches
+- **THEN** the hips travel at least 3 cm while the ball is in the air and no foot is working
 - **AND** at the same moment of 30 touches with one foot the hips are on average at least 1 cm and the hands at least 4 cm from their mean position
 
 ### Requirement: Feet adjust with steps
