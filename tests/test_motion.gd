@@ -185,3 +185,46 @@ func test_nobody_leaves_with_a_search_still_running() -> void:  # that crashed G
 	check(motion._task >= 0, "a search is on its way")
 	p.free()
 	check(motion._task == -1, "it is over when the body goes")
+
+
+## The body has weight: the hips do not jump about, no ankle folds over and no hand goes through a leg.
+func test_the_body_minds_itself() -> void:
+	floor_box()
+	var skills: Array[StringName] = [&"stepover", &"la_croqueta", &"scissors", &"around_the_world", &"side_volley", &"cruyff_turn"]
+	var seen := {}
+	for k in skills.size():
+		var p := new_player(Vector3(k * 10 - 25, 0, 0), k + 1)
+		bot(p, [skills[k]])
+		var rig := p.avatar.rig
+		var sk := rig.get_skeleton()
+		var last: Array[Vector3] = []
+		var s := {"pushes": [], "bent": 0, "through": 0, "frames": 0}
+		seen[skills[k]] = s
+		rig.modification_processed.connect(func() -> void:
+			var root := sk.get_global_transform_interpolated()
+			last.append(root * sk.get_bone_global_pose(sk.find_bone("Hips")).origin)
+			if last.size() > 3:
+				last.pop_front()
+			if last.size() == 3:
+				s.pushes.append((last[2] - last[1] * 2.0 + last[0]).slide(Vector3.UP).length() * 3600.0)
+			s.frames += 1
+			for i in 2:
+				var side: String = ["Left", "Right"][i]
+				var knee := sk.get_bone_global_pose(sk.find_bone(side + "LowerLeg")).origin
+				var hip := sk.get_bone_global_pose(sk.find_bone(side + "UpperLeg")).origin
+				var bone := sk.find_bone(side + "Foot")
+				var foot := sk.get_bone_global_pose(bone)
+				foot.basis = foot.basis.orthonormalized() * sk.get_bone_global_rest(bone).basis.orthonormalized().inverse()
+				var shin := foot.basis.inverse() * (knee - foot.origin).normalized()
+				s.bent += int(absf(shin.x) > BodyRig.ROLL + 0.2 or shin.z > BodyRig.TOE_UP + 0.2 or shin.z < -BodyRig.TOE_DOWN - 0.12)
+				for hand: String in ["LeftHand", "RightHand"]:
+					var palm := sk.get_bone_global_pose(sk.find_bone(hand)).origin
+					s.through += int(Geometry3D.get_closest_point_to_segment(palm, hip, knee).distance_to(palm) < 0.07))
+	await seconds(8)
+	for id: StringName in seen:
+		var s: Dictionary = seen[id]
+		s.pushes.sort()
+		var push: float = s.pushes[int(s.pushes.size() * 0.95)]
+		check(push < 50.0, "%s: something pulls the hips with %.0f m/s²" % [id, push])
+		check(s.bent < s.frames * 0.05, "%s: an ankle is over its limit in %d of %d pictures" % [id, s.bent, s.frames])
+		check(s.through < s.frames * 0.02, "%s: a hand is in a leg in %d of %d pictures" % [id, s.through, s.frames])

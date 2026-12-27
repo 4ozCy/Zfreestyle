@@ -93,6 +93,46 @@ func test_leaving_and_challenges_end_it() -> void:
 
 
 ## A combo worth about that many points, without playing it.
+## Somebody comes running at them: they step aside, look, and go back. Turning round takes steps.
+func test_people_mind_the_player() -> void:
+	await _open(6.0)
+	person.set_distance(4.0, true)
+	var way := (home - world.player.global_position).slide(Vector3.UP).normalized()
+	var closest := INF
+	var aside := 0.0
+	world.player.wish = way
+	for i in 150:
+		await get_tree().physics_frame
+		aside = maxf(aside, person.global_position.distance_to(home))
+		closest = minf(closest, (person.global_position - world.player.global_position).slide(Vector3.UP).length())
+	check(aside > 0.3 and aside < Bystander.ASIDE + 0.1, "they give way, %.2f m" % aside)
+	check(closest > 0.5, "nobody is run over, %.2f m between them" % closest)
+	world.player.recover(Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 0)))
+	world.player.wish = Vector3.ZERO
+	await seconds(5.0)
+	check(person.global_position.distance_to(home) < 0.05, "and come back, %.2f m off" % person.global_position.distance_to(home))
+
+	person.set_distance(4.0, true)
+	var fastest := 0.0
+	var slid := 0.0
+	var feet: Array[Vector3] = [Vector3.INF, Vector3.INF]
+	var before := person._heading
+	person._person.yaw = wrapf(before + PI * 0.9, -PI, PI)
+	person._watching = 0.0
+	for i in 200:
+		var was := person._heading
+		await get_tree().physics_frame
+		person.avatar.rig.active = true
+		fastest = maxf(fastest, absf(angle_difference(was, person._heading)) * 60.0)
+		for k in 2:
+			var at := person.avatar.rig.foot_world[k]
+			if at.y < BodyRig.ANKLE + 0.01 and feet[k].y < BodyRig.ANKLE + 0.01:
+				slid += at.distance_to(feet[k]) * 0.5
+			feet[k] = at
+	check(absf(angle_difference(person._heading, person._person.yaw)) < 0.3, "they turned round")
+	check(fastest < 5.0 and slid / 200.0 * 60.0 < 0.25, "with steps, not on a turntable (%.1f rad/s, feet on the floor slide %.2f m/s)" % [fastest, slid / 200.0 * 60.0])
+
+
 func _combo(points: int) -> Combo:
 	var c := Combo.new()
 	c.base = points / 2.0

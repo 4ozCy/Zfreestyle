@@ -107,7 +107,7 @@ func test_behind_the_leg_uses_the_far_side() -> void:
 func test_tricks_differ() -> void:
 	var seen := {}
 	for t in Tricks.all:
-		var key := str(t.events, t.keys)
+		var key := str(t.events, t.keys, t.clip)
 		check(not seen.has(key), "%s does not copy the movement of %s" % [t.title, seen.get(key, "")])
 		seen[key] = t.title
 		check(t.tip != "" and t.points > 0, "%s has a description and a value" % t.title)

@@ -18,6 +18,7 @@ class Frame:
 	var stance := Transform3D.IDENTITY
 	var start := Transform3D.IDENTITY
 	var rush := 0.0
+	var moved := Vector3.ZERO  ## how far the body goes until the moment that is asked for
 
 
 static func active(keys: Array, t: float) -> bool:
@@ -98,7 +99,7 @@ static func _foot_key(keys: Array, i: int, f: Frame) -> Transform3D:
 			var at := BodyRig.foot_at(pos + Vector3(0, 0, f.rush * maxf(keys[i][0], 0.0)), rot, &"ankle", f.side)
 			return f.start * at
 		"r":
-			return BodyRig.foot_at(pos, rot, &"ankle", f.side)
+			return BodyRig.foot_at(pos + f.moved, rot, &"ankle", f.side)
 		"h":
-			return Transform3D(BodyRig.foot_basis(Vector3(0, 0.14, 0), f.side), Vector3(f.side * 0.125, BodyRig.ANKLE, 0.0) + pos)
+			return Transform3D(BodyRig.foot_basis(Vector3(0, 0.14, 0), f.side), Vector3(f.side * 0.125, BodyRig.ANKLE, 0.0) + pos + f.moved)
 	return Transform3D(f.stance.basis * BodyRig.foot_basis(rot, f.side), f.stance.origin + pos)

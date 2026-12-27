@@ -37,6 +37,7 @@ const PACE := 2.0  ## metres per second a held direction carries the ball along 
 const RUN := 3.1  ## the same with Run
 const TURN := 2.2  ## radians per second the body turns towards the held direction meanwhile
 const STEER := 1.2  ## radians the stick can bend the way out of a ground trick
+const SWING := 8.0  ## metres per second a foot comes through to the ball
 const STEP_IN := 0.25  ## seconds in which a ground trick gets the feet right to the ball
 const PUSH_OFF := 0.05  ## seconds before the last touch at which the body starts to go
 const EXIT := 3.0  ## metres per second the body runs after a ball it has sent on its way
@@ -71,6 +72,7 @@ var combo := Combo.new()
 var cur: Trick
 var t := 0.0  ## trick clock; 0 is the first contact of aerial tricks
 var side := 1
+var feet := {}  ## the keys of the feet in this trick, begun earlier when the foot had further to go
 var quality := 0
 var contact := Vector3.ZERO  ## predicted, then actual, first contact
 var stall_part := &""
@@ -122,6 +124,7 @@ var _lifted := 99.0  ## seconds since the thumb was lifted, 99 while it draws
 var _bend := Vector2.ZERO  ## where the next touch goes: x to the body's left, y up
 var _clip := &""  ## captured movement that is on
 var _then: Trick  ## the shot the ball in the air is waiting for
+var _then_side := 0  ## the foot for it: the body turns that way first
 var _goal := Vector3.INF  ## where that shot goes, INF for just away
 
 @onready var body: Freestyler = owner
@@ -340,7 +343,7 @@ func step(delta: float) -> void:
 		elif t < -0.03 and cur.is_basic() and _request.button == "trick":  # upgrade a pending touch
 			cur = null
 			_resolve(_request)
-		elif t < 0.0:
+		elif t < 0.0 and (cur.ball == Trick.Ball.AIR or cur.is_kick()):
 			_request = null
 	if cur:
 		_run(delta)
@@ -482,6 +485,7 @@ func _choose_air(r: Request) -> void:
 			when = f
 	if r.button == "shoot" and not options.is_empty() and (best == null or when.w > _run_up(best) or _too_low(best, when.w)):
 		_then = best if best else options[0]
+		_then_side = _pick_side(_then, r)
 		_goal = _goal_for(_then)
 		_request = null
 		return
@@ -512,7 +516,7 @@ func _run_up(trick: Trick) -> float:
 
 
 func _too_low(trick: Trick, w: float) -> bool:
-	return w < (_run_up(trick) - LATE if trick.clip else _run_up(trick) * 0.5) or w == INF
+	return w < (_run_up(trick) - LATE if trick.backwards else _run_up(trick) * 0.5) or w == INF
 
 
 ## Begins the shot that was asked for early as soon as the ball comes down to it. A ball that is too low for it goes up first.
@@ -521,9 +525,10 @@ func _wait_for_it() -> void:
 	if mode != Mode.AIR:
 		_then = null
 		return
-	if next.backwards and _goal != Vector3.INF and (cur == null or t > 0.05):  # the back to the goal
+	if next.clip and _goal != Vector3.INF and (cur == null or t > 0.05):  # the back to the goal, or the shoulder, as the swing begins
 		var to := _goal - body.global_position
-		body.heading = rotate_toward(body.heading, atan2(-to.x, -to.z), 8.0 * get_physics_process_delta_time())
+		var way := atan2(to.x, to.z) + (PI if next.backwards else 0.0) - MotionPlayer.LIBRARY.path(next.clip, 0.0, -next.clip_at).z * SIDE[_then_side]
+		body.heading = rotate_toward(body.heading, way, 8.0 * get_physics_process_delta_time())
 	var f := body.ball.fall(next.meet.y)
 	var trick := next
 	if _too_low(next, f.w):
@@ -535,7 +540,7 @@ func _wait_for_it() -> void:
 		contact = Vector3(f.x, f.y, f.z)
 		_by_hand = false
 		quality = 2
-		_begin(trick, -f.w, _pick_side(trick, Request.new()))
+		_begin(trick, -f.w, _then_side if trick == next else _pick_side(trick, Request.new()))
 		if trick != next:
 			_then = next
 
@@ -764,7 +769,16 @@ func _choose_ground(r: Request) -> void:
 	quality = 3 if miss < 0.2 else 2 if miss < 0.36 else 1
 	if not trick.follows.is_empty() or since_previous < 0.25:  # chained in rhythm
 		quality = mini(quality + 1, 3)
-	_begin(trick, -0.56 * clampf(miss - 0.15, 0.0, 0.5) if trick.is_kick() else 0.0, foot)  # a kick on the run needs a last long step
+	_begin(trick, -0.56 * clampf(miss - 0.15, 0.0, 0.5) if trick.is_kick() else -_swing_through(trick, foot), foot)  # a kick on the run needs a last long step
+
+
+## Seconds a foot that is still behind the body needs to get to the ball, more than the trick itself gives it.
+func _swing_through(trick: Trick, foot: int) -> float:
+	var keys: Array = trick.keys.get("foot", [])
+	if keys.size() < 2 or keys[0][0] != 0.0 or keys[1][1] == "s":
+		return 0.0
+	var far := body.avatar.rig.foot_world[foot].distance_to(body.ball.global_position) - 0.15
+	return clampf(far / SWING - float(keys[1][0]), 0.0, 0.15)
 
 
 ## 0 = left, 1 = right. A held direction decides; otherwise the nearer or the fresher foot.
@@ -863,18 +877,29 @@ func _begin(trick: Trick, start: float, foot: int) -> void:
 	_roll_from.clear()
 	_fired.clear()
 	_fired.resize(trick.events.size())
-	_facing = body.global_basis
-	_heading0 = body.heading
-	_start = body.global_position + (body.ball.global_position - _meet_point(trick, foot)).slide(Vector3.UP)
-	_gap = _start - body.global_position
+	feet = trick.keys
+	if start < 0.0 and trick.ball == Trick.Ball.GROUND and not trick.is_kick():
+		feet = feet.duplicate()
+		feet.foot = [[start, "s"]] + feet.foot.slice(1)
+	_stand()
 	if not trick.follows.is_empty():  # still rolling off from the trick before
 		body.ball.linear_velocity *= 0.4
 	rush = clampf(body.velocity.dot(_facing.z) - 1.5, 0.0, 1.5) if trick.travels else 0.0
 	trick_started.emit(trick)
 
 
+## Where the trick starts from, as long as it has not begun.
+func _stand() -> void:
+	_facing = body.global_basis
+	_heading0 = body.heading
+	_start = body.global_position + (body.ball.global_position - _meet_point(cur, side)).slide(Vector3.UP)
+	_gap = _start - body.global_position
+
+
 func _run(delta: float) -> void:
 	var trick := cur
+	if t < 0.0 and trick.ball == Trick.Ball.GROUND and not trick.is_kick():
+		_stand()
 	t += delta
 	if trick.is_kick() and trick.ball == Trick.Ball.GROUND:
 		if charge >= 0.0 and t <= delta and trick.id == &"strike":  # once it swings, it swings
@@ -890,7 +915,7 @@ func _run(delta: float) -> void:
 		pass
 	elif t > trick.leaves - PUSH_OFF:
 		if body.wish == Vector3.ZERO:
-			exit = _mirror(trick.way_out).limit_length(EXIT)
+			exit = mirror(trick.way_out).limit_length(EXIT)
 		if t > trick.leaves + Trick.FOLLOW and t - delta <= trick.leaves + Trick.FOLLOW:
 			body.avatar.take_over()
 	elif trick.ball == Trick.Ball.GROUND and mode != Mode.AIR and not trick.stall:
@@ -946,7 +971,7 @@ func start_frame() -> Transform3D:
 	return Transform3D(_facing, _start)
 
 
-func _mirror(v: Vector3) -> Vector3:
+func mirror(v: Vector3) -> Vector3:
 	return _facing * (v * Vector3(SIDE[side], 1, 1))
 
 
@@ -955,7 +980,7 @@ func _sustain(i: int, e: Dictionary) -> void:
 		"roll":
 			if not _roll_from.has(i):
 				_roll_from[i] = body.ball.global_position
-			var v := _mirror(e.v + Vector3(0, 0, rush))
+			var v := mirror(e.v + Vector3(0, 0, rush))
 			var at: Vector3 = _roll_from[i] + v * (t - e.t)
 			if e.v.y == 0.0:
 				at.y = body.ball.global_position.y
@@ -964,7 +989,7 @@ func _sustain(i: int, e: Dictionary) -> void:
 			root_motion = Vector3.ZERO
 			root_accel = 16.0
 		"slide":
-			root_motion = _mirror(e.v + Vector3(0, 0, rush))
+			root_motion = mirror(e.v + Vector3(0, 0, rush))
 			root_accel = 30.0
 			if cur.ball == Trick.Ball.GROUND:
 				root_motion += _step_in()
@@ -994,7 +1019,7 @@ func _fire(e: Dictionary, i: int) -> void:
 				mate.receive()
 				passed.emit()
 		"push":
-			var way := _steer(_mirror(e.v))
+			var way := _steer(mirror(e.v))
 			var v := way * ball.touch_strength + body.velocity.slide(Vector3.UP) * 0.35
 			ball.kick(v, &"foot", Vector3.UP.cross(v) / Football.RADIUS)
 			_pushed = true
@@ -1288,3 +1313,5 @@ func _from_stall(r: Request) -> void:
 	_launch(maxf(shoot.meet.y + SET_UP - body.ball.height(), STALLS[stall_part][2]) if shoot else STALLS[stall_part][2] + (0.9 if r.button == "jump" else 0.0), Tricks.FOOT + Vector3(0, 0, 0.45 if stall_part == &"chest" else 0.0))  # clear of the chin
 	cur = null
 	_then = shoot
+	if shoot:
+		_then_side = _pick_side(shoot, r)

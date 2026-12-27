@@ -5,7 +5,8 @@ extends Node
 
 const READY := Vector3(0.20, -0.39, 0.15)  ## hands while playing: out, up, forward from the shoulder
 const LAG := 0.04  ## seconds the torso springs trail behind their keys, so the keys are read this much ahead
-const AHEAD := 0.09  ## seconds the hips are ahead of the feet: the weight is over a foot when it lands
+const SOON: Array[float] = [0.06, 0.24, 0.50]  ## seconds ahead at which the feet are asked where they will stand
+const COUNTS: Array[float] = [0.38, 0.31, 0.31]  ## what each is worth for the weight now, exp(-BodyRig.FALL * t)
 const REST_AFTER := 1.3  ## seconds of standing before a foot settles on the ball
 
 enum Foot { STAND = 0, REACH = -1, FLY = -2, REST = -3 }  ## what drives a foot; positive = a trick, by its number
@@ -32,13 +33,14 @@ var _still := 0.0  ## seconds the body and the ball have been resting
 var _clock := 0.0
 var _settle := 0.0  ## time left to straighten up slowly after a stall, so the ball clears the body
 var _drop := Vector4(0, 0, 0, INF)  ## where and when the ball comes down to foot height
-var _soon: PackedVector3Array = [Vector3.ZERO, Vector3.ZERO]  ## where the feet will be in AHEAD seconds
+var _frames: Array = [null, null]  ## what the keys of each foot are relative to, null when no trick leads it
+var _ahead: PackedVector3Array = []  ## see _foresee
+var _seen_trick := -1
 var _touching: Array[float] = [0.0, 0.0]  ## reaching for the ball while dribbling
 var _patch: Array[StringName] = [&"instep", &"instep"]  ## with what
 var _sideways := 0.0  ## pelvis over the standing leg
 var _guard := 0.0  ## low and wide in front of somebody with the ball
 
-var _motion := Spring.new()  ## follows the velocity; its speed is the acceleration without the noise
 var _bob := Spring.new()
 var _turn := Spring.new()
 var _pelvis := Spring.new()
@@ -80,7 +82,7 @@ func _process(delta: float) -> void:
 	var flying := _air_time > 0.05 and body.floor_y < body.global_position.y + 0.5
 	var standing := grounded and speed < 0.4 and body.avatar.motion.resting()
 	var planted := (active or standing) and not on_the_run
-	_playing = move_toward(_playing, 1.0 if active else 0.0, delta / (0.14 if active else 0.12 if captured else 0.26))
+	_playing = move_toward(_playing, 1.0 if active else 0.0, delta / (0.14 if active else 0.12 if captured and cur.clip else 0.26))
 	if _planted == 0.0 and planted:
 		rig.plant_foot(0, root)
 		rig.plant_foot(1, root)
@@ -102,11 +104,14 @@ func _process(delta: float) -> void:
 		_foot(i, cur, t, flying, ball, contact, root, delta, p)
 	_weight(cur, t, inv, delta, p)
 	_torso(cur, t, inv, delta, p)
-	var near := clampf(remap(ball.length(), 3.5, 6.0, 1.0, 0.0), 0.0, 1.0)
-	var want := near * (0.9 if active else 0.55 if play.mode == Freestyle.Mode.GROUND else 0.35) if ball.z > -0.4 and not flying and not captured and (play.mode == Freestyle.Mode.STALL or not body.avatar.gesturing()) else 0.0
+	var sent := play.mode == Freestyle.Mode.FREE and body.ball.linear_velocity.length() > 5.0  # a shot is followed until it is there
+	var round := cur == null and play.mode in [Freestyle.Mode.GROUND, Freestyle.Mode.FREE] and body.wish.length() > 0.1 \
+			and not body.close_control and absf(angle_difference(body.heading, atan2(body.wish.x, body.wish.z))) > 0.5  # the eyes go first, then the body
+	var near := 1.0 if sent else clampf(remap(ball.length(), 3.5, 6.0, 1.0, 0.0), 0.0, 1.0)
+	var want := 0.8 if round and not flying and not body.avatar.gesturing() else near * (0.9 if active else 0.55 if play.mode == Freestyle.Mode.GROUND else 0.35) if ball.z > -0.4 and not flying and not captured and (play.mode == Freestyle.Mode.STALL or not body.avatar.gesturing()) else 0.0
 	_look = move_toward(_look, want, delta * 3.0)
 	p.look = smoothstep(0.0, 1.0, _look)
-	p.look_at = ball_world
+	p.look_at = body.global_position + body.wish * 4.0 + Vector3.UP * 1.2 if round else ball_world
 	if cur and cur.part == &"head" and t > -0.12:  # offer the forehead
 		p.look_at = root * (rig.carry.get(&"head", Vector3(0, 1.9, 0.1)) + Vector3(0, 0.25, 1.0))
 	elif cur and cur.part == &"neck":
@@ -115,14 +120,14 @@ func _process(delta: float) -> void:
 
 # --- feet -------------------------------------------------------------------------
 func _foot(i: int, cur: Trick, t: float, flying: bool, ball: Vector3, contact: Vector3, root: Transform3D, delta: float, p: BodyRig.Pose) -> void:
-	var keys: Array = [] if cur == null else cur.keys.get("foot" if i == play.side else "other", [])
+	var keys: Array = [] if cur == null else play.feet.get("foot" if i == play.side else "other", [])
 	var working := TrickMotion.active(keys, t) and not (cur.clip == &"" and cur.is_captured(t))
 	var source: int = _tricks if working else Foot.STAND
 	if working and source != _driven[i]:
 		rig.plant_foot(i, root)  # the trick starts from wherever the foot is, even in mid-stride
 	var target := rig.stance_foot(i, root)
 	var weight := 0.0
-	_soon[i] = target.origin
+	_frames[i] = null
 	if working:
 		var f := TrickMotion.Frame.new()
 		f.side = BodyRig.SIDE[i]
@@ -132,7 +137,7 @@ func _foot(i: int, cur: Trick, t: float, flying: bool, ball: Vector3, contact: V
 		f.rush = play.rush
 		f.start = root.affine_inverse() * play.start_frame()
 		target = TrickMotion.foot(keys, t, f)
-		_soon[i] = TrickMotion.foot(keys, minf(t + AHEAD, keys[-1][0]), f).origin
+		_frames[i] = f
 	elif flying:
 		if _driven[i] != Foot.FLY and _driven[1 - i] != Foot.FLY:
 			_lead = 0 if body.avatar.motion.phase < 0.5 else 1
@@ -213,11 +218,43 @@ func _dribble_foot(i: int, ball: Vector3, delta: float, p: BodyRig.Pose) -> floa
 
 
 # --- weight ------------------------------------------------------------------------
+## Where the feet will carry the weight in the next moments of a ground trick, the sooner the more it counts;
+## and how far apart they will be meanwhile, forward (left in front) and in all.
+func _foresee(cur: Trick, t: float, p: BodyRig.Pose) -> PackedVector3Array:
+	var at := Vector3.ZERO
+	var apart: Vector3
+	for k in SOON.size():
+		var feet: PackedVector3Array = []
+		var moved := _path(cur, t, SOON[k])
+		for i in 2:
+			var f: TrickMotion.Frame = _frames[i]
+			if f == null:
+				feet.append(p.foot_xf[i].origin)
+				continue
+			var keys: Array = play.feet["foot" if i == play.side else "other"]
+			f.moved = moved
+			feet.append(TrickMotion.foot(keys, minf(t + SOON[k], keys[-1][0]), f).origin)
+			f.moved = Vector3.ZERO
+		at += rig.support(feet[0], feet[1]) * COUNTS[k]
+		if k == 0:
+			apart = Vector3(feet[0].z - feet[1].z, (feet[0] - feet[1]).slide(Vector3.UP).length(), 0)
+	return [at, apart]
+
+
+## How far a trick takes the body in the next `time` seconds, in root space: its steps, then the run after the ball.
+func _path(cur: Trick, t: float, time: float) -> Vector3:
+	var out := Vector3.ZERO
+	for e in cur.events:
+		if e.do == "slide":
+			out += (e.v as Vector3) * maxf(minf(t + time, e.until) - maxf(t, e.t), 0.0)
+	out += cur.way_out * 0.6 * maxf(t + time - maxf(t, cur.leaves), 0.0)
+	return rig.get_skeleton().global_basis.inverse() * play.mirror(out)
+
+
 ## Leaning into every change of speed, giving in the knees, shoulders that turn before the hips.
 func _weight(cur: Trick, t: float, inv: Transform3D, delta: float, p: BodyRig.Pose) -> void:
-	_motion.step(body.velocity.slide(Vector3.UP), 2.6, 1.0, delta)
-	var push := (inv.basis * _motion.speed).limit_length(14.0) * lerpf(0.25, 0.5, _playing)  # captured motion brings its own lean
-	var lean := Vector2(push.x, push.z) * 0.019
+	var push := (inv.basis * rig.push()).limit_length(14.0) * 0.5
+	p.lean = 0.0 if cur and (cur.ball == Trick.Ball.GROUND or cur.clip) or play.mode == Freestyle.Mode.STALL else 1.0
 	var gap := 0.0
 	if body.wish.length() > 0.1 and play.root_motion == Vector3.INF and not body.close_control:
 		gap = clampf(angle_difference(body.heading, atan2(body.wish.x, body.wish.z)) * 0.45, -0.5, 0.5)
@@ -233,7 +270,7 @@ func _weight(cur: Trick, t: float, inv: Transform3D, delta: float, p: BodyRig.Po
 	_bob.value.y = maxf(_bob.value.y, -0.24)
 	for i in 2:
 		p.heel[i] = strike * 0.7 * (1.0 - p.foot_weight[i]) if play.mode != Freestyle.Mode.STALL else 0.0
-	_turn.step(Vector3(-lean.y * 0.3, gap, 0), 3.0, 0.75, delta)
+	_turn.step(Vector3(-push.z * 0.005, gap, 0), 3.0, 0.75, delta)
 
 	var steady := 1.0  # a ball on its way to the chest or head needs the body where the trick expects it
 	if cur and cur.ball == Trick.Ball.AIR and cur.part != &"foot":
@@ -246,8 +283,9 @@ func _weight(cur: Trick, t: float, inv: Transform3D, delta: float, p: BodyRig.Po
 	_sideways = lerpf(_sideways, aside, 1.0 - exp(-7.0 * delta))
 	_guard = move_toward(_guard, 1.0 if body.guarding and cur == null else 0.0, delta * 5.0)
 	rig.spread = _guard * 0.17
-	p.sway = Vector3(lean.x * 0.35 + _sideways, _bob.value.y - _guard * 0.09, lean.y * 0.35 - _guard * 0.04) * steady
-	p.sway_rot = Vector3(lean.y, 0, -lean.x - _sideways * 0.9) * steady
+	p.sway = Vector3(_sideways, _bob.value.y - _guard * 0.09, -_guard * 0.04) * steady
+	p.sway_rot = Vector3(0, 0, -_sideways * 0.9) * steady
+	p.lean *= steady
 	p.sway_chest = (_turn.value + Vector3(_guard * 0.24, 0, _sideways * 1.6)) * steady
 
 
@@ -274,15 +312,15 @@ func _torso(cur: Trick, t: float, inv: Transform3D, delta: float, p: BodyRig.Pos
 			pelvis.z += 0.03 * high
 			hands[1 - i] += Vector3(0.02, 0.09, 0.09) * lift
 			hands[i] += Vector3(0.10, 0.03, -0.20) * lift
-	if cur and cur.ball == Trick.Ball.GROUND:  # over the foot that carries, shoulders against hips, arms against legs
-		var load := [0.0, 0.0]
-		for i in 2:
-			load[i] = 0.02 + smoothstep(BodyRig.ANKLE + 0.12, BodyRig.ANKLE + 0.01, _soon[i].y - rig.ground[i])
-		var over: Vector3 = (_soon[0] * load[0] + _soon[1] * load[1]) / (load[0] + load[1])
-		var stride := _soon[0].z - _soon[1].z
-		var wide := (_soon[0] - _soon[1]).slide(Vector3.UP).length()
-		over.x = clampf(over.x, -0.34, 0.34)
-		pelvis += Vector3(over.x * 0.75, -0.03 - 0.16 * smoothstep(0.25, 0.8, wide), clampf(over.z, -0.25, 0.25) * 0.7)
+	if cur and cur.ball == Trick.Ball.GROUND and not cur.is_captured(t):  # over the feet that carry, shoulders against hips, arms against legs
+		if _seen_trick != _tricks or Engine.get_process_frames() % 2 == 0:  # half as often is enough for what goes through a spring
+			_seen_trick = _tricks
+			_ahead = _foresee(cur, t, p)
+		var stride := _ahead[1].x
+		var wide := _ahead[1].y
+		var over := _ahead[0].lerp(inv * rig.carried, 0.5)  # physics: half where the feet have been, half where they will be
+		over = (over - (p.foot_xf[0].origin + p.foot_xf[1].origin) * 0.072) / 0.856  # a leg that swings out weighs something too
+		pelvis += Vector3(over.x, 0, over.z).limit_length(0.34) + Vector3.DOWN * (0.03 + 0.16 * smoothstep(0.25, 0.8, wide))
 		pelvis_rot += Vector3(0.08, -0.40 * stride, over.x * 0.45)
 		chest += Vector3(0.10 + 0.20 * smoothstep(0.3, 0.8, wide), 0.85 * stride, over.x * 0.6)
 		for i in 2:
@@ -318,7 +356,7 @@ func _torso(cur: Trick, t: float, inv: Transform3D, delta: float, p: BodyRig.Pos
 	hands[0] += drift * 0.022
 	hands[1] += Vector3(drift.z, drift.x, drift.y) * 0.022
 	# loose arms: they lag behind the body and float up when it drops
-	var drag := (inv.basis * _motion.speed).limit_length(14.0) * -0.005
+	var drag := (inv.basis * rig.push()).limit_length(14.0) * -0.005
 	for i in 2:
 		hands[i] += Vector3(drag.x * BodyRig.SIDE[i], clampf(-_bob.speed.y * 0.12, -0.08, 0.16), drag.z)
 	var reach := Vector3.ZERO

@@ -5,6 +5,7 @@ extends Node3D
 signal applauded(volume: float)
 
 const COUNT: Array[int] = [4, 7, 10]  ## by effects quality
+const MINDFUL: Array[int] = [0, 1, 2]  ## by effects quality: how many of the closest balance, plant their feet and look at things
 const PACE := 1.25
 const VIEW := 0.65  ## metres kept free around the line from the camera to what it looks at
 const BYSTANDER := preload("res://scenes/world/bystander.tscn")
@@ -106,6 +107,9 @@ func _physics_process(delta: float) -> void:
 	if _next > 0.0 or camera == null:
 		return
 	_next = 0.5
-	for b in _bodies:
-		if b.visible:
-			b.set_distance(camera.global_position.distance_to(b.global_position))
+	var here := _bodies.filter(func(b: Bystander) -> bool: return b.visible)
+	var off := func(b: Bystander) -> float: return camera.global_position.distance_to(b.global_position)
+	var seen := func(b: Bystander) -> float: return off.call(b) + (0.0 if camera.is_position_in_frustum(b.global_position + Vector3.UP) else 50.0)
+	here.sort_custom(func(a: Bystander, b: Bystander) -> bool: return seen.call(a) < seen.call(b))
+	for i in here.size():
+		here[i].set_distance(off.call(here[i]), i < MINDFUL[Settings.values.effects_quality] and seen.call(here[i]) < 14.0)

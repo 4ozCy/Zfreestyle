@@ -15,7 +15,7 @@ const STEP := 0.3  ## highest curb the body walks up without jumping
 @export var jog_speed := 3.3
 @export var sprint_speed := 5.4
 @export_group("Handling")
-@export var strength := 12.0  ## metres per second², the most the legs give to a change of speed or direction
+@export var strength := 11.0  ## metres per second², the most the legs give to a change of speed or direction
 @export var quickness := 8.5  ## how soon small changes are done, per second
 @export var air_control := 4.0
 @export var turn_rate := 10.0

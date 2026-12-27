@@ -69,8 +69,9 @@ Strokes add up: circle, circle, swipe is one line in one flight, as long as the 
 - **A real crowd**: the hall murmurs, roars at goals, gasps at near misses and balls through the legs, and groans when a long combo falls apart.
 - **Players**: eight faces, a ponytail that swings, cloth with folds that trails behind, eyes that follow the ball, breath that gets heavier with running.
 - **Movement**: motion matching. Eight times a second the body looks through nearly three minutes of captured movement for the moment that fits what you want and where the feet are, and carries on from there, so starts, stops, cuts and turns are steps a person took, also under a ball that is kept up on the move. Feet that stand stay where they are.
+- **Awareness**: on top of that every body near you minds itself. The hips have weight and lag behind what a pose asks for, the trunk leans with every change of speed and stays over the feet, ankles stop where an ankle stops, legs and hands go around each other, a foot that is behind swings through before a skill begins, and the head turns before the body does. The nearest people at the side do the same, turn with steps and make room.
 - **Ball**: a rigid body with drag, spin lift, and its own bounce on floor, boards and nets. Tricks and shots strike it at real contacts; nothing is glued to the foot.
-- **Shots**: modelled on captured kicks. Hold Shoot and the leg draws back, further the harder it gets; a tap is a side-foot pass. With the ball in the air it is a volley or half volley; with the stick to the side a side volley, back a bicycle kick, with Mod a header. With Mod on the ground: rabona and backheel. You get under the ball by yourself, a ball that is too low is flicked up first, and a goal that lies that way is aimed at: the better the timing, the truer. The bicycle kick is a real recording, fall and getting up included.
+- **Shots**: volley, half volley and side volley are built from a captured full-power kick, the ones off the ground are modelled on it. Hold Shoot and the leg draws back, further the harder it gets; a tap is a side-foot pass. With the ball in the air it is a volley or half volley; with the stick to the side a side volley, back a bicycle kick, with Mod a header. With Mod on the ground: rabona and backheel. You get under the ball by yourself, a ball that is too low is flicked up first, and a goal that lies that way is aimed at: the better the timing, the truer. The bicycle kick is a real recording, fall and getting up included.
 - **80 tricks and your own lines**: juggling, aerial, flick-ups (sombrero and overhead flick among them), stalls, 29 moves on the ground, 12 acrobatic ones, 7 shots. 48 are open from the start, the rest come with the tiers. On top of that any string of circles and crossovers that fits into one flight is a trick with a name, 159 of them, none locked.
 - **Dribbles that go somewhere**: under 17 of the ground moves the body does what somebody really did past a defender, drop of the shoulder, wide plant and push-off included; the feet are led to the ball on top of that. You run on after the ball where the stick points.
 - **Moves under the ball**: flips, cartwheel, butterfly, spins, a roll and more, each one a real recording of the whole body, with the ball kicked just high enough to come down where the move ends.
@@ -111,18 +112,18 @@ godot --headless --fixed-fps 60 -s tests/run_tests.gd -- tricks save   # some su
 
 The tests run far faster than play. On an overloaded computer that can crash Godot itself, in its audio thread (it frees a sound's old volume after two frames, however short they are); run the suite again then.
 
-Last full run: 2628 checks, 0 failed.
+Last full run: 2651 checks, 0 failed.
 
 | Suites | Checks | What they look at |
 |---|---|---|
 | ball, player, combo | 61 | bounce, roll, spin and flight; no tunnelling through walls; movement, recovery; scoring rules |
-| motion | 110 | the animated body frame by frame through all tricks and dribbling: no joint flips over, standing feet stay where they are, gestures, celebrations, eyes and breath |
+| motion | 128 | the animated body frame by frame through all tricks and dribbling: no joint flips over, the hips have weight, ankles keep to their limits, hands stay out of legs, standing feet stay where they are, gestures, celebrations, eyes and breath |
 | lines | 448 | drawing: every line of up to three strokes lands with either foot, strokes added in flight, letting go in time, stalls from part to part, what a thumb draws is read right |
 | tricks | 423 | every trick is started by its own input, flows into a follow-up, dribbles travel with the ball, hits the ball where the foot is, ends safely, and fails when mistimed; shots meet the ball standing and running, and stay under the bar |
 | shots | 45 | volleys, header and bicycle kick meet the ball and go in, an early press waits for the ball, Touch no longer shoots, a trigger is one press, dribble skills are slow enough to read |
 | challenges | 343 | valid data, no reward for just standing there, timers, drops, areas, restarts, rewards paid once, battles and duels |
 | runs | 45 | a bot plays every challenge to the end with the real ball, including all daily ones |
-| people, replay | 77 | passes come back; keepy uppy together; shows, tips; the replay shows what happened |
+| people, replay | 82 | passes come back; keepy uppy together; shows, tips; people step aside for you and turn with steps; the replay shows what happened |
 | world, sound | 300 | the ball stays in the hall, goals count, everybody stands where they belong and nobody in front of the star; the hall celebrates; automatic resolution; sounds, loops, mix |
 | interface | 642 | every button on every screen answers a finger, lists scroll, several fingers at once, camera cutouts, the back button, four screen shapes at two sizes, gamepad focus, the cheat, a whole duel from line-up to replay, a cup from draw to trophy |
 | save, boot | 134 | progress, settings and the cup survive a restart and damaged files; the game starts from the real first scene |
@@ -135,7 +136,7 @@ Last full run: 2628 checks, 0 failed.
 - Gamepad input was tested with simulated events, not with a pad in hand.
 - If the game is killed rather than closed, up to 20 seconds of progress are lost.
 
-Not made: captured ball juggling, because nobody gives any away under a free licence (walking, running, turning, idling, gestures, balancing on one leg the 12 acrobatic moves and the bicycle kick are motion capture; the tricks with the ball are keyed by hand after slow-motion footage of real players, shots follow captured kicks, where a foot meets the ball is authored by hand); juggling while sitting; saving a replay as a video, online features, other languages.
+Not made: captured ball juggling, because nobody gives any away under a free licence (walking, running, turning, idling, gestures, balancing on one leg, the 12 acrobatic moves, the volleys and the bicycle kick are motion capture; the tricks with the ball are keyed by hand after slow-motion footage of real players, shots follow captured kicks, where a foot meets the ball is authored by hand); juggling while sitting; saving a replay as a video, online features, other languages.
 
 ## Credits
 

@@ -37,6 +37,14 @@ def blur(x, k):
 
 def despike(rot, reach):
     """Ankles and wrists jump by a right angle for some frames when a marker was lost: those frames are bridged. Shoes stay straight, the game bends them."""
+    for i in range(1, N):  # and whole limbs turn round and back again
+        up = rot[:, rig.PARENT[i]]
+        local = np.swapaxes(up, 1, 2) @ rot[:, i]
+        jump = np.flatnonzero(np.einsum("nij,nij->n", local[1:], local[:-1]) < 1 + 2 * np.cos(np.radians(100)))
+        for a, b in zip(jump, jump[1:]):
+            if b - a <= reach:
+                k = (np.arange(1, b - a + 1) / (b - a + 1))[:, None, None]
+                rot[a + 1:b + 1, i] = up[a + 1:b + 1] @ ortho(local[a] * (1 - k) + local[b + 1] * k)
     for limb, end in (("LowerLeg", "Foot"), ("LowerArm", "Hand")):
         for s in ("Left", "Right"):
             up, i = rot[:, rig.INDEX[s + limb]], rig.INDEX[s + end]
@@ -197,7 +205,7 @@ BICYCLE = {"kick": ("90_17", [2.72, 3.03, 3.52, 3.62], [0, .31, .97, 1.09]), "ju
 
 
 def bicycle(cmu):
-    """Rotations and hips of the overhead kick, kicked with the left leg, and the frame it hits the ball in."""
+    """The overhead kick, see kick(). The back stays to the goal until it is down."""
     name, take, clip = BICYCLE["kick"]
     high, off, on = BICYCLE["jump"]
     parts = []
@@ -229,7 +237,76 @@ def bicycle(cmu):
     down = np.arange(len(low)) > on * FPS
     hips[:, 1] -= np.convolve(np.pad(np.where(down, low, 0), 3, mode="edge"), np.ones(7) / 7, "valid")
     flip = np.diag([-1.0, 1, 1])
-    return (flip @ rot @ flip)[:, MIRROR], hips * [-1, 1, 1], round(float(np.interp(BICYCLE["contact"], take, clip)) * FPS)
+    rot, hips = (flip @ rot @ flip)[:, MIRROR], hips * [-1, 1, 1]
+    a, b = np.arctan2(rot[[0, -1], 0, 0, 2], rot[[0, -1], 0, 2, 2])
+    yaw = a + ((b - a + np.pi) % (2 * np.pi) - np.pi) * np.clip((np.arange(len(rot)) - 1.0 * FPS) / (len(rot) - 1.0 * FPS), 0, 1)
+    return rot, hips, round(float(np.interp(BICYCLE["contact"], take, clip)) * FPS), yaw
+
+
+# a full-power kick at a ball: seconds in the take, when the laces are where they hit each ball
+KICK = {"take": "74_04", "start": .86, "end": 1.95, "half_volley": 1.28, "volley": 1.335, "side_volley": 1.325}
+# a side volley is that kick with the body tipped over the standing leg and the hip opened: degrees around the way of the ball
+TIP = {"Hips": 38, "Spine": 42, "Chest": 46, "UpperChest": 50, "Neck": 36, "Head": 26, "LeftUpperLeg": 62, "LeftLowerLeg": 65, "LeftFoot": 68, "LeftToes": 68}
+OPEN = (42, -28)  # and it starts turned away from the goal and ends turned past it
+
+
+def kick(cmu, name):
+    """Rotations and hips of a kick with the left leg, the frame it hits the ball in and which way the body faces: the ball's way at that moment."""
+    rot, hips = load(f"{cmu}/{KICK['take']}.bvh")
+    hips = hips - [0, floor_height(soles(rot, hips)[..., 1].min((1, 2))), 0]
+    flip = np.diag([-1.0, 1, 1])
+    rot, hips = (flip @ rot @ flip)[:, MIRROR], hips * [-1, 1, 1]
+    hit = round((KICK[name] - KICK["start"]) * FPS)
+    t = KICK[name] + (np.arange(round((KICK["end"] - KICK["start"]) * FPS)) - hit) / FPS
+    rot, hips = sample(rot, hips, t * FPS)
+    foot, stand = FEET
+    ankle = fk(rot, hips)[:, foot]
+    way = ankle[hit + 1] - ankle[hit - 1]
+    goal = np.arctan2(way[0], way[2])
+    if name == "side_volley":
+        about = lambda axis, deg: ortho(np.eye(3) + np.sin(np.radians(deg))[:, None, None] * skew(axis) + (1 - np.cos(np.radians(deg)))[:, None, None] * skew(axis) @ skew(axis))
+        smooth = lambda a, b: (lambda u: u * u * (3 - 2 * u))(np.clip((t - a) / (b - a), 0, 1))
+        over = smooth(1.02, 1.27) * (1 - smooth(1.40, 1.68))
+        pivot = fk(rot, hips)[np.searchsorted(t, 1.30), stand]
+        turn = about([0, 1.0, 0], OPEN[0] * (1 - smooth(1.06, 1.33)) + OPEN[1] * smooth(1.33, 1.62))
+        rot = turn[:, None] @ rot
+        hips = np.einsum("fij,fj->fi", turn, hips - pivot * [1, 0, 1]) + pivot * [1, 0, 1]
+        pos = fk(rot, hips)
+        axis = np.array([np.sin(goal), 0, np.cos(goal)])  # a left foot kicks: over to the right
+        hips = pos[:, stand] + np.einsum("fij,fj->fi", about(axis, 15 * over), hips - pos[:, stand])
+        for bone in range(N):
+            if bone not in (rig.INDEX["RightUpperLeg"], rig.INDEX["RightLowerLeg"], stand, TOES[1]):
+                deg = TIP.get(rig.NAMES[bone], TIP["UpperChest"])
+                rot[:, bone] = about(axis, deg * over) @ rot[:, bone]
+        up, low = rig.INDEX["RightUpperLeg"], rig.INDEX["RightLowerLeg"]
+        old, new = pos, fk(rot, hips)
+        a, b = np.linalg.norm(old[0, low] - old[0, up]), np.linalg.norm(old[0, stand] - old[0, low])
+        for f in range(len(rot)):  # the standing leg keeps its foot where it was
+            hip, end = new[f, up], old[f, stand]
+            if np.linalg.norm(end - hip) > (a + b) * .995:
+                drop = np.linalg.norm(end - hip) - (a + b) * .995
+                hips[f, 1] -= drop
+                hip = hip - [0, drop, 0]
+            d = end - hip
+            u = d / np.linalg.norm(d)
+            along = (a * a - b * b + d @ d) / (2 * np.linalg.norm(d))
+            bow = old[f, low] - old[f, up]
+            bow = bow - u * (bow @ u)
+            knee = hip + u * along + bow / np.linalg.norm(bow) * np.sqrt(max(a * a - along * along, 0))
+            for bone, was, now in ((up, old[f, low] - old[f, up], knee - hip), (low, old[f, stand] - old[f, low], end - knee)):
+                rot[f, bone] = align(was, now) @ rot[f, bone]
+        way = fk(rot, hips)[[hit - 1, hit + 1], foot]
+        goal = np.arctan2(*(way[1] - way[0])[[0, 2]])
+    face = np.unwrap(np.arctan2(rot[:, 0, 0, 2], rot[:, 0, 2, 2]))
+    k = np.arange(len(rot))
+    ease = lambda u: u * u * (3 - 2 * u)
+    near = lambda x: goal + (x - goal + np.pi) % (2 * np.pi) - np.pi
+    yaw = near(face[0]) + (goal - near(face[0])) * ease(np.clip(k / hit, 0, 1)) + (near(face[-1]) - goal) * ease(np.clip((k - hit) / (len(k) - 1 - hit), 0, 1))
+    return rot, hips, hit, yaw
+
+
+def skew(v):
+    return np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
 
 
 def sample(rot, hips, at):
@@ -237,6 +314,9 @@ def sample(rot, hips, at):
     i = np.clip(at.astype(int), 0, len(rot) - 2)
     k = (at - i)[:, None]
     return ortho(rot[i] * (1 - k[..., None, None]) + rot[i + 1] * k[..., None, None]), hips[i] * (1 - k) + hips[i + 1] * k
+
+
+SHOTS = {"bicycle_kick": bicycle} | {n: lambda cmu, n=n: kick(cmu, n) for n in ("volley", "half_volley", "side_volley")}
 
 
 def build(cmu, xsens, out):
@@ -249,19 +329,17 @@ def build(cmu, xsens, out):
                 style, move = name.split("_")
                 file, t0 = f"{xsens}/{name}.bvh", int(cuts[style][cuts["STYLE_NAME"].index(move + "_START")]) / 60
             takes.append((name, file, t0, 1e9, 1, use, [tuple(map(int, p.split("-"))) for p in parts]))
-    takes += [("bicycle_kick", None, 0, 0, 1, 0, None)] + [(n, f"{cmu}/{f}.bvh", a, b, pace[0] if pace else 1, ANY if n == "idle" else 0, None) for n, (f, a, b, *pace) in CLIPS.items()]
+    takes += [(n, None, 0, 0, 1, 0, None) for n in SHOTS] + [(n, f"{cmu}/{f}.bvh", a, b, pace[0] if pace else 1, ANY if n == "idle" else 0, None) for n, (f, a, b, *pace) in CLIPS.items()]
     cols = {k: [] for k in ("quat", "hips", "speed", "contact", "phase", "rate", "feat", "use", "left")}
     names, first, total = [], [], 0
     for name, path, t0, t1, pace, use, parts in takes:
-        rot, hips, hit = bicycle(cmu) if path is None else (*load(path, t0, t1, pace), 0)
+        rot, hips, hit, face = SHOTS[name](cmu) if path is None else (*load(path, t0, t1, pace), 0, None)
         sole = soles(rot, hips)
         low = 0.0 if hit else floor_height((soles(*load(path, pace=pace)) if name in MOVES else sole)[..., 1].min((1, 2)))
         sole[..., 1] -= low
         hips = hips - [0, low, 0]
         at, yaw = root_path(rot, hips, name == "backflip")
-        if hit:  # the back stays to the goal until it is down
-            a, b = np.arctan2(rot[[0, -1], 0, 0, 2], rot[[0, -1], 0, 2, 2])
-            yaw = a + ((b - a + np.pi) % (2 * np.pi) - np.pi) * np.clip((np.arange(len(rot)) - 1.0 * FPS) / (len(rot) - 1.0 * FPS), 0, 1)
+        yaw = yaw if face is None else face
         if name in MOVES:  # upside down there is no way it faces: turns evenly from the first to the last frame
             a, b = np.arctan2(rot[[0, -1], 0, 0, 2], rot[[0, -1], 0, 2, 2])
             yaw = a + ((b - a + np.pi) % (2 * np.pi) - np.pi) * np.linspace(0, 1, len(rot))
@@ -279,7 +357,7 @@ def build(cmu, xsens, out):
             foot = rig.INDEX["LeftFoot"]
             ball = fk(rot, hips)[hit, foot] + rot[hit, foot] @ np.array([0, .10, .105]) - [at[hit, 0], 0, at[hit, 1]]
             side, ahead = turned(ball[[0, 2]], yaw[hit])
-            print(f"bicycle kick: contact {hit / FPS:.2f} s into the clip, ball at ({side:.2f}, {ball[1]:.2f}, {ahead:.2f}), {len(rot) / FPS:.2f} s long")
+            print(f"{name}: contact {hit / FPS:.2f} s into the clip, ball at ({side:.2f}, {ball[1]:.2f}, {ahead:.2f}), {len(rot) / FPS:.2f} s long")
         phase, rate = stride(sole)
         n = len(yaw)
         new = {}
@@ -312,7 +390,7 @@ def build(cmu, xsens, out):
     d["mirror"] = flip(feat) * scale
     search = np.concatenate([d["feat"], d["mirror"]]).astype("<f4")
     with open(out, "wb") as f:  # read by tools/build_motion.gd
-        clips = {n: [first[names.index(n)], int(d["left"][first[names.index(n)]]) + 1] for n in [*CLIPS, "bicycle_kick"]}
+        clips = {n: [first[names.index(n)], int(d["left"][first[names.index(n)]]) + 1] for n in [*CLIPS, *SHOTS]}
         head = json.dumps({"frames": total, "width": search.shape[1], "horizon": HORIZON, "clips": clips, "flip": [int(x) for x in MIRROR], "bones": rig.NAMES}).encode()
         f.write(np.array([len(head)], "<i4").tobytes() + head)
         for a, kind in ((d["quat"], "<f4"), (d["hips"], "<f4"), (d["speed"], "<f4"), (d["phase"], "<f4"), (d["rate"], "<f4"), (scale, "<f4"), (search, "<f4"),

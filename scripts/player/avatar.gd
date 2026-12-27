@@ -92,6 +92,7 @@ func advance(delta: float) -> void:
 		sk.set_bone_pose_rotation(_bones[i], motion.bone_turn(i))
 	sk.set_bone_pose_position(_bones[0], motion.hips)
 	rig.grounded = _on_floor
+	rig.recorded = motion.push()
 	_since_step += delta
 	for foot in 2:
 		rig.contact[foot] = motion.contact[foot]
