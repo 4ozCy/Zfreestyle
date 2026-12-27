@@ -39,7 +39,12 @@ func test_shows_what_happened() -> void:
 	rig.modification_processed.connect(func() -> void:
 		if not replay.running:
 			seen.append([replay._shown(), _foot(), world.ball.get_node("Mesh").get_global_transform_interpolated().origin]))
-	await seconds(12)
+	await seconds(11.4)
+	Engine.time_scale = 0.3  # a save or a hard trick
+	await until(func() -> bool: return world.player.play.cur != null and world.player.play.t > -0.05, 1.5)
+	await seconds(0.12)
+	Engine.time_scale = 1.0
+	await seconds(0.3)
 	check(absf(replay.length() - Replay.LENGTH) < 0.1, "the last seconds are kept and nothing older (%.1f s)" % replay.length())
 	check(replay._me.samples.size() < Replay.LENGTH * 66, "with a limited number of samples (%d)" % replay._me.samples.size())
 

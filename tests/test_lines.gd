@@ -91,6 +91,88 @@ func _one_line(at: Vector3, strokes: Array[Vector2i], done: Array) -> void:
 
 
 ## Circles drawn after the kick still count, as long as the ball is up.
+## Quick and low round a low ball, slow and high round a high one, and the boot goes round it. More than one circle in a flight brushes it.
+func test_tricks_fit_the_height_of_the_ball() -> void:
+	floor_box()
+	var out := {}
+	var ids: Array[StringName] = [&"around_the_world", &"reverse_around_the_world", &"double_around_the_world", &"line_oi", &"line_ooo", &"line_oc"]
+	for i in ids.size():
+		for how in 2:
+			for foot in 2:
+				_fitted(Vector3(i * 6 - 15, 0, how * 6 + foot * 12), ids[i], how == 1, foot, out)
+	await until(func() -> bool: return out.size() == ids.size() * 4, 9.0)
+	for id in ids:
+		for foot in 2:
+			var low: Dictionary = out.get([id, false, foot], {})
+			var high: Dictionary = out.get([id, true, foot], {})
+			if check(not low.is_empty() and not high.is_empty(), "%s is played from both" % id):
+				check(low.lasts < high.lasts - 0.04 and low.top < high.top - 0.05, "%s: %.2f s and %.2f m from low, %.2f s and %.2f m from high" % [id, low.lasts, low.top, high.lasts, high.top])
+				var turns := String(id).trim_prefix("line_").length() if String(id).begins_with("line_") else 2 if id == &"double_around_the_world" else 1
+				check(minf(low.near, high.near) > [0.0, 0.115, 0.095, 0.070][turns], "%s: the boot stays %.1f and %.1f cm from the middle of the ball" % [id, low.near * 100.0, high.near * 100.0])
+				check(low.quality == high.quality and low.quality == 3 and low.points == high.points and low.points > 0, "%s: perfect from both, %d and %d points" % [id, low.points, high.points])
+
+
+func _fitted(at: Vector3, id: StringName, high: bool, foot: int, out: Dictionary) -> void:
+	var p := await _juggling(at, int(at.x * 3 + at.z) + foot)
+	var trick := Tricks.line(String(id).trim_prefix("line_")) if String(id).begins_with("line_") else Tricks.get_trick(id)
+	await until(func() -> bool: return p.ball.fall(Tricks.FOOT.y).w <= Freestyle.LEAD, 2.0)
+	p.play.press("touch")
+	await seconds(0.3 if high else 0.04)
+	p.play.release("touch")
+	await until(func() -> bool: return not p.play.busy() and p.ball.fall(Tricks.FOOT.y).w <= Freestyle.LEAD, 2.0)
+	var r := Freestyle.Request.new()
+	r.trick = trick
+	r.button = "trick"
+	r.side = foot
+	p.play._request = r
+	await until(func() -> bool: return p.play.cur == trick and p.play.t >= 0.0, 0.5)
+	var row := {"top": 0.0, "near": 9.0, "quality": p.play.quality, "points": 0, "lasts": p.ball.fall(Tricks.FOOT.y).w}
+	p.play.trick_done.connect(func(_t: Trick, _q: int) -> void: row.points = p.play.combo.last_gain)
+	while p.play.cur == trick:
+		row.top = maxf(row.top, p.ball.height())
+		if p.play.t > 0.08:
+			var rig := p.avatar.rig
+			for patch: StringName in [&"sole", &"toe", &"instep"]:
+				var spot: Vector3 = rig.get_skeleton().global_transform * (rig.foot_out[p.play.side] * (BodyRig.PATCH[patch] * Vector3(Freestyle.SIDE[p.play.side], 1, 1)))
+				row.near = minf(row.near, spot.distance_to(p.ball.global_position))
+		await get_tree().physics_frame
+	out[[id, high, foot]] = row
+
+
+## Eight in a row look like a person who does something eight times. A recorded move keeps its own time.
+func test_no_trick_is_a_copy_of_the_last() -> void:
+	floor_box()
+	var at := {&"Hips": [], &"LeftHand": [], &"RightHand": []}
+	var done := [0]
+	for i in 8:
+		_copy(Vector3(i % 4 * 6 - 9, 0, i / 4 * 6 - 3), i, at, done)
+	await until(func() -> bool: return done[0] == 8, 5.0)
+	var off := func(bone: StringName) -> float:
+		var mean: Vector3 = at[bone].reduce(func(a: Vector3, b: Vector3) -> Vector3: return a + b) / 8.0
+		return at[bone].reduce(func(sum: float, v: Vector3) -> float: return sum + v.distance_to(mean), 0.0) / 8.0
+	check(done[0] == 8 and off.call(&"Hips") > 0.01, "the hips are %.1f cm off their mean" % (off.call(&"Hips") * 100.0))
+	check((off.call(&"LeftHand") + off.call(&"RightHand")) * 0.5 > 0.04, "the hands %.1f and %.1f cm" % [off.call(&"LeftHand") * 100.0, off.call(&"RightHand") * 100.0])
+	var p := await _juggling(Vector3(0, 0, 12))
+	for trick: Trick in Tricks.all.filter(func(t: Trick) -> bool: return t.clip != &"" or t.category != Trick.Category.AERIAL):
+		check(p.play._fit(trick) == 1.0, "%s keeps its time" % trick.title)
+
+
+func _copy(where: Vector3, i: int, at: Dictionary, done: Array) -> void:
+	var p := await _juggling(where, i)
+	for k in 1 + i % 3:  # not all of them at the same point of their breath
+		await until(func() -> bool: return not p.play.busy() and p.ball.fall(Tricks.FOOT.y).w <= Freestyle.LEAD, 2.0)
+		p.play.perform(&"instep_juggle", 0)
+		await until(func() -> bool: return p.play.cur == null, 2.0)
+	await until(func() -> bool: return p.ball.fall(Tricks.FOOT.y).w <= Freestyle.LEAD, 2.0)
+	p.play.perform(&"around_the_world", 0)
+	await until(func() -> bool: return p.play.cur != null and p.play.cur.id == &"around_the_world" and p.play.t >= 0.2, 1.0)
+	await p.avatar.rig.modification_processed
+	var sk := p.avatar.rig.get_skeleton()
+	for bone: StringName in at:
+		at[bone].append(p.global_transform.affine_inverse() * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone)).origin))
+	done[0] += 1
+
+
 func test_adding_in_flight() -> void:
 	floor_box()
 	var p := await _juggling()

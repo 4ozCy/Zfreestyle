@@ -295,3 +295,56 @@ func test_the_body_is_no_statue() -> void:
 	await until(func() -> bool: return p.play.mode == Freestyle.Mode.STALL, 1.5)
 	await seconds(0.6)
 	check(p.play.mode == Freestyle.Mode.STALL and p.avatar.get_node("../TrickPose")._alive == 0.0, "calm in a stall")
+
+
+## A ball that comes down a little off gets steps, one that is as good as lost gets the whole body.
+func test_a_loose_ball_is_worked_for() -> void:
+	floor_box()
+	var out := {}
+	for i in 12:
+		_go_and_get_it(Vector3(i % 4 * 6 - 9, 0, i / 4 * 6 - 6), [0.0, 0.14, 0.32][i / 4], i, out)
+	await until(func() -> bool: return out.size() == 12, 6.0)
+	var mean := func(from: int, what: String) -> float: return range(from, from + 4).reduce(func(sum: float, i: int) -> float: return sum + out[i][what], 0.0) / 4.0
+	check(range(8).all(func(i: int) -> bool: return out[i].quality == 3) and range(8, 12).all(func(i: int) -> bool: return out[i].saved), "all of them can be played")
+	check(mean.call(4, "way") > 0.05, "14 cm off: the feet or the body go %.1f cm with it" % (mean.call(4, "way") * 100.0))
+	check(mean.call(8, "low") < mean.call(0, "low") - 0.08, "the hips go down to %.2f m instead of %.2f" % [mean.call(8, "low"), mean.call(0, "low")])
+	check(mean.call(8, "arm") > mean.call(0, "arm") + 0.08, "the arm on the other side goes out to %.2f m instead of %.2f" % [mean.call(8, "arm"), mean.call(0, "arm")])
+	check(mean.call(8, "after") > mean.call(0, "after") - 0.03, "and one touch later they stand at %.2f m again, usual is %.2f" % [mean.call(8, "after"), mean.call(0, "after")])
+
+
+func _go_and_get_it(at: Vector3, off: float, i: int, out: Dictionary) -> void:
+	var p := await _juggling(at, i)
+	var rig := p.avatar.rig
+	var sk := rig.get_skeleton()
+	var bone := {}
+	rig.modification_processed.connect(func() -> void:  # any other time shows the bones without what the rig does to them
+		for what: StringName in [&"Hips", &"LeftHand", &"RightHand"]:
+			bone[what] = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(what)).origin)
+	await until(func() -> bool: return p.play.cur == null and p.play.mode == Freestyle.Mode.AIR and p.ball.linear_velocity.y > 0.0, 2.0)
+	await seconds(0.05)
+	var v := p.ball.linear_velocity
+	var to := Vector3(off, 0, 0).rotated(Vector3.UP, i * TAU / 4.0 + 0.4)
+	p.ball.linear_velocity = v + to / maxf(p.ball.fall(Tricks.FOOT.y).w, 0.1)
+	var from: Vector3 = p.global_position
+	if off > 0.3:  # the press comes after the bounce
+		await until(func() -> bool: return p.play._bounces == 1, 2.0)
+		p.play.press("touch")
+		_let_go(p, 0.1)
+	else:
+		await until(func() -> bool: return not p.play.busy() and p.ball.fall(Tricks.FOOT.y).w <= Freestyle.LEAD, 2.0)
+		p.play.perform(&"instep_juggle")
+	var row := {"low": 9.0, "arm": 0.0, "after": 0.0}
+	await until(func() -> bool: return p.play.cur != null and p.play.t >= -0.03, 0.5)
+	while p.play.cur != null and p.play.t < 0.12:
+		row.low = minf(row.low, bone[&"Hips"].y)
+		var hand: Vector3 = bone[&"LeftHand" if p.play.side == 1 else &"RightHand"] - bone[&"Hips"]
+		row.arm = maxf(row.arm, Vector2(hand.x, hand.z).length())
+		row.quality = p.play.quality
+		row.saved = p.play.saving
+		await get_tree().process_frame
+	row.way = (p.global_position - from).slide(Vector3.UP).length()
+	await until(func() -> bool: return not p.play.busy() and p.ball.fall(Tricks.FOOT.y).w <= Freestyle.LEAD, 2.0)
+	p.play.perform(&"instep_juggle")
+	await until(func() -> bool: return p.play.cur != null and p.play.t >= 0.0, 0.5)
+	row.after = bone[&"Hips"].y
+	out[i] = row

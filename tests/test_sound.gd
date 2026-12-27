@@ -86,3 +86,19 @@ func test_music_follows_the_game() -> void:
 	Sound.song("harbour_lights")
 	await seconds(2.5)
 	check(decks.filter(func(d: AudioStreamPlayer) -> bool: return d.playing).size() == 1, "after the change only the new song plays")
+
+
+## Clean touches climb a scale and then stay up there; a sloppy one or the floor begins it anew.
+func test_clean_touches_make_a_tune() -> void:
+	var touch := func(quality: int) -> int:
+		Events.touched.emit(&"foot", 0, quality)
+		return Sound._clean
+	Events.ball_grounded.emit()
+	for i in 40:
+		check(touch.call(3 if i % 2 else 2) == i + 1, "note %d" % (i + 1))
+		await get_tree().process_frame
+	check(touch.call(1) == 0, "a merely good touch ends it")
+	touch.call(3)
+	Events.ball_grounded.emit()
+	check(Sound._clean == 0, "so does the floor")
+	check(Sound.TUNE == Sound.TUNE.filter(func(n: int) -> bool: return n % 12 in [0, 2, 4, 7, 9]), "only notes that fit every song")

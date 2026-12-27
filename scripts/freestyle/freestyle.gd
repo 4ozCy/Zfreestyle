@@ -34,6 +34,8 @@ const STEP_SPEED: Array[float] = [3.0, 2.5, 1.9]
 const BALANCE_SCALE: Array[float] = [0.6, 1.0, 1.4]
 const SIDE: Array[float] = [1.0, -1.0]
 const HELD_BONUS := 0.74  ## extra apex while the touch button is held
+const FIT := Vector2(0.90, 1.15)  ## share of its written time a leg trick takes at least and at most
+const OVER := 0.78  ## metres a ball may rise so that the foot still gets over it
 const TAPPED := 0.68  ## share of the apex for a quick tap
 const QUICK := Vector2(0.05, 0.13)  ## seconds on the button: a quick tap, a normal press
 const LIFT := 0.12  ## seconds after the contact in which a button that stays down takes the ball higher
@@ -627,6 +629,7 @@ func _draw(r: Request) -> void:
 func _add(r: Request) -> bool:
 	var rest := body.ball.fall(Tricks.FOOT.y).w
 	var on := cur != null and cur.category == Trick.Category.AERIAL and _line != "" and not _done
+	rest /= tempo if on else 1.0  # by the clock of the trick
 	var free := cur == null or t >= 0.0 and cur.is_basic() or cur.category == Trick.Category.FLICK and _done  # flicked up and round it goes
 	if r.strokes.is_empty() or rest == INF or not on and (not free or body.ball.height() > 1.5):
 		return false
@@ -1153,9 +1156,12 @@ func _launch(apex: float, to: Vector3, again := false) -> void:
 					feet = {"foot": Tricks._strike() + Tricks.SCOOP}
 			else:
 				apex *= lerpf(TAPPED, 1.0, smoothstep(QUICK.x, QUICK.y, _down_for))
-		if cur and cur.is_basic() and not again:
-			_drift = lerpf(_drift, rng.randf_range(-1.0, 1.0), 0.6)
-			tempo = 1.0 + _drift * WANDER[quality]
+		if cur and not again:
+			if cur.is_basic():
+				_drift = lerpf(_drift, rng.randf_range(-1.0, 1.0), 0.6)
+				tempo = 1.0 + _drift * WANDER[quality]
+			else:
+				tempo = _fit(cur)
 			apex *= tempo * tempo
 		if body.wish.length() > 0.1 and (cur == null or not cur.clip):
 			var up := sqrt(2.0 * apex / 9.81) + sqrt(2.0 * maxf(apex + ball.global_position.y - goal.y, 0.0) / 9.81)
@@ -1182,6 +1188,16 @@ func _launch(apex: float, to: Vector3, again := false) -> void:
 	mode = Mode.AIR
 	_bounces = 0
 	_lowering = false
+
+
+## The leg goes round a ball that comes from high up in a wide, slow turn, and round a low one in a short, quick one.
+## A hop takes as long as gravity wants, and a second touch waits for the ball.
+func _fit(trick: Trick) -> float:
+	if trick.category != Trick.Category.AERIAL or trick.events.any(func(e: Dictionary) -> bool: return e.do != "launch" or e.t > 0.0):
+		return 1.0
+	var fallen := body.ball.linear_velocity.y ** 2 / 19.62
+	var most := clampf(sqrt(OVER / float(trick.events[0].apex)), 1.0, FIT.y)
+	return clampf(1.0 + 0.4 * (sqrt(fallen / 0.62) - 1.0) + rng.randf_range(-0.02, 0.02), FIT.x, most)
 
 
 ## The longer the button stays down after the contact, the higher the ball goes. The foot goes up with it, see SCOOP.

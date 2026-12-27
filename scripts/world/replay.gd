@@ -184,7 +184,7 @@ func _sample(t: Track) -> void:
 	var now := _clock if t.avatar and not t.avatar.rig.active else _shown()
 	while not t.samples.is_empty() and t.samples[0][0] < _clock - LENGTH:
 		t.samples.pop_front()
-	if not t.samples.is_empty() and now < t.samples[-1][0] + t.every:
+	if not t.samples.is_empty() and now < t.samples[-1][0] + t.every * Engine.time_scale:  # slow motion is what will be looked at
 		return
 	var body: Node3D = t.what.get_parent()  # whoever is only out of the camera's way counts
 	if body.is_visible_in_tree() and body.global_position.distance_squared_to(_player.global_position) < NEAR * NEAR or t == _balls:

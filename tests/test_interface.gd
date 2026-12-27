@@ -592,6 +592,41 @@ func test_slow_motion_ends() -> void:
 	check(Engine.time_scale == 1.0, "and time runs on")
 
 
+## The count, the record to chase, and the way back in after a drop.
+func test_a_streak_is_something() -> void:
+	await _open()
+	Progress.data.stats.best_juggle = 12
+	world.enter()
+	ui.close_all()
+	Settings.set_value("hints", true)
+	var touch: TouchControls = ui.get_node("Touch")
+	var play := world.player.play
+	var title: Label = ui.hud.get_node("Pop/Title")
+	var line: Label = ui.hud.get_node("Pop/Line")
+	for i in 9:
+		Events.touched.emit(&"foot", 0, 3)
+	check(ui.hud.get_node("BallGuide")._count == 9, "the ball carries the count")
+	var clean := Combo.new()
+	clean.rhythm = BallTrail.FLOW
+	Events.combo_changed.emit(clean)
+	check(world.ball.get_node("Trail")._shine > 0.7, "and draws a gold ribbon")
+	play.mode = Freestyle.Mode.AIR
+	check(ui.hud._state(play) == "9 in the air, best 12", ui.hud._state(play))
+	Events.combo_banked.emit(Combo.new(), 0, false)
+	check(title.text == "9 touches" and line.text == "4 more for your best", "%s, %s" % [title.text, line.text])
+	for i in 13:
+		Events.touched.emit(&"foot", 0, 3)
+	check(title.text == "New best", "the moment it is beaten: " + title.text)
+	Events.touched.emit(&"foot", 0, 3)
+	Events.combo_banked.emit(Combo.new(), 0, false)
+	check(title.text == "14 touches" and line.text == "Your best", "%s, %s" % [title.text, line.text])
+	play._drop()
+	check(touch.caption("touch") == "Again", "after a drop: " + touch.caption("touch"))
+	play.press("touch")
+	play.release("touch")
+	check(await until(func() -> bool: return play.mode == Freestyle.Mode.AIR and world.ball.height() > 0.5, 1.5), "one touch and it is up again")
+
+
 func test_waiting_pose_ends() -> void:
 	await _open()
 	world.enter()

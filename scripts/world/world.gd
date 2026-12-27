@@ -129,6 +129,7 @@ func to_menu() -> void:
 
 
 func enter(at := Transform3D(Basis(Vector3.UP, PI), Pitch.HOME)) -> void:
+	Progress.juggle = 0  # whoever left in the middle begins anew
 	if mode == Mode.MENU:
 		player.play.combo = Combo.new()  # the demo's points are not the player's
 	mode = Mode.PLAY
