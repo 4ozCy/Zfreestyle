@@ -1,0 +1,63 @@
+# Spec Delta
+
+## Purpose
+
+Keeping the ball up with single touches: how high it goes, in which rhythm, and how the player's timing shows in the ball.
+
+## ADDED Requirements
+
+### Requirement: Touches vary
+Successive keep-ups with the same input SHALL differ from each other in height, rhythm and spin of the ball.
+
+#### Scenario: Thirty perfect keep-ups
+- **WHEN** 30 keep-ups in a row are played with perfect timing, the same press and no direction held
+- **THEN** the highest point of the ball differs by at least 5 cm and at most 15 cm between the lowest and the highest touch
+- **AND** the time between touches differs by at least 0.02 s
+- **AND** the ball does not leave every touch with the same spin
+
+### Requirement: Variation never costs a good player the ball
+The variation of a well-timed touch MUST stay small enough that the next touch can be played with the same timing, without moving the stick.
+
+#### Scenario: Long run with good timing
+- **WHEN** 150 keep-ups in a row are played with perfect timing on any assist level
+- **THEN** the ball is never dropped
+- **AND** no touch is rated worse because of the variation alone
+
+### Requirement: Timing shows in the ball
+The quality of a touch SHALL decide how far the ball comes down from the comfortable spot in front of the foot, so that perfect, great and good touches can be told apart by watching.
+
+#### Scenario: Perfect touch
+- **WHEN** a keep-up is played with perfect timing
+- **THEN** the ball comes down within 5 cm of the comfortable spot
+
+#### Scenario: Merely good touch
+- **WHEN** many keep-ups are played with timing that is rated good, the lowest rating that still counts
+- **THEN** the ball comes down 15 cm or more away from the comfortable spot on average
+- **AND** every one of them can still be reached and played on
+
+### Requirement: The press sets the height
+How long the touch button is held SHALL choose between a low, a normal and a high keep-up.
+
+#### Scenario: Quick tap
+- **WHEN** the touch button is let go before the foot meets the ball
+- **THEN** the ball rises 35 to 50 cm above the contact
+- **AND** the next touch comes at least 0.1 s sooner than after a normal one
+
+#### Scenario: Normal press
+- **WHEN** the button is still held as the foot meets the ball and let go right after
+- **THEN** the ball rises about 60 cm above the contact, as it did before this change
+
+#### Scenario: Held press
+- **WHEN** the button stays held through the touch
+- **THEN** the ball rises at least 1.2 m above the contact
+
+### Requirement: Other ways to play keep their height
+Keep-ups that no finger has pressed, and passes in a keepy uppy with somebody else, SHALL keep a normal height whatever button is held.
+
+#### Scenario: Demonstration in the trickbook
+- **WHEN** a figure in the trickbook or a rival keeps the ball up
+- **THEN** its touches have the normal height with the usual variation
+
+#### Scenario: Keepy uppy together
+- **WHEN** the player taps quickly while keeping the ball up with a partner
+- **THEN** the ball still reaches the partner at a height they can play
