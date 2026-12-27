@@ -5,10 +5,10 @@ extends Resource
 ## Coordinates are in the player's root space: x = towards the working foot's outside, y = up, z = forward.
 ## Time 0 is the first ball contact for aerial tricks and the start of the movement for ground tricks.
 
-enum Category { GROUND, JUGGLING, AERIAL, FLICK, BODY, SHOW }
+enum Category { GROUND, JUGGLING, AERIAL, FLICK, BODY, SHOW, SHOT }
 enum Ball { GROUND, AIR }
 
-const CATEGORY_NAMES: Array[String] = ["Ground", "Juggling", "Aerial", "Flick-ups", "Body & stalls", "Acrobatics"]
+const CATEGORY_NAMES: Array[String] = ["Ground", "Juggling", "Aerial", "Flick-ups", "Body & stalls", "Acrobatics", "Shots"]
 const CLIP_START := 0.07  ## seconds after a kick when the captured movement takes over
 const FOLLOW := 0.14  ## seconds the leg swings on after the last touch of a ground trick, then the body runs after the ball
 
@@ -21,7 +21,7 @@ const FOLLOW := 0.14  ## seconds the leg swings on after the last touch of a gro
 @export_multiline var tip := ""
 
 @export_group("Input")
-@export_enum("touch", "trick", "jump") var button := "trick"
+@export_enum("touch", "trick", "jump", "shoot") var button := "trick"
 @export var control := false  ## control modifier held
 @export_enum("N", "F", "B", "S", "FS", "BS", "O", "*") var direction := "N"  ## "O" = a drawn circle
 @export var drawn := false  ## only by drawing on the button, not with the stick
@@ -44,7 +44,8 @@ const FOLLOW := 0.14  ## seconds the leg swings on after the last touch of a gro
 @export var again := INF  ## from here another ground trick may cut in before the way out
 @export var stall := false  ## ends holding the ball on the body part
 @export var clip: StringName = &""  ## captured movement the whole body does, while the ball is up
-@export var clip_at := 0.0  ## seconds into the trick when it takes over
+@export var clip_at := 0.0  ## seconds into the trick when it takes over; a shot has it on before the contact
+@export var backwards := false  ## the shot goes behind the body
 
 var leaves := INF  ## when a ground trick has sent the ball away for good
 var travels := false  ## the ball rolls on all the time, so a run goes on underneath
@@ -54,6 +55,11 @@ var way_out := Vector3.ZERO  ## the last push
 ## The recording or the run after the ball moves the whole body now.
 func is_captured(t: float) -> bool:
 	return clip != &"" and t >= clip_at or t > leaves + FOLLOW
+
+
+## Sends the ball away.
+func is_kick() -> bool:
+	return button == "shoot"
 
 
 func is_basic() -> bool:

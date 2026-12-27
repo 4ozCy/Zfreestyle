@@ -15,6 +15,7 @@ const LENS := 50.0  ## degrees, long enough that people do not bend at the edges
 const ASIDE := 0.55  ## radians between the line to somebody else and the body standing around there
 const STAR_FAR := 4.4  ## metres to whoever celebrates
 const STAR_AIM := Vector3(0, 1.2, 0)
+const WATCH := 1.5
 const SHOULDER := 0.34  ## metres the body stands left of the centre while walking
 
 ## Somebody else to look at for a while.
@@ -35,6 +36,9 @@ var trauma := 0.0
 var _focus := Vector3.ZERO
 var _clear := 4.2  ## distance after collision
 var _framing := 0.0  ## 0 = walking, 1 = juggling
+var _feet := 0.0  ## 1 = a trick on the ground: closer and from higher up, to see what the feet do
+var _watch := 0.0  ## seconds the view still turns after a shot
+var _watch_yaw := 0.0
 var _sky := 0.0  ## 1 = the ball is far up: from further away, to have both in the picture
 var _side := 0.0  ## +1 or -1 once a side view has been chosen for this juggle
 var _idle := 0.0
@@ -96,6 +100,12 @@ func snap() -> void:
 func arrive() -> void:
 	_arriving = 1.0
 	global_position = _focus + basis.z * FAR
+
+
+## After a shot the view goes round to where the ball flies.
+func watch(way: Vector3) -> void:
+	_watch = WATCH
+	_watch_yaw = atan2(-way.x, -way.z)
 
 
 ## Slow orbit around the player for a few seconds, e.g. after a completed challenge.
@@ -179,6 +189,9 @@ func _process(delta: float) -> void:
 	var juggling: bool = who.ball != null and (play.mode in [Freestyle.Mode.AIR, Freestyle.Mode.STALL] or play.mate != null and speed < 1.0) and Settings.values.ball_camera
 	_framing = move_toward(_framing, 1.0 if juggling else 0.0, delta * 1.6)
 	var k := smoothstep(0.0, 1.0, _framing)
+	var skill: bool = not juggling and along == INF and play.cur != null and play.cur.ball == Trick.Ball.GROUND and not play.cur.is_kick() and Settings.values.ball_camera
+	_feet = move_toward(_feet, 1.0 if skill else 0.0, delta * (3.5 if skill else 0.9))
+	var low := smoothstep(0.0, 1.0, _feet) * (1.0 - k)
 
 	var target := here + Vector3.UP * 1.35
 	var high := 0.0
@@ -210,6 +223,9 @@ func _process(delta: float) -> void:
 	var round := BESIDE if play.mate else FRONT
 	if _side != 0.0 and absf(behind) < round:
 		yaw += _side * (round + 0.05 - absf(behind)) * (1.0 - exp(-2.2 * delta))
+	_watch -= delta
+	if _watch > 0.0 and _watch < WATCH - 0.2 and _idle > 0.3 and along == INF:  # the kick itself is still seen from the side
+		yaw = lerp_angle(yaw, _watch_yaw, 1.0 - exp(-4.5 * delta))
 	if guest:  # whoever is waiting does not stand in the picture
 		var line := body.global_position - guest.global_position
 		var off := angle_difference(atan2(line.x, line.z), yaw)
@@ -226,9 +242,9 @@ func _process(delta: float) -> void:
 	elif Settings.values.recenter and _idle > 1.6 and speed > 2.0 and not juggling:
 		if absf(behind) < 2.4:  # running toward the camera should not spin it around
 			yaw += behind * delta * 0.7
-	var p := lerpf(pitch, 0.14, k) if _side != 0.0 else pitch
+	var p := lerpf(pitch, 0.14, k) if _side != 0.0 else pitch + 0.14 * low
 	var want := maxf(distance, 6.2) if along != INF else lerpf(distance, clampf(distance, 2.8, 3.4) if play.mate == null else maxf(distance, 5.2), k)
-	want += 1.7 * _sky
+	want = lerpf(want, minf(want, 3.3), low) + 1.7 * _sky
 	var view_yaw := yaw
 	if not _shot.is_empty():
 		_shot_time += delta
@@ -251,7 +267,7 @@ func _process(delta: float) -> void:
 	# pull in at once when something is in the way, ease back out
 	d = d if d < current else lerpf(current, d, 1.0 - exp(-6.0 * delta))
 	global_position = _focus + basis.z * clampf(d, 0.6, FAR)
-	fov = lerpf(fov, LENS + clampf(speed - 4.0, 0.0, 2.0) * 2.5 * float(Settings.values.camera_motion) - 7.0 * minf(play.charge, 0.8), 1.0 - exp(-4.0 * delta))
+	fov = lerpf(fov, LENS + clampf(speed - 4.0, 0.0, 2.0) * 2.5 * float(Settings.values.camera_motion) - 7.0 * minf(play.charge, 0.8) - 7.0 * low, 1.0 - exp(-4.0 * delta))
 	trauma = maxf(trauma - delta * 1.8, 0.0)
 	var shake := trauma * trauma * 0.25
 	h_offset = SHOULDER * (1.0 - k) * clampf(d / 3.0, 0.0, 1.0) + _noise.get_noise_2d(_clock * 40.0, 0.0) * shake

@@ -21,7 +21,6 @@ enum Mode { FREE, GROUND, AIR, STALL }
 
 const HOLD := 0.14  ## seconds a press that is too early waits, because it may become a drawing
 const BUFFER := 0.45
-const KICKS: Array[StringName] = [&"strike", &"pass"]
 const TAP := 0.12  ## seconds the button is held for a pass; longer and the player winds up for a shot
 const FULL := 0.8  ## seconds to full power
 const LEAD := 0.10  ## ideal time between the press and the contact
@@ -41,6 +40,9 @@ const STEER := 1.2  ## radians the stick can bend the way out of a ground trick
 const STEP_IN := 0.25  ## seconds in which a ground trick gets the feet right to the ball
 const PUSH_OFF := 0.05  ## seconds before the last touch at which the body starts to go
 const EXIT := 3.0  ## metres per second the body runs after a ball it has sent on its way
+const GOAL_CONE := 0.9  ## radians beside the way a shot goes in which it still finds a goal
+const LATE := 0.15  ## seconds a recording may begin late and still look right
+const SET_UP := 0.35  ## metres above the contact a ball is sent that is set up for a shot out of the air
 const ASIDE := 0.8  ## metres a touch drawn to the side goes there
 const SOON := 0.30  ## seconds before the contact at which a drawn move begins
 const LIFTED: Array[float] = [0.10, 0.22]  ## seconds between lifting the thumb and the contact: perfect, great
@@ -86,6 +88,7 @@ var mate: Freestyle  ## plain touches in the air go over to them
 var hands_off := false  ## leaves a ball that comes near to the others
 var foe: Freestyle  ## in a duel the other one; without the ball all there is to do is tackle
 var stunned := 0.0  ## seconds off balance: no steps, no tricks
+var goals: Array[Vector3] = Pitch.GOALS.duplicate()  ## the middle of every goal mouth, for shots out of the air
 var shot := Callable()  ## (power, without a miss) -> velocity: where a strike goes in a duel
 var rng := RandomNumberGenerator.new()
 
@@ -118,6 +121,8 @@ var _by_hand := false  ## the trick was drawn: letting go in time makes it good
 var _lifted := 99.0  ## seconds since the thumb was lifted, 99 while it draws
 var _bend := Vector2.ZERO  ## where the next touch goes: x to the body's left, y up
 var _clip := &""  ## captured movement that is on
+var _then: Trick  ## the shot the ball in the air is waiting for
+var _goal := Vector3.INF  ## where that shot goes, INF for just away
 
 @onready var body: Freestyler = owner
 
@@ -126,12 +131,25 @@ var _clip := &""  ## captured movement that is on
 func press(button: String, control := false, direction := "N") -> void:
 	_held[button] = true
 	if foe and hands_off:
-		if button == "touch":
+		if button in ["touch", "shoot"]:
 			poke()
 		return
-	if button == "touch" and not control and mode in [Mode.FREE, Mode.GROUND] and not ball_in_air() and ball_distance() < 1.7:
-		charge = 0.0
-		return
+	_then = null
+	if mode in [Mode.FREE, Mode.GROUND] and not ball_in_air() or mode == Mode.STALL and stall_part == &"sole":
+		if button == "shoot" and ball_distance() < 1.7:
+			if mode == Mode.STALL:
+				_release_sole()
+			if not control:
+				charge = 0.0
+				return
+		elif button == "touch" and mode != Mode.STALL and not control:
+			if body.wish.length() > 0.1:
+				dribble.knock()
+				return
+			control = true  # standing there, the foot goes on the ball
+	elif button == "shoot" and mate:
+		control = false
+		button = "touch"
 	var r := Request.new()
 	r.button = button
 	r.control = control
@@ -142,7 +160,7 @@ func press(button: String, control := false, direction := "N") -> void:
 
 func release(button: String) -> void:
 	_held[button] = false
-	if button == "touch" and charge >= 0.0:
+	if button == "shoot" and charge >= 0.0:
 		var held := charge
 		charge = -1.0
 		if cur and cur.id == &"strike":
@@ -239,6 +257,7 @@ func perform(id: StringName, foot := -1) -> void:
 func cancel() -> void:
 	_request = null
 	charge = -1.0
+	_then = null
 	if mode == Mode.STALL:
 		_leave_stall(Vector3(0, 0, 0.6))
 	cur = null
@@ -302,13 +321,15 @@ func step(delta: float) -> void:
 		var over := mate.body.global_position - body.global_position
 		body.heading = rotate_toward(body.heading, atan2(over.x, over.z), 5.0 * delta)
 	_track(delta)
+	if _then:
+		_wait_for_it()
 	if _request:
 		_request.age += delta
 		if _request.drawn:
 			_draw(_request)
 			if _request and _request.age > 1.6 and _lifted < 99.0:
 				_request = null
-		elif _request.age > BUFFER:
+		elif _request.age > BUFFER and not (busy() and cur and cur.ball == Trick.Ball.GROUND and not cur.is_kick()):  # a skill is let finish
 			_request = null
 		elif not busy():
 			_resolve(_request)
@@ -380,6 +401,7 @@ func _drop() -> void:
 		_pending = null
 	cur = null
 	_request = null
+	_then = null
 	_bank(false)
 
 
@@ -450,13 +472,19 @@ func _choose_air(r: Request) -> void:
 	var ball := body.ball
 	var best: Trick
 	var when := Vector4(0, 0, 0, INF)
-	for o in _options(r, Trick.Ball.AIR):
+	var options := _options(r, Trick.Ball.AIR)
+	for o in options:
 		var f := ball.fall(o.meet.y)
-		if f.w == INF and o.meet.y < 0.5 and ball.height() > 0.12:  # dig out a ball that is already low
+		if f.w == INF and o.meet.y < 0.5 and ball.height() > 0.12 and not o.is_kick():  # dig out a ball that is already low
 			f = Vector4(ball.global_position.x, ball.global_position.y, ball.global_position.z, 0.0)
 		if f.w < INF and (best == null or absf(f.w - o.lead) < absf(when.w - best.lead)):
 			best = o
 			when = f
+	if r.button == "shoot" and not options.is_empty() and (best == null or when.w > _run_up(best) or _too_low(best, when.w)):
+		_then = best if best else options[0]
+		_goal = _goal_for(_then)
+		_request = null
+		return
 	if best == null or when.w > EARLIEST:
 		return
 	var error := when.w + r.age - best.lead
@@ -476,6 +504,40 @@ func _choose_air(r: Request) -> void:
 	contact = Vector3(when.x, when.y, when.z)
 	_by_hand = false
 	_begin(best, -when.w, _pick_side(best, r))
+
+
+## Seconds before the contact at which the body has to begin.
+func _run_up(trick: Trick) -> float:
+	return -trick.clip_at if trick.clip else -float(trick.keys.foot[0][0]) if trick.keys.has("foot") else 0.3
+
+
+func _too_low(trick: Trick, w: float) -> bool:
+	return w < (_run_up(trick) - LATE if trick.clip else _run_up(trick) * 0.5) or w == INF
+
+
+## Begins the shot that was asked for early as soon as the ball comes down to it. A ball that is too low for it goes up first.
+func _wait_for_it() -> void:
+	var next := _then
+	if mode != Mode.AIR:
+		_then = null
+		return
+	if next.backwards and _goal != Vector3.INF and (cur == null or t > 0.05):  # the back to the goal
+		var to := _goal - body.global_position
+		body.heading = rotate_toward(body.heading, atan2(-to.x, -to.z), 8.0 * get_physics_process_delta_time())
+	var f := body.ball.fall(next.meet.y)
+	var trick := next
+	if _too_low(next, f.w):
+		trick = Tricks.get_trick(&"high_pop")
+		f = body.ball.fall(trick.meet.y)
+		if f.w == INF:
+			f = Vector4(body.ball.global_position.x, body.ball.global_position.y, body.ball.global_position.z, 0.0)
+	if f.w <= _run_up(trick) and not busy():
+		contact = Vector3(f.x, f.y, f.z)
+		_by_hand = false
+		quality = 2
+		_begin(trick, -f.w, _pick_side(trick, Request.new()))
+		if trick != next:
+			_then = next
 
 
 func rate(error: float) -> int:
@@ -626,6 +688,7 @@ func _draw_ground(r: Request) -> void:
 	_choose_ground(step)
 	if _request == null:
 		r.strokes.pop_front()
+		r.age = 0.0
 		if not r.strokes.is_empty() or _lifted == 99.0:
 			_request = r
 
@@ -701,7 +764,7 @@ func _choose_ground(r: Request) -> void:
 	quality = 3 if miss < 0.2 else 2 if miss < 0.36 else 1
 	if not trick.follows.is_empty() or since_previous < 0.25:  # chained in rhythm
 		quality = mini(quality + 1, 3)
-	_begin(trick, -0.56 * clampf(miss - 0.15, 0.0, 0.5) if trick.id in KICKS else 0.0, foot)  # a kick on the run needs a last long step
+	_begin(trick, -0.56 * clampf(miss - 0.15, 0.0, 0.5) if trick.is_kick() else 0.0, foot)  # a kick on the run needs a last long step
 
 
 ## 0 = left, 1 = right. A held direction decides; otherwise the nearer or the fresher foot.
@@ -750,8 +813,43 @@ func _let_go() -> void:
 		_clip = &""
 
 
+## Gets the body to where the ball meets it, with the face or the back to the goal.
+func _line_up(delta: float) -> void:
+	var left := maxf(-t, delta)
+	var way := Vector3.ZERO  # what the recording still does by itself
+	if cur.clip and t >= cur.clip_at:
+		way = MotionPlayer.LIBRARY.path(cur.clip, t - cur.clip_at, -cur.clip_at) * Vector3(SIDE[side], 1, SIDE[side])
+	var face := body.heading + way.z
+	if _goal != Vector3.INF:
+		var to := _goal - body.ball.global_position
+		var off := angle_difference(face, atan2(to.x, to.z) + (PI if cur.backwards else 0.0))
+		body.heading += clampf(off / left, -5.0, 5.0) * delta
+		face = body.heading + way.z
+	var at := body.global_position + Basis(Vector3.UP, body.heading) * Vector3(way.x, 0, way.y)
+	var gap := contact - at - Basis(Vector3.UP, face) * (cur.meet * Vector3(SIDE[side], 1, 1))
+	var by := (gap.slide(Vector3.UP) / maxf(left, 0.05)).limit_length(4.0)
+	root_motion = by + (root_motion if way != Vector3.ZERO and root_motion != Vector3.INF else Vector3.ZERO)
+	root_accel = 60.0
+
+
+## The goal this shot can find from how the body stands, or INF. For one over the head there is time to turn round first: the nearer one.
+func _goal_for(trick: Trick) -> Vector3:
+	var out := Vector3.INF
+	var best := INF
+	for g in goals:
+		var to := (g - body.global_position).slide(Vector3.UP)
+		var off := body.global_basis.z.angle_to(to)
+		if (minf(off, PI - off) if trick.backwards else off) < GOAL_CONE and to.length() < best:
+			best = to.length()
+			out = g
+	return out
+
+
 func _begin(trick: Trick, start: float, foot: int) -> void:
 	_let_go()
+	if trick.is_kick() and trick != _then:
+		_goal = _goal_for(trick)
+	_then = null
 	cur = trick
 	t = start
 	side = foot
@@ -778,7 +876,7 @@ func _begin(trick: Trick, start: float, foot: int) -> void:
 func _run(delta: float) -> void:
 	var trick := cur
 	t += delta
-	if trick.id in KICKS:
+	if trick.is_kick() and trick.ball == Trick.Ball.GROUND:
 		if charge >= 0.0 and t <= delta and trick.id == &"strike":  # once it swings, it swings
 			t = minf(t, float(trick.keys.foot[0][0]) * (1.0 - clampf((charge - TAP) / (FULL - TAP), 0.0, 1.0)) ** 2)  # the harder, the further back
 			if body.wish != Vector3.ZERO or ball_distance() > 1.7:  # off again, still charging
@@ -786,7 +884,7 @@ func _run(delta: float) -> void:
 				return
 		elif t < 0.0:
 			t = minf(t + delta * 1.5, 0.0)
-		if not _pushed and body.aim != Vector3.ZERO:
+		if not _pushed and body.aim != Vector3.ZERO and not trick.backwards:
 			body.heading = rotate_toward(body.heading, atan2(body.aim.x, body.aim.z), 11.0 * delta)
 	if trick.clip and t >= trick.clip_at:
 		pass
@@ -797,7 +895,7 @@ func _run(delta: float) -> void:
 			body.avatar.take_over()
 	elif trick.ball == Trick.Ball.GROUND and mode != Mode.AIR and not trick.stall:
 		if not _pushed:
-			_approach(trick, side, 7.0 if trick.id in KICKS else 4.5)
+			_approach(trick, side, 7.0 if trick.is_kick() else 4.5)
 		else:
 			root_motion = body.wish * body.target_speed()
 			if trick.id == &"strike" and body.wish == Vector3.ZERO:  # the swing takes the body along
@@ -807,11 +905,17 @@ func _run(delta: float) -> void:
 		if _clip != trick.clip:
 			_clip = trick.clip
 			body.avatar.led = true
-			body.avatar.gesture(_clip, side == 1)
+			body.avatar.gesture(_clip, side == 1, maxf(t - trick.clip_at, 0.0) if trick.is_kick() else 0.0)
 		var go := body.avatar.motion.travel()
 		body.heading = wrapf(body.heading + go.z * delta, -PI, PI)
 		root_motion = Basis(Vector3.UP, body.heading) * Vector3(go.x, 0, go.y)
 		root_accel = 60.0
+	if trick.is_kick() and trick.ball == Trick.Ball.AIR:
+		if t < 0.0:
+			_line_up(delta)
+		elif trick.clip == &"":  # the swing is not over yet
+			root_motion = Vector3.ZERO
+			root_accel = 9.0
 	for i in trick.events.size():
 		var e := trick.events[i]
 		if e.has("until"):
@@ -906,7 +1010,14 @@ func _fire(e: Dictionary, i: int) -> void:
 		"hop":
 			body.velocity.y = e.v
 		"strike":
+			_power = e.get("power", _power)
 			_strike()
+		"volley":
+			if not _reachable():
+				trick_failed.emit(cur, "Out of reach")
+				cur = null
+				return
+			_volley()
 		"poke":
 			_pushed = true
 			poked.emit()
@@ -988,13 +1099,16 @@ func _complete() -> void:
 		return
 	var airborne := mode == Mode.AIR
 	var good := mode == Mode.STALL if cur.stall else body.ball.height() > 0.14 if airborne else ball_distance() < 2.1
-	if not good:
+	if not good and not cur.is_kick():
 		trick_failed.emit(cur, "Lost the ball")
 		return
 	combo.add(cur, quality)
 	trick_done.emit(cur, quality)
 	combo_changed.emit(combo)
-	if airborne:
+	if cur.is_kick():  # nothing finishes a combo better
+		trick_landed.emit(cur, quality)
+		finish()
+	elif airborne:
 		_pending = cur
 		_pending_quality = quality
 	else:
@@ -1002,14 +1116,43 @@ func _complete() -> void:
 
 
 func _strike() -> void:
-	var aim := body.aim if body.aim != Vector3.ZERO else body.global_basis.z
+	var aim := -body.global_basis.z if cur.backwards else body.aim if body.aim != Vector3.ZERO else body.global_basis.z
 	var v := strike_velocity(aim, _power)
-	if shot.is_valid():
+	if shot.is_valid() and not cur.backwards:
 		v = shot.call(_power, false)
 		aim = v.slide(Vector3.UP).normalized()
 	body.ball.kick(v, &"strike", Vector3.UP.cross(aim) * 12.0)
 	_pushed = true
 	mode = Mode.FREE
+	if cur.id in [&"strike", &"pass"]:
+		finish()
+	else:
+		_done = true
+		_complete()
+
+
+## Out of the air: into a corner of the goal that lies that way, the better the contact the truer, or just away if there is none.
+func _volley() -> void:
+	var ball := body.ball
+	var way := body.global_basis.z * (-1.0 if cur.backwards else 1.0)
+	var pace := 13.0 + 2.0 * quality
+	var v := (way + Vector3.UP * 0.3) * pace
+	if shot.is_valid():
+		v = shot.call(0.7, false)
+	elif _goal != Vector3.INF:
+		var miss: float = [1.8, 0.8, 0.3, 0.1][quality]
+		var to := _goal + Vector3(1.15 * (1.0 if rng.randf() < 0.5 else -1.0), rng.randf_range(0.4, 1.6), 0.0) + Vector3(rng.randfn(0.0, miss), rng.randfn(0.0, miss * 0.6), 0.0)
+		var steps := maxi(int((to - ball.global_position).length() / pace * Engine.physics_ticks_per_second), 1)
+		var time := float(steps) / Engine.physics_ticks_per_second
+		v = (to - ball.global_position) / time + Vector3.UP * 4.9 * time
+		for i in 2:  # correct for drag
+			v += (to - ball.predict(steps, ball.global_position, v)[steps]) / time
+	ball.kick(v, &"strike", Vector3.ZERO)
+	touched.emit(cur.part, side, quality)
+	_land_pending()
+	mode = Mode.FREE
+	_done = true
+	_complete()
 
 
 ## Tap = firm pass along the floor, full charge = a shot that stays under the bar.
@@ -1025,7 +1168,8 @@ func _chase() -> void:
 	if body.wish.length() > 0.1 and not body.close_control and mate == null:
 		body.heading = rotate_toward(body.heading, atan2(body.wish.x, body.wish.z), TURN * get_physics_process_delta_time())
 	var off_chest := cur.part == &"chest" if cur else since_previous < 0.3 and (stall_part == &"chest" or previous == &"chest_control")
-	if off_chest and not before:  # let the ball fall clear of the chest first
+	var turning := cur != null and cur.events.any(func(e: Dictionary) -> bool: return e.do == "turn" and t < e.until)
+	if (off_chest or turning) and not before:  # let the ball fall clear of the chest, or fly over the head, first
 		root_motion = Vector3.ZERO
 		return
 	var meet := cur.meet if before else Tricks.FOOT
@@ -1136,9 +1280,11 @@ func _from_stall(r: Request) -> void:
 				mode = Mode.AIR
 				_begin(options[0], 0.0, side)
 				return
-		elif r.control:  # set it down gently: a controlled finish
+		elif r.control and r.button == "touch":  # set it down gently: a controlled finish
 			_leave_stall(body.global_basis.z * 0.35)
 			_lowering = true
 			return
-	_launch(STALLS[stall_part][2] + (0.9 if r.button == "jump" else 0.0), Tricks.FOOT + Vector3(0, 0, 0.45 if stall_part == &"chest" else 0.0))  # clear of the chin
+	var shoot: Trick = _options(r, Trick.Ball.AIR)[0] if r.button == "shoot" else null
+	_launch(maxf(shoot.meet.y + SET_UP - body.ball.height(), STALLS[stall_part][2]) if shoot else STALLS[stall_part][2] + (0.9 if r.button == "jump" else 0.0), Tricks.FOOT + Vector3(0, 0, 0.45 if stall_part == &"chest" else 0.0))  # clear of the chin
 	cur = null
+	_then = shoot

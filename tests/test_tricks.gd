@@ -87,13 +87,13 @@ func test_a_double_stepover_comes_before_the_way_out() -> void:
 	await seconds(0.5)
 	p.ball.kicked.connect(func(_s: float, _part: StringName) -> void: kicks[0] += 1)
 	p.play.perform(&"stepover")
-	await seconds(0.25)
+	await seconds(0.1)
 	var first := p.play.side
-	p.play.perform(&"double_stepover")
-	await seconds(0.25)
+	p.play.perform(&"double_stepover")  # early, and still not forgotten
+	await seconds(0.65)
 	check(p.play.cur != null and p.play.cur.id == &"double_stepover" and p.play.side != first, "the other foot is on its way round")
 	check(kicks[0] == 0 and p.play.combo.sequence.size() == 1, "the ball has not been touched, the first one counts")
-	await seconds(0.6)
+	await seconds(0.8)
 	check(kicks[0] == 1, "one way out for both, %d" % kicks[0])
 
 
@@ -243,11 +243,11 @@ func test_shots_and_passes() -> void:
 				if part == &"strike":
 					gaps.append((p.avatar.rig.get_skeleton().global_transform * p.avatar.rig.foot_out[play.side].origin).distance_to(p.ball.global_position))
 					speed.append(strength))
-			play.press("touch")
+			play.press("shoot")
 			await seconds(hold)
 			if not run and hold > 0.5:
 				check(play.cur.id == &"strike" and p.avatar.rig.foot_out[play.side].origin.z < -0.4, "%s: the leg is drawn back" % what)
-			play.release("touch")
+			play.release("shoot")
 			check(await until(func() -> bool: return not gaps.is_empty(), 0.6), "%s: the ball is hit soon" % what)
 			if gaps:
 				check(gaps[0] < 0.42, "%s: with the foot, %.2f m away" % [what, gaps[0]])
@@ -260,42 +260,42 @@ func test_a_wind_up_can_be_a_fake() -> void:
 	floor_box()
 	var p := new_player()
 	await seconds(1.0)
-	p.play.press("touch")
+	p.play.press("shoot")
 	await seconds(0.4)
 	check(p.play.cur.id == &"strike", "winding up")
 	p.play.press("trick")
 	await seconds(0.1)
 	check(p.play.cur != null and p.play.cur.id == &"stepover" and p.play.charge < 0.0, "a trick instead")
 	await seconds(1.0)
-	p.play.release("touch")
+	p.play.release("shoot")
 	await seconds(0.4)
 	check(p.play.ball_distance() < 1.5, "and the ball stays")
-	p.play.press("touch")
+	p.play.press("shoot")
 	await seconds(0.4)
 	p.wish = Vector3.BACK
 	await seconds(0.1)
 	check(p.play.cur == null and p.play.charge > 0.0, "running off keeps the power")
 
 
-func test_touch_again_during_a_kick_or_a_trick() -> void:
+func test_shoot_again_during_a_kick_or_a_trick() -> void:
 	floor_box()
 	var p := new_player()
 	await seconds(1.0)
-	p.play.press("touch")
+	p.play.press("shoot")
 	await seconds(0.5)
-	p.play.release("touch")
+	p.play.release("shoot")
 	await until(func() -> bool: return p.play.t > 0.05, 0.5)
-	p.play.press("touch")
+	p.play.press("shoot")
 	await seconds(0.1)
 	check(p.play.cur.id == &"strike" and p.play.t > 0.1, "the swing goes on (%.2f)" % p.play.t)
-	p.play.release("touch")
+	p.play.release("shoot")
 	await seconds(1.0)
 	p.ball.place(p.global_position + Vector3(0, 0.11, 0.4))
 	await seconds(0.5)
 	p.play.press("trick")
 	await seconds(0.2)
 	var move := p.play.cur
-	p.play.press("touch")
+	p.play.press("shoot")
 	p.play.press("trick")
 	await seconds(0.05)
 	check(move != null and p.play.cur == move, "a second press does not cut the running trick")

@@ -42,4 +42,6 @@ func perform(trick: Trick) -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
+	if _body.play.ball_distance() > 3.5 and not _body.play.busy():  # shot away: another one
+		_body.recall_ball()
 	focus = focus.lerp(_body.global_position + Vector3(0, 1.0, 0) + _body.global_basis.z * 0.2, 1.0 - exp(-4.0 * delta))

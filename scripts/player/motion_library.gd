@@ -28,10 +28,10 @@ const TAKES := {&"any": 1, &"guard": 2}
 
 
 ## Where a clip leaves the body, seen from where it starts: metres to the left, forward, and radians turned.
-func path(clip: StringName) -> Vector3:
+func path(clip: StringName, from := 0.0, to := INF) -> Vector3:
 	var out := Vector3.ZERO
 	var span: PackedInt32Array = clips[clip]
-	for i in range(span[0], span[0] + span[1] - 1):
+	for i in range(span[0] + int(from * FPS), span[0] + int(minf(to * FPS, span[1] - 1))):
 		var step := speeds[i] / FPS
 		out.z += step.z
 		out += Vector3(step.x * cos(out.z) + step.y * sin(out.z), step.y * cos(out.z) - step.x * sin(out.z), 0)

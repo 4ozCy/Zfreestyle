@@ -48,13 +48,14 @@ func _ready() -> void:
 # --- contacts -------------------------------------------------------------------
 ## An instantaneous touch: replaces the velocity (and optionally the spin). Call from physics processing.
 func kick(velocity: Vector3, part: StringName = &"foot", spin := Vector3.INF) -> void:
-	kicked.emit((velocity - linear_velocity).length(), part)
+	var strength := (velocity - linear_velocity).length()
 	linear_velocity = velocity
 	if spin != Vector3.INF:
 		angular_velocity = spin
 	_guide_pos = Vector3.INF
 	on_ground = false
 	sleeping = false
+	kicked.emit(strength, part)  # last: who listens wants to know where it goes
 
 
 ## Temporary contact assistance for rolls and stalls: pulls the ball to a moving point. Call every physics step.

@@ -23,7 +23,7 @@ const BUSES := {"master": "Master", "music": "Music", "effects": "Effects", "env
 ## Gamepad actions the player may rebind, with their names on screen.
 const ACTIONS := {
 	"move_forward": "Move forward", "move_back": "Move back", "move_left": "Move left", "move_right": "Move right",
-	"sprint": "Sprint", "jump": "Jump / flick", "touch": "Touch / strike", "trick": "Trick", "control": "Control modifier",
+	"sprint": "Sprint", "jump": "Jump / flick", "touch": "Touch", "shoot": "Pass / shoot", "trick": "Trick", "control": "Control modifier",
 	"interact": "Interact", "recall_ball": "Recall ball", "recenter_camera": "Recentre camera", "trickbook": "Trickbook",
 	"challenges": "Challenges", "pause": "Pause", "shortcut_1": "Shortcut 1", "shortcut_2": "Shortcut 2", "shortcut_3": "Shortcut 3",
 }

@@ -6,6 +6,7 @@ extends Boards
 const SIZE := Vector2(20.0, 40.0)
 const ROOM := 3.0  ## metres between the lines and the boards
 const GOAL := Vector3(3.0, 2.0, 1.0)
+const GOALS: Array[Vector3] = [Vector3(0, 0, -20.0), Vector3(0, 0, 20.0)]
 const BOARD := 1.0
 const FENCE := 6.0  ## top of the net above the boards; the ball stays in up to the roof
 const HOME := Vector3(0, 0.05, 5.0)

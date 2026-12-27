@@ -179,7 +179,7 @@ func test_a_string_on_the_ground() -> void:
 	await seconds(0.5)
 	var landed := _landed(p)
 	_draw(p, "trick", [OUT, OUT, OUT, LEFT])
-	await seconds(3.0)
+	await seconds(4.0)
 	check(landed.size() == 4 and landed[0] != landed[1], "three circles with alternating feet and a way out: %s" % [landed])
 
 

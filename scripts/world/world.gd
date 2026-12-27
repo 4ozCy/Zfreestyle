@@ -61,7 +61,9 @@ func _ready() -> void:
 	player.play.assist = Settings.values.assist
 	ball.kicked.connect(func(_strength: float, part: StringName) -> void:
 		if part == &"strike":
-			_shot_from = player.global_position)
+			_shot_from = player.global_position
+			if Settings.values.ball_camera:
+				camera.watch(ball.linear_velocity))
 	_on_progress()
 	to_menu()
 

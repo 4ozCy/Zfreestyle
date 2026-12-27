@@ -4,7 +4,7 @@ extends Node
 
 const TURN_PAD := 2.6  ## radians per second at full stick
 const FIDGET := 8.0  ## seconds without input before the player puts the hands on the hips
-const BUTTONS := {"touch": "touch", "trick": "trick", "jump": "jump"}
+const BUTTONS := {"touch": "touch", "trick": "trick", "jump": "jump", "shoot": "shoot"}
 
 @export var body: Freestyler
 @export var camera: FollowCamera
@@ -12,6 +12,7 @@ const BUTTONS := {"touch": "touch", "trick": "trick", "jump": "jump"}
 var enabled := true
 var benched := false  ## somebody else's turn: all there is to do is look around, or hold the touch button to speed it up
 var _idle := 0.0
+var _down := {}  ## buttons that are held
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -23,8 +24,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	for button: String in BUTTONS:
 		if event.is_action_pressed(button):
-			_press(button)
+			if not _down.has(button):  # a trigger reports every bit it moves
+				_down[button] = true
+				_press(button)
 		elif event.is_action_released(button):
+			_down.erase(button)
 			body.play.release(button)
 	if event.is_action_pressed("recall_ball") and body.play.foe == null:
 		if body.play.ball_distance() > 1.2 or body.play.mode == Freestyle.Mode.FREE:
@@ -84,6 +88,9 @@ static func direction() -> String:
 
 
 func _physics_process(delta: float) -> void:
+	for button: String in _down.keys():
+		if not Input.is_action_pressed(button):  # let go while a menu was open
+			_down.erase(button)
 	_fidget(delta)  # also when disabled, or the pose would stay on into the menu
 	if not enabled:
 		body.wish = Vector3.ZERO

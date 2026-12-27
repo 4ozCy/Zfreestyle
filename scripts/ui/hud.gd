@@ -13,6 +13,9 @@ var world: World:
 		$BallGuide.play = value.player.play
 		$BallGuide.ball = value.ball
 		$BallGuide.runner = value.runner
+		value.player.play.trick_started.connect(func(t: Trick) -> void:  # says what it is while it can be seen
+			if (t.ball == Trick.Ball.GROUND and t.button in ["trick", "jump"] or t.category == Trick.Category.SHOT) and Settings.values.hints:
+				_show_pop(t.title, "", Ui.TEXT, 1.4))
 		value.runner.stage_cleared.connect(func(text: String) -> void:
 			Sound.play(&"stage")
 			_show_pop("Next part", text, Ui.GOOD, 1.6))
@@ -78,9 +81,9 @@ func _arrange() -> void:
 	if Settings.use_touch():
 		var k := float(Settings.values.touch_scale)
 		var run: Array = TouchControls.BUTTONS.sprint
-		var trick: Array = TouchControls.BUTTONS.trick
+		var mod: Array = TouchControls.BUTTONS.control
 		var left: float = (run[4].x + run[2]) * k + 28.0
-		var right: float = size.x + (trick[4].x - trick[2]) * k - 28.0
+		var right: float = size.x + (mod[4].x - mod[2]) * k - 28.0
 		_room = clampf(right - left, 120.0, COMBO_WIDTH)
 		middle = clampf(middle, left + _room / 2.0, maxf(right - _room / 2.0, left + _room / 2.0))
 	$Bottom.position.x = middle - $Bottom.size.x / 2.0
@@ -162,6 +165,7 @@ func _sign(l: Label, color: Color) -> void:
 
 
 func _show_pop(title: String, line: String, color: Color, seconds := 0.9) -> void:
+	var fresh: bool = $Pop/Title.text != title or _pop.modulate.a < 0.9
 	$Pop/Title.text = title
 	$Pop/Line.text = line
 	$Pop/Line.visible = line != ""
@@ -169,13 +173,15 @@ func _show_pop(title: String, line: String, color: Color, seconds := 0.9) -> voi
 	if _pop_fade:
 		_pop_fade.kill()
 	_pop.modulate.a = 1.0
+	_pop_fade = create_tween()
+	_pop_fade.tween_interval(seconds)
+	_pop_fade.tween_property(_pop, "modulate:a", 0.0, 0.35)
+	if not fresh:
+		return
 	Ui.pop(_pop, 1.10)
 	_pop.offset_transform_enabled = true
 	_pop.offset_transform_position.x = -46.0
 	_pop.create_tween().tween_property(_pop, "offset_transform_position:x", 0.0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_pop_fade = create_tween()
-	_pop_fade.tween_interval(seconds)
-	_pop_fade.tween_property(_pop, "modulate:a", 0.0, 0.35)
 
 
 # --- state of the ball, hints, prompt -------------------------------------------------------------------
@@ -226,16 +232,16 @@ func _update_hints(play: Freestyle) -> void:
 		var way := PlayerInput.direction()
 		var trick := play.preview("trick", false, way)
 		if play.foe:
-			lines = [[["touch"], "Tackle"]] if play.hands_off else [[["touch"], "Shoot, hold for power, tap for the legs"], [["trick"], trick]]
+			lines = [[["shoot"], "Tackle"]] if play.hands_off else [[["shoot"], "Shoot, hold for power, tap for the legs"], [["trick"], trick]]
 		else:
 			match play.mode:
 				Freestyle.Mode.FREE:
 					if play.ball_distance() > 4.0:
 						lines.append([["recall_ball"], "Bring the ball back"])
 				Freestyle.Mode.GROUND:
-					lines = [[["jump"], play.preview("jump", false, way)], [["trick"], trick], [["touch"], "Strike, hold for power"]]
+					lines = [[["jump"], play.preview("jump", false, way)], [["trick"], trick], [["shoot"], "Pass, hold to shoot"]]
 				Freestyle.Mode.AIR:
-					lines = [[["touch"], "Pass it over" if play.mate else "Keep up"], [["trick"], trick], [["control", "touch"], "Stall"]]
+					lines = [[["touch"], "Pass it over" if play.mate else "Keep up"], [["trick"], trick], [["control", "touch"], "Stall"]] + ([] if play.mate else [[["shoot"], play.preview("shoot", false, way)]])
 				Freestyle.Mode.STALL:
 					if play.stall_part == &"foot":
 						lines = [[["touch"], "Pop up"], [["trick"], trick], [["control", "touch"], "Set down"]]

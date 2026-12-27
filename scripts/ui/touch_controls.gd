@@ -8,9 +8,10 @@ signal edit_finished
 ## name -> action, label, radius, corner it hangs on, offset from that corner. All of them can be moved in the settings.
 const BUTTONS := {
 	"stick": [&"", "", 100.0, Vector2(0, 1), Vector2(212, -196)], "sprint": [&"sprint", "Run", 44.0, Vector2(0, 1), Vector2(394, -100)],
-	"touch": [&"touch", "Touch", 64.0, Vector2(1, 1), Vector2(-124, -122)], "trick": [&"trick", "Trick", 54.0, Vector2(1, 1), Vector2(-272, -96)],
-	"jump": [&"jump", "Flick", 50.0, Vector2(1, 1), Vector2(-108, -270)], "control": [&"control", "Mod", 48.0, Vector2(1, 1), Vector2(-250, -236)],
-	"recall": [&"recall_ball", "Ball", 38.0, Vector2(1, 1), Vector2(-66, -388)], "interact": [&"interact", "Use", 48.0, Vector2(1, 1), Vector2(-404, -190)],
+	"touch": [&"touch", "Touch", 60.0, Vector2(1, 1), Vector2(-112, -118)], "trick": [&"trick", "Trick", 54.0, Vector2(1, 1), Vector2(-256, -92)],
+	"shoot": [&"shoot", "Shoot", 54.0, Vector2(1, 1), Vector2(-226, -226)],
+	"jump": [&"jump", "Flick", 50.0, Vector2(1, 1), Vector2(-88, -262)], "control": [&"control", "Mod", 46.0, Vector2(1, 1), Vector2(-384, -96)],
+	"recall": [&"recall_ball", "Ball", 38.0, Vector2(1, 1), Vector2(-66, -388)], "interact": [&"interact", "Use", 48.0, Vector2(1, 1), Vector2(-366, -214)],
 	"pause": [&"pause", "Pause", 38.0, Vector2(1, 0), Vector2(-66, 62)], "book": [&"trickbook", "Tricks", 38.0, Vector2(1, 0), Vector2(-160, 62)],
 	"challenges": [&"challenges", "Challenges", 38.0, Vector2(1, 0), Vector2(-254, 62)], "replay": [&"replay", "Replay", 38.0, Vector2(1, 0), Vector2(-348, 62)],
 }
@@ -21,7 +22,7 @@ const ICONS := {
 }
 const FONT := preload("res://assets/fonts/barlow-semibold.ttf")
 const NAMES := preload("res://assets/fonts/barlow-condensed-bold.ttf")
-const TONES := {"touch": Ui.ACCENT, "trick": Ui.GOOD, "jump": Ui.GOLD, "interact": Ui.GOLD, "replay": Ui.GOLD}
+const TONES := {"touch": Ui.ACCENT, "trick": Ui.GOOD, "jump": Ui.GOLD, "shoot": Ui.BAD, "interact": Ui.GOLD, "replay": Ui.GOLD}
 const SWIPE := 0.0052
 const DRAWN: Array[String] = ["touch", "trick", "jump"]  ## buttons that can be drawn on
 const TRAIL := 0.45  ## seconds a drawn line stays to be seen
@@ -175,7 +176,7 @@ func _press(name: String, at: Vector2) -> void:
 			_switch(name, not _on.has(name))
 		_:
 			_send(name, true)
-			if name in ["touch", "trick", "jump"] and _on.has("control"):  # like Shift on a phone keyboard: good for one trick, or as long as it is held
+			if name in ["touch", "trick", "jump", "shoot"] and _on.has("control"):  # like Shift on a phone keyboard: good for one trick, or as long as it is held
 				_mod_used = true
 				if not "control" in _fingers.values():
 					_switch("control", false)
@@ -285,19 +286,21 @@ func _paint_trail() -> void:
 ## What a button does right now, written above it.
 func caption(name: String) -> String:
 	var play := world.player.play
-	if not Settings.values.hints or editing or not name in ["touch", "trick", "jump"]:
+	if not Settings.values.hints or editing or not name in ["touch", "trick", "jump", "shoot"]:
 		return ""
 	if world.control.benched:
 		return "Faster" if name == "touch" else ""
 	if play.foe and play.hands_off:
-		return "Tackle" if name == "touch" else ""
+		return "Tackle" if name in ["touch", "shoot"] else ""
 	if name == "jump" and (play.mode == Freestyle.Mode.FREE or play.mode == Freestyle.Mode.GROUND and world.player.velocity.length() > 3.8):
 		return "Jump"
 	if play.mode == Freestyle.Mode.FREE:
 		return ""
+	if name == "shoot" and (play.mode == Freestyle.Mode.GROUND or play.mode == Freestyle.Mode.STALL and play.stall_part == &"sole") and not _on.has("control"):
+		return "Through the legs" if play.foe and world.runner.objective.panna_on(0) else "Tap pass, hold shot"
 	if name == "touch":
 		if play.mode == Freestyle.Mode.GROUND:
-			return "Strike" if play.foe == null else "Through the legs" if world.runner.objective.panna_on(0) else "Shoot"
+			return "Knock it on" if world.player.wish.length() > 0.1 and not _on.has("control") else "Foot on it"
 		if play.mate and play.mode == Freestyle.Mode.AIR and not _on.has("control"):
 			return "Pass over"
 		if play.mode == Freestyle.Mode.STALL:

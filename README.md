@@ -34,7 +34,8 @@ cd build && godot --headless --main-pack game.zip -s "$PWD/../tests/check_pack.g
 | Look | swipe anywhere free | right stick |
 | Sprint | Run: tap, lasts until you let go of the stick | RT |
 | Flick the ball up, jump | Flick | A |
-| Touch, pass; hold to wind up and let go to shoot | Touch | X |
+| Keep it up; on the ground: foot on the ball, or knock it on while running | Touch | X |
+| Tap to pass, hold and let go to shoot; ball in the air: volley and the like | Shoot | LT |
 | Trick | Trick | B |
 | Second set of tricks, stalls, close control | Mod: tap for the next trick, or hold | LB |
 | Interact, ask somebody to play | Use, appears when there is something | Y |
@@ -42,7 +43,7 @@ cd build && godot --headless --main-pack game.zip -s "$PWD/../tests/check_pack.g
 | Trickbook, challenges, pause | the three buttons at the top; the back button also pauses | Back, D-pad up, Start |
 | Camera behind you, trick shortcuts | | R3, D-pad |
 
-A trick is a button, a direction and what the ball is doing: Trick with the ball on the ground is a stepover, the same button with the ball in the air is a crossover, with a sideways direction an Around the World. In the air, press when the ring closes around the ball. While you hold Touch for a shot, any trick button turns it into a fake. The words above the buttons (with a gamepad: the line at the bottom) always say what each one would do right now, and the trickbook demonstrates every move. Every move on the ground has a follow-up: press Trick again as it ends, or as the first leg lands for a real double stepover (Scissors, Heel Chop; Ball Roll, Roll and Stepover). Stick and buttons can be moved and resized in the settings, gamepad buttons can be changed; *Timing help* has three levels.
+A trick is a button, a direction and what the ball is doing: Trick with the ball on the ground is a stepover, the same button with the ball in the air is a crossover, with a sideways direction an Around the World. In the air, press when the ring closes around the ball. While you hold Shoot, any trick button turns it into a fake. The words above the buttons (with a gamepad: the line at the bottom) always say what each one would do right now, and the trickbook demonstrates every move. Every move on the ground has a follow-up: press Trick again as it ends, or as the first leg lands for a real double stepover (Scissors, Heel Chop; Ball Roll, Roll and Stepover). Stick and buttons can be moved and resized in the settings, gamepad buttons can be changed; *Timing help* has three levels.
 
 **Or draw it.** Slide the thumb on one of the three ball buttons and the body does what you draw. The stick stays free, so you can walk or run while you do it:
 
@@ -69,8 +70,8 @@ Strokes add up: circle, circle, swipe is one line in one flight, as long as the 
 - **Players**: eight faces, a ponytail that swings, cloth with folds that trails behind, eyes that follow the ball, breath that gets heavier with running.
 - **Movement**: motion matching. Eight times a second the body looks through nearly three minutes of captured movement for the moment that fits what you want and where the feet are, and carries on from there, so starts, stops, cuts and turns are steps a person took, also under a ball that is kept up on the move. Feet that stand stay where they are.
 - **Ball**: a rigid body with drag, spin lift, and its own bounce on floor, boards and nets. Tricks and shots strike it at real contacts; nothing is glued to the foot.
-- **Shots**: modelled on captured kicks. Hold Touch and the leg draws back, further the harder it gets; a tap is a side-foot pass.
-- **69 tricks and your own lines**: juggling, aerial, flick-ups, stalls, 29 moves on the ground, 12 acrobatic ones. 38 are open from the start, the rest come with the tiers. On top of that any string of circles and crossovers that fits into one flight is a trick with a name, 159 of them, none locked.
+- **Shots**: modelled on captured kicks. Hold Shoot and the leg draws back, further the harder it gets; a tap is a side-foot pass. With the ball in the air it is a volley or half volley; with the stick to the side a side volley, back a bicycle kick, with Mod a header. With Mod on the ground: rabona and backheel. You get under the ball by yourself, a ball that is too low is flicked up first, and a goal that lies that way is aimed at: the better the timing, the truer. The bicycle kick is a real recording, fall and getting up included.
+- **80 tricks and your own lines**: juggling, aerial, flick-ups (sombrero and overhead flick among them), stalls, 29 moves on the ground, 12 acrobatic ones, 7 shots. 48 are open from the start, the rest come with the tiers. On top of that any string of circles and crossovers that fits into one flight is a trick with a name, 159 of them, none locked.
 - **Dribbles that go somewhere**: under 17 of the ground moves the body does what somebody really did past a defender, drop of the shoulder, wide plant and push-off included; the feet are led to the ball on top of that. You run on after the ball where the stick points.
 - **Moves under the ball**: flips, cartwheel, butterfly, spins, a roll and more, each one a real recording of the whole body, with the ball kicked just high enough to come down where the move ends.
 - **Freedom to move**: walk, run and turn with the ball in the air, send ground tricks where the stick points, pass the ball from foot to thigh to chest to head.
@@ -110,19 +111,20 @@ godot --headless --fixed-fps 60 -s tests/run_tests.gd -- tricks save   # some su
 
 The tests run far faster than play. On an overloaded computer that can crash Godot itself, in its audio thread (it frees a sound's old volume after two frames, however short they are); run the suite again then.
 
-Last full run: 2495 checks, 0 failed.
+Last full run: 2628 checks, 0 failed.
 
 | Suites | Checks | What they look at |
 |---|---|---|
 | ball, player, combo | 61 | bounce, roll, spin and flight; no tunnelling through walls; movement, recovery; scoring rules |
-| motion | 99 | the animated body frame by frame through all tricks and dribbling: no joint flips over, standing feet stay where they are, gestures, celebrations, eyes and breath |
+| motion | 110 | the animated body frame by frame through all tricks and dribbling: no joint flips over, standing feet stay where they are, gestures, celebrations, eyes and breath |
 | lines | 448 | drawing: every line of up to three strokes lands with either foot, strokes added in flight, letting go in time, stalls from part to part, what a thumb draws is read right |
-| tricks | 375 | every trick is started by its own input, flows into a follow-up, dribbles travel with the ball, hits the ball where the foot is, ends safely, and fails when mistimed; shots meet the ball standing and running, and stay under the bar |
-| challenges | 346 | valid data, no reward for just standing there, timers, drops, areas, restarts, rewards paid once, battles and duels |
+| tricks | 423 | every trick is started by its own input, flows into a follow-up, dribbles travel with the ball, hits the ball where the foot is, ends safely, and fails when mistimed; shots meet the ball standing and running, and stay under the bar |
+| shots | 45 | volleys, header and bicycle kick meet the ball and go in, an early press waits for the ball, Touch no longer shoots, a trigger is one press, dribble skills are slow enough to read |
+| challenges | 343 | valid data, no reward for just standing there, timers, drops, areas, restarts, rewards paid once, battles and duels |
 | runs | 45 | a bot plays every challenge to the end with the real ball, including all daily ones |
 | people, replay | 77 | passes come back; keepy uppy together; shows, tips; the replay shows what happened |
 | world, sound | 300 | the ball stays in the hall, goals count, everybody stands where they belong and nobody in front of the star; the hall celebrates; automatic resolution; sounds, loops, mix |
-| interface | 610 | every button on every screen answers a finger, lists scroll, several fingers at once, camera cutouts, the back button, four screen shapes at two sizes, gamepad focus, the cheat, a whole duel from line-up to replay, a cup from draw to trophy |
+| interface | 642 | every button on every screen answers a finger, lists scroll, several fingers at once, camera cutouts, the back button, four screen shapes at two sizes, gamepad focus, the cheat, a whole duel from line-up to replay, a cup from draw to trophy |
 | save, boot | 134 | progress, settings and the cup survive a restart and damaged files; the game starts from the real first scene |
 
 ## Good to know
@@ -133,7 +135,7 @@ Last full run: 2495 checks, 0 failed.
 - Gamepad input was tested with simulated events, not with a pad in hand.
 - If the game is killed rather than closed, up to 20 seconds of progress are lost.
 
-Not made: captured ball juggling, because nobody gives any away under a free licence (walking, running, turning, idling, gestures, balancing on one leg and the 12 acrobatic moves are motion capture; the tricks with the ball are keyed by hand after slow-motion footage of real players, shots follow captured kicks, where a foot meets the ball is authored by hand); juggling while sitting; saving a replay as a video, online features, other languages.
+Not made: captured ball juggling, because nobody gives any away under a free licence (walking, running, turning, idling, gestures, balancing on one leg the 12 acrobatic moves and the bicycle kick are motion capture; the tricks with the ball are keyed by hand after slow-motion footage of real players, shots follow captured kicks, where a foot meets the ball is authored by hand); juggling while sitting; saving a replay as a video, online features, other languages.
 
 ## Credits
 

@@ -4,16 +4,24 @@ extends RefCounted
 
 const REACH := 0.95
 const LEAD_DISTANCE := 0.55
+const KNOCK := 3.0  ## metres per second a long touch is faster than the body
 
 var foot := 0  ## foot of the last or next touch
 var next_touch := INF  ## seconds until the foot meets the ball, for the animation
 var since_touch := INF
 var push_dir := Vector3.ZERO
 var _cooldown := 0.0
+var _knock := 0.0  ## seconds the next touch is still meant to be a long one
+
+
+## The next touch sends the ball well ahead, to run after it.
+func knock() -> void:
+	_knock = 0.5
 
 
 func step(body: Freestyler, ball: Football, delta: float) -> void:
 	_cooldown -= delta
+	_knock -= delta
 	since_touch += delta
 	next_touch = INF
 	var to_ball := (ball.global_position - body.global_position).slide(Vector3.UP)
@@ -34,7 +42,7 @@ func step(body: Freestyler, ball: Football, delta: float) -> void:
 	var wait := (0.5 - stride) / cadence
 	var turning := ball_v.length() < 0.8 or ball_v.angle_to(dir) > 0.6
 	var ahead := to_ball.dot(dir)
-	if turning:
+	if turning or _knock > 0.0:
 		wait = minf(wait, 0.09)
 	elif ahead > 0.35 + speed * 0.09:  # still far enough in front, let it roll
 		return
@@ -48,6 +56,10 @@ func step(body: Freestyler, ball: Football, delta: float) -> void:
 		return
 	var interval := 0.5 / cadence if speed < 3.6 else 1.0 / cadence
 	var pace := body.target_speed()
+	if _knock > 0.0:
+		_knock = 0.0
+		_touch(ball, dir * (pace + KNOCK), 0.4)
+		return
 	var target := body.global_position + body.ahead(interval) + dir * (LEAD_DISTANCE + pace * 0.05)
 	var v := (target - ball.global_position).slide(Vector3.UP) / interval
 	v += v.normalized() * ball.surface.roll_drag * interval * 0.5

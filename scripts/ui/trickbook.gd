@@ -1,7 +1,7 @@
 extends Screen
 ## All tricks with a live demonstration, the input, mastery, favourites, shortcuts and practice.
 
-const FILTERS: Array[String] = ["All", "Ground", "Juggling", "Aerial", "Flick-ups", "Stalls", "Acrobatics", "Yours", "Favourites"]
+const FILTERS: Array[String] = ["All", "Ground", "Juggling", "Aerial", "Flick-ups", "Stalls", "Acrobatics", "Shots", "Yours", "Favourites"]
 
 var _filter := 0
 var _picks: ButtonGroup
@@ -14,9 +14,10 @@ var _demo: TrickDemo
 
 func setup(_args: Dictionary) -> void:
 	var body := page("Trickbook", "%d of %d landed, %d mastered" % [Progress.landed_count(), Tricks.all.size(), Progress.mastered_count()])
+	_tabs = Ui.tabs(body.get_parent(), FILTERS, "All", func(name: String) -> void: _show_filter(FILTERS.find(name)))
+	body.get_parent().move_child(_tabs, body.get_index())
 	var left := Ui.column(body, 12)
 	left.custom_minimum_size.x = 640
-	_tabs = Ui.tabs(left, FILTERS, "All", func(name: String) -> void: _show_filter(FILTERS.find(name)))
 	_list = Ui.scroll(left, 4)
 	var right := Ui.column(body, 14)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -34,7 +35,7 @@ func _show_filter(i: int) -> void:
 	Ui.clear(_list)
 	var own := Progress.own_lines()
 	for t: Trick in own if FILTERS[i] == "Yours" else Tricks.all + own if FILTERS[i] == "Favourites" else Tricks.all:
-		if i in range(1, 7) and t.category != i - 1 or FILTERS[i] == "Favourites" and not String(t.id) in Progress.data.favourites:
+		if i in range(1, 8) and t.category != i - 1 or FILTERS[i] == "Favourites" and not String(t.id) in Progress.data.favourites:
 			continue
 		_row(t)
 	if _list.get_child_count() == 0:

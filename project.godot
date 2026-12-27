@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Zfreestyle"
 config/description="Football freestyle in a futsal hall"
-config/version="0.11.0"
+config/version="0.12.0"
 run/main_scene="res://scenes/ui/boot.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
@@ -89,6 +89,10 @@ jump={
 touch={
 "deadzone": 0.2,
 "events": [Object(InputEventJoypadButton,"resource_local_to_scene":false,"resource_name":"","device":-1,"button_index":2,"pressure":0.0,"pressed":false,"script":null)]
+}
+shoot={
+"deadzone": 0.2,
+"events": [Object(InputEventJoypadMotion,"resource_local_to_scene":false,"resource_name":"","device":-1,"axis":4,"axis_value":1.0,"script":null)]
 }
 trick={
 "deadzone": 0.2,

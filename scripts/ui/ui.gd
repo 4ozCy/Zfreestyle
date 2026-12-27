@@ -172,7 +172,7 @@ static func keycap(parent: Node, action: String) -> void:
 
 static func key(action: String) -> String:
 	if Settings.use_touch():
-		return {"touch": "Touch", "trick": "Trick", "jump": "Flick", "control": "Mod", "interact": "Use", "recall_ball": "Ball"}.get(action, "")
+		return {"touch": "Touch", "shoot": "Shoot", "trick": "Trick", "jump": "Flick", "control": "Mod", "interact": "Use", "recall_ball": "Ball"}.get(action, "")
 	return Settings.key_name(action)
 
 

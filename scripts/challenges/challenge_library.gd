@@ -48,7 +48,7 @@ const TABLE: Array[Dictionary] = [
 		"brief": "Weave the ball through the gates. Hold sprint only if you dare.", "time": 40.0, "stages": [{"do": "gates", "width": 1.7, "text": "Dribble through the slalom",
 			"points": [Vector3(-1.8, 0, 9), Vector3(1.8, 0, 6.8), Vector3(-1.8, 0, 4.6), Vector3(1.8, 0, 2.4), Vector3(-1.8, 0, 0.2), Vector3(1.8, 0, -2), Vector3(-1.8, 0, -4.2), Vector3(0, 0, -8)]}]},
 	{"id": &"target_wall", "title": "Target Practice", "kind": K.PRECISION, "at": Vector3(0, 0, -10.5), "xp": 300, "coins": 70,
-		"brief": "Six discs in the goal mouth. Hold the touch button for height, aim with the camera.", "time": 120.0, "stages": [{"do": "targets", "points": Pitch.TARGETS}]},
+		"brief": "Six discs in the goal mouth. Hold the shoot button for height, aim with the camera.", "time": 120.0, "stages": [{"do": "targets", "points": Pitch.TARGETS}]},
 	{"id": &"two_goals", "title": "The Figure", "kind": K.PRECISION, "at": Vector3(0, 0, 3.5), "xp": 450, "coins": 90, "tier": 1, "after": [&"slalom"],
 		"brief": "An eight over both halves, three times through the middle, without losing the ball.", "time": 45.0, "stages": [{"do": "gates", "width": 2.2, "text": "Dribble the figure",
 			"points": [Vector3(0, 0, 0), Vector3(5, 0, -6), Vector3(0, 0, -12), Vector3(-5, 0, -6), Vector3(0, 0, 0), Vector3(5, 0, 6), Vector3(0, 0, 12), Vector3(-5, 0, 6), Vector3(0, 0, 0)]}]},

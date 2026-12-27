@@ -28,7 +28,7 @@ func _ready() -> void:
 func _on_touched(_part: StringName, _side: int, quality: int) -> void:
 	buzz([8, 10, 14, 20][quality], [0.15, 0.2, 0.35, 0.6][quality])
 	var trick := _player.play.cur
-	if quality == 3 and trick and trick.difficulty >= 3:
+	if trick and trick.difficulty >= 3 and (quality == 3 or trick.is_kick()):
 		_camera.fov -= (2.0 + trick.difficulty) * float(Settings.values.camera_motion)
 		slow(get_tree(), 0.04 * (trick.difficulty - 1))
 

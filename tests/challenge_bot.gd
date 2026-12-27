@@ -108,7 +108,7 @@ func _shoot(o: Objective.Targets, delta: float) -> void:
 	if _power >= 0.0:  # charging
 		p.aim = _aim
 		if p.play.charge >= _power * 0.8:
-			p.play.release("touch")
+			p.play.release("shoot")
 			_power = -1.0
 			_wait = 1.8
 		return
@@ -135,4 +135,4 @@ func _shoot(o: Objective.Targets, delta: float) -> void:
 					best = absf(q.y - goal.y)
 					_power = step / 40.0
 				break
-	p.play.press("touch")
+	p.play.press("shoot")

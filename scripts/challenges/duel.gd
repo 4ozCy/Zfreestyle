@@ -77,6 +77,7 @@ func begin(runner: ChallengeRunner) -> void:
 		var play := bodies[i].play
 		play.foe = bodies[1 - i].play
 		play.shot = _shot.bind(i)
+		play.goals = [goal_of(1 - i)]
 		_wires.append([play.poked, _on_poked.bind(i)])
 	_wires.append([_ball.kicked, _on_kicked])
 	for w: Array in _wires:
@@ -103,6 +104,7 @@ func end() -> void:
 	for b in bodies:
 		b.play.foe = null
 		b.play.shot = Callable()
+		b.play.goals = Pitch.GOALS.duplicate()
 		b.play.hands_off = false
 		b.play.stunned = 0.0
 		b.guarding = false

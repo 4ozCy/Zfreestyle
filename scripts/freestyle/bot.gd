@@ -105,7 +105,7 @@ func _ground(play: Freestyle) -> void:
 		return
 	var in_air := trick.ball == Trick.Ball.AIR
 	var home := (_home - body.global_position).slide(Vector3.UP)
-	if home.length() > 1.5 and trick.follows.is_empty() and trick.id not in Freestyle.KICKS and (in_air or body.global_basis.z.angle_to(home) > 0.6):  # the tricks travel: dribble back, or at least round
+	if home.length() > 1.5 and trick.follows.is_empty() and not trick.is_kick() and (in_air or body.global_basis.z.angle_to(home) > 0.6):  # the tricks travel: dribble back, or at least round
 		body.wish = home.normalized()
 		return
 	if in_air:
