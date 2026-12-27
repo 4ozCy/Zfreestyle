@@ -49,6 +49,8 @@ class Pose:
 	var elbow := Vector3(0.35, -0.55, -0.75)  ## which way the elbows point: out, up, forward
 	var look := 0.0
 	var look_at := Vector3.ZERO  ## world position
+	var home: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]  ## metres each foot likes to stand off its usual place: out, forward
+	var light := false  ## on light feet: a small step for every few centimetres
 	var stance := 0.0  ## 1 = procedurally planted feet instead of the clip's feet
 	var foot_weight: Array[float] = [0.0, 0.0]  ## 1 = foot_xf drives the leg
 	var foot_xf: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]  ## ankle in root space, identity basis = flat
@@ -149,7 +151,8 @@ func stance_foot(i: int, root: Transform3D) -> Transform3D:
 	var facing := Basis(Vector3.UP, yaw - root.basis.get_euler().y)
 	if pose.heel[i] > 0.0:  # roll over the ball of the foot
 		var up := pose.heel[i] * 0.55
-		local += Vector3.UP * sin(up) * PATCH[&"sole"].z + facing.z * (1.0 - cos(up)) * PATCH[&"sole"].z
+		var ahead: float = PATCH[&"sole"].z
+		local += Vector3.UP * (sin(up) * ahead - (1.0 - cos(up)) * ANKLE) + facing.z * ((1.0 - cos(up)) * ahead + sin(up) * ANKLE)
 		pitch += up
 	return Transform3D(facing * Basis(Vector3.RIGHT, pitch), local)
 
@@ -381,7 +384,7 @@ func _update_steps(delta: float, root: Transform3D) -> void:
 			_step_t[i] = minf(_step_t[i] + delta / 0.19, 1.0)
 	for i in 2:
 		var o := 1 - i
-		var home := root * Vector3(SIDE[i] * (0.125 + spread), 0, 0.02 * SIDE[i])
+		var home := _home(i, root)
 		var err := (_plant[i] - home).slide(Vector3.UP).length()
 		var turn := absf(angle_difference(_plant_yaw[i], yaw + SIDE[i] * 0.14))
 		var busy := _step_t[i] < 1.0 or pose.foot_weight[i] > 0.5
@@ -389,13 +392,24 @@ func _update_steps(delta: float, root: Transform3D) -> void:
 		if busy:
 			continue
 		# on one leg only a clear loss of balance forces a hop
-		if (err > 0.13 or turn > 0.5) and not other_busy or err > 0.24 or turn > 0.9:
+		if (err > (0.045 if pose.light else 0.13) or turn > 0.5) and not other_busy or err > 0.24 or turn > 0.9:
 			_step_from[i] = _plant[i]
 			_step_yaw[i] = _plant_yaw[i]
 			_plant[i] = home + flat * 0.17
 			_plant_yaw[i] = yaw + SIDE[i] * 0.14
 			_step_t[i] = 0.0
 			break
+
+
+func _home(i: int, root: Transform3D) -> Vector3:
+	return root * Vector3(SIDE[i] * (0.125 + spread + pose.home[i].x), 0, 0.02 * SIDE[i] + pose.home[i].y)
+
+
+## A foot that is up comes down where it stands well under the body as it is now.
+func aim_foot(i: int, root: Transform3D) -> void:
+	_plant[i] = _home(i, root)
+	_plant_yaw[i] = root.basis.get_euler().y + SIDE[i] * 0.14
+	_step_t[i] = 1.0
 
 
 ## From now on the foot stands below where it is at this moment.

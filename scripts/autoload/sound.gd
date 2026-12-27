@@ -6,12 +6,13 @@ const EFFECTS := "res://assets/audio/effects/"
 const MUSIC := "res://assets/audio/music/"
 const LAYERS: Array[String] = ["base", "drums", "lead"]
 const LEVELS := {  ## dB, how loud each sound sits in the mix
-	&"hover": -17.0, &"click": -10.0, &"back": -11.0, &"open": -13.0, &"notice": -11.0, &"tick": -9.0,
+	&"hover": -17.0, &"click": -10.0, &"back": -11.0, &"open": -13.0, &"notice": -11.0, &"tick": -9.0, &"note": -15.0,
 	&"trick_good": -14.0, &"trick_great": -12.0, &"trick_perfect": -10.0, &"miss": -13.0, &"drop": -10.0, &"bank": -9.0, &"milestone": -7.0,
 	&"gate": -9.0, &"start": -7.0, &"stage": -8.0, &"passed": -5.0, &"failed": -8.0, &"coin": -15.0, &"unlock": -10.0, &"tier": -4.0, &"applause": -9.0, &"roar": -4.0, &"ooh": -8.0, &"groan": -9.0,
 	&"cloth": -21.0, &"squeak": -17.0, &"land": -8.0, &"kick_sole": -10.0, &"kick_foot": -4.0, &"kick_thigh": -4.0, &"kick_chest": -3.0, &"kick_head": -4.0, &"strike": -1.0,
 }
 const MENU_GAP := 0.06  ## one interface action makes one sound
+const TUNE: Array[int] = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]  ## semitones: clean touches in a row climb this scale, which fits all songs
 const CLIMB: Array[int] = [0, 2, 5, 7, 12]  ## semitones the trick signal climbs with the multiplier
 
 ## 0 = only the base of the song (paused), 0.25 = strolling, 1 = everything. Set by whoever knows what is going on.
@@ -25,6 +26,8 @@ var _front := 0
 var _layers: Array[float] = [1.0, 0.0, 0.0]
 var _duck := 0.0
 var _multiplier := 1.0
+var _combo := Combo.new()
+var _clean := 0  ## clean touches in a row
 var _voice := AudioStreamPlayer.new()
 var _decks: Array[AudioStreamPlayer] = [AudioStreamPlayer.new(), AudioStreamPlayer.new()]
 
@@ -104,9 +107,17 @@ func _on_node_added(node: Node) -> void:
 
 # --- signals of play -------------------------------------------------------------------------------------
 func _listen() -> void:
+	Events.touched.connect(_on_touched)
+	Events.ball_grounded.connect(func() -> void: _clean = 0)
+	Events.saved.connect(func() -> void:
+		play(&"gate", 0.7)
+		if Feel.at_stake(_combo):
+			play(&"ooh"))
 	Events.trick_landed.connect(_on_trick)
 	Events.trick_failed.connect(func(_t: Trick, _why: String) -> void: play(&"miss", 0.8, 1.0, 0.5))
-	Events.combo_changed.connect(func(c: Combo) -> void: _multiplier = 1.0 if c.is_empty() else c.multiplier)
+	Events.combo_changed.connect(func(c: Combo) -> void:
+		_combo = c
+		_multiplier = 1.0 if c.is_empty() else c.multiplier)
 	Events.combo_milestone.connect(func(_points: int) -> void: play(&"milestone"))
 	Events.combo_banked.connect(func(_c: Combo, points: int, clean: bool) -> void:
 		if not clean and points >= 1500:
@@ -123,6 +134,17 @@ func _listen() -> void:
 	Events.tier_reached.connect(func(_tier: int) -> void:
 		_step_back(3.5)
 		play(&"tier"))
+
+
+## Every clean touch is a note, one higher than the last; up there it goes back and forth. A sloppy one is only the ball.
+func _on_touched(_part: StringName, _side: int, quality: int) -> void:
+	if quality < 2:
+		_clean = 0
+		return
+	var top := TUNE.size() - 1
+	var step := _clean if _clean < top else top - 4 + absi((_clean - top) % 8 - 4)
+	play(&"note", 0.7 if quality == 2 else 1.0, 2.0 ** (TUNE[step] / 12.0))
+	_clean += 1
 
 
 ## Better timing rings fuller, hard tricks one step more so, and the note climbs with the multiplier.

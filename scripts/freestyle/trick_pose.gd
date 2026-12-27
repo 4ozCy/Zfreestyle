@@ -7,6 +7,8 @@ const READY := Vector3(0.20, -0.39, 0.15)  ## hands while playing: out, up, forw
 const LAG := 0.04  ## seconds the torso springs trail behind their keys, so the keys are read this much ahead
 const SOON: Array[float] = [0.06, 0.24, 0.50]  ## seconds ahead at which the feet are asked where they will stand
 const COUNTS: Array[float] = [0.38, 0.31, 0.31]  ## what each is worth for the weight now, exp(-BodyRig.FALL * t)
+const LIFTS := 0.27  ## seconds before the ball is there at which the next foot leaves the floor
+const LANDS := 0.34  ## seconds after a touch at which the foot is back on the floor and takes the weight
 const REST_AFTER := 1.3  ## seconds of standing before a foot settles on the ball
 
 enum Foot { STAND = 0, REACH = -1, FLY = -2, REST = -3 }  ## what drives a foot; positive = a trick, by its number
@@ -39,6 +41,12 @@ var _seen_trick := -1
 var _touching: Array[float] = [0.0, 0.0]  ## reaching for the ball while dribbling
 var _patch: Array[StringName] = [&"instep", &"instep"]  ## with what
 var _sideways := 0.0  ## pelvis over the standing leg
+var _aimed := -1  ## the foot on its way down to its next place
+var _alive := 0.0  ## 1 = keeping it up, between and in the touches; stalls are calm
+var _since := 9.0  ## seconds since the last touch
+var _lunge := Vector3.ZERO  ## how far off the comfortable spot the ball is met, root space
+var _own := {}  ## what is different about this touch: hips, chest and hands, small and new each time
+var _rng := RandomNumberGenerator.new()
 var _guard := 0.0  ## low and wide in front of somebody with the ball
 
 var _bob := Spring.new()
@@ -57,14 +65,28 @@ func _ready() -> void:
 	for h in _hands:
 		h.value = READY
 	play.trick_started.connect(func(_t: Trick) -> void: _tricks += 1)
+	_rng.seed = hash(owner.name)
+	_vary()
+	play.touched.connect(func(_part: StringName, _side: int, _quality: int) -> void:
+		_since = 0.0
+		_vary())
 	play.line_changed.connect(func() -> void: _tricks += 1)
 	body.landed.connect(func(strength: float) -> void: _bob.speed.y -= strength * 6.5)
+
+
+## Nobody does the same thing twice in the same way.
+func _vary() -> void:
+	var any := func(size: Vector3) -> Vector3: return Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * size
+	_own = {"hips": any.call(Vector3(0.022, 0.014, 0.022)), "chest": any.call(Vector3(0.05, 0.10, 0.05)), "hands": [any.call(Vector3(0.05, 0.07, 0.07)), any.call(Vector3(0.05, 0.07, 0.07))]}
+	for i in 2:
+		rig.pose.home[i] = Vector2(_rng.randf_range(-0.03, 0.05), _rng.randf_range(-0.07, 0.07))
 
 
 func _process(delta: float) -> void:
 	if body.ball == null:
 		return
 	_clock += delta
+	_since += delta
 	var root := rig.get_skeleton().get_global_transform_interpolated().orthonormalized()
 	var inv := root.affine_inverse()
 	var ball_world := body.ball.get_global_transform_interpolated().origin
@@ -92,7 +114,10 @@ func _process(delta: float) -> void:
 	_still = _still + delta if resting else 0.0
 	_drop = body.ball.fall(Tricks.FOOT.y) if active and play.mode == Freestyle.Mode.AIR and (cur == null or t > 0.0) else Vector4(0, 0, 0, INF)
 
+	_alive = move_toward(_alive, 1.0 if active and play.mode == Freestyle.Mode.AIR and not on_the_run and _since < 3.0 else 0.0, delta / 0.25)
+
 	var p := rig.pose
+	p.light = _alive > 0.5 and _since > LANDS and _drop.w > 0.24 and _drop.w < INF
 	p.stance = smoothstep(0.0, 1.0, _planted)
 	p.body = smoothstep(0.0, 1.0, maxf(_playing, _flying)) * (1.0 - 0.75 * _stride)
 	p.arms = smoothstep(0.0, 1.0, maxf(_playing, _flying)) * (1.0 - 0.6 * _stride)
@@ -125,6 +150,9 @@ func _foot(i: int, cur: Trick, t: float, flying: bool, ball: Vector3, contact: V
 	var source: int = _tricks if working else Foot.STAND
 	if working and source != _driven[i]:
 		rig.plant_foot(i, root)  # the trick starts from wherever the foot is, even in mid-stride
+	elif working and i == play.side and cur.is_basic() and cur.part == &"foot" and t > 0.04 and t < LANDS - 0.10:
+		rig.aim_foot(i, root)
+		_aimed = i
 	var target := rig.stance_foot(i, root)
 	var weight := 0.0
 	_frames[i] = null
@@ -146,14 +174,19 @@ func _foot(i: int, cur: Trick, t: float, flying: bool, ball: Vector3, contact: V
 	elif play.mode == Freestyle.Mode.AIR and (cur == null or t > cur.recover) and i == 1 - play.side and _within_reach(root):
 		var at := root.affine_inverse() * Vector3(_drop.x, _drop.y, _drop.z)
 		var up := BodyRig.foot_at(at + Vector3(0, -0.20, -0.06), Vector3(0.1, 0, 0), &"instep", BodyRig.SIDE[i])
-		target = target.interpolate_with(up, smoothstep(0.42, 0.08, _drop.w) * 0.75)  # lifts to meet the ball before the player commits
+		var k := smoothstep(LIFTS, 0.06, _drop.w)
+		target = target.interpolate_with(up, k * 0.75)  # lifts to meet the ball before the player commits
+		target.origin.y += sin(k * PI) * 0.045
 		source = Foot.REACH
 	elif _still > REST_AFTER and i == (0 if ball.x > 0.0 else 1) and absf(ball.x) < 0.3 and ball.z > 0.22 and ball.z < 0.62:
 		target = BodyRig.foot_at(ball + Vector3(0, 0.112, -0.02), Vector3(-0.12, 0.05, 0), &"sole", BodyRig.SIDE[i])
 		source = Foot.REST
 	elif cur == null:
 		weight = _dribble_foot(i, ball, delta, p)
-	if source != _driven[i]:
+	if source == Foot.STAND and _aimed == i:  # it comes down just where it was going
+		_driven[i] = source
+		_aimed = -1
+	elif source != _driven[i]:
 		_driven[i] = source
 		rig.release_foot(i)
 		if source == Foot.STAND:
@@ -171,7 +204,7 @@ func _foot(i: int, cur: Trick, t: float, flying: bool, ball: Vector3, contact: V
 
 
 func _within_reach(root: Transform3D) -> bool:
-	return _drop.w < 0.45 and (root.origin - Vector3(_drop.x, 0, _drop.z)).slide(Vector3.UP).length() < 0.75
+	return _drop.w < LIFTS and (root.origin - Vector3(_drop.x, 0, _drop.z)).slide(Vector3.UP).length() < 0.75
 
 
 ## Between the three jump poses, by how fast the body still rises or already falls.
@@ -266,6 +299,7 @@ func _weight(cur: Trick, t: float, inv: Transform3D, delta: float, p: BodyRig.Po
 		strike = smoothstep(-0.10, 0.0, t) * smoothstep(0.24, 0.06, t)
 		load = maxf(load, smoothstep(0.0, -0.10, t))
 	sink += -0.05 * load + 0.02 * strike
+	sink -= 0.035 * _alive * smoothstep(LANDS - 0.10, LANDS, _since) * smoothstep(LANDS + 0.16, LANDS + 0.04, _since)  # the knees give as the foot comes down
 	_bob.step(Vector3(0, sink, 0), 2.3, 0.5, delta)
 	_bob.value.y = maxf(_bob.value.y, -0.24)
 	for i in 2:
@@ -278,6 +312,7 @@ func _weight(cur: Trick, t: float, inv: Transform3D, delta: float, p: BodyRig.Po
 	var aside := 0.0
 	if play.mode == Freestyle.Mode.AIR:  # over the standing leg before the other one works
 		aside = -BodyRig.SIDE[play.side if cur and t < 0.0 else 1 - play.side] * 0.045 * load
+		aside += BodyRig.SIDE[play.side] * 0.05 * _alive * lerpf(-1.0, 1.0 - load, smoothstep(LANDS - 0.08, LANDS + 0.10, _since)) * float(cur == null or t > 0.0)
 	elif _still > REST_AFTER:
 		aside = -BodyRig.SIDE[0 if _driven[0] == Foot.REST else 1] * 0.05
 	_sideways = lerpf(_sideways, aside, 1.0 - exp(-7.0 * delta))
@@ -350,6 +385,16 @@ func _torso(cur: Trick, t: float, inv: Transform3D, delta: float, p: BodyRig.Pos
 			hands[1].y -= b.x * 0.22
 			hands[0].z -= b.y * 0.15
 			hands[1].z -= b.y * 0.15
+	var low := _reach_for(cur, t, inv)
+	pelvis += Vector3(_lunge.x * 0.45 - s * 0.03, -0.24, _lunge.z * 0.35 - 0.10) * low  # down on the standing leg, behind it
+	pelvis_rot += Vector3(-0.12, s * 0.12, -_lunge.x * 0.5) * low
+	chest += Vector3(0.42, s * -0.20, -_lunge.x * 0.4) * low
+	hands[1 - play.side] += Vector3(0.26, 0.42, 0.22) * low
+	hands[play.side] += Vector3(0.24, 0.26, -0.30) * low
+	pelvis += _own.hips * _alive
+	chest += _own.chest * _alive
+	for i in 2:
+		hands[i] += _own.hands[i] * _alive
 	# nobody balances without moving
 	var drift := Vector3(sin(_clock * 1.7), sin(_clock * 2.3 + 1.0), sin(_clock * 1.1 + 2.0))
 	chest += Vector3(drift.y, drift.z, drift.x) * 0.018
@@ -364,9 +409,19 @@ func _torso(cur: Trick, t: float, inv: Transform3D, delta: float, p: BodyRig.Pos
 		var miss := inv * play.contact - cur.meet * Vector3(s, 1, 1)
 		reach = miss.limit_length(0.14) * smoothstep(-0.14, -0.01, t) * smoothstep(0.22, 0.03, t)
 	_settle = 0.4 if play.mode == Freestyle.Mode.STALL and play.stall_part in [&"chest", &"neck"] else _settle - delta
-	var quick := 1.3 if cur == null and _settle > 0.0 else 4.6
+	var quick := 1.3 if cur == null and _settle > 0.0 else 4.6 + 3.4 * low
 	p.pelvis = _pelvis.step(pelvis, quick, 0.8, delta) + reach
 	p.pelvis_rot = _pelvis_rot.step(pelvis_rot, quick, 0.8, delta)
 	p.chest_rot = _chest.step(chest, quick, 0.75, delta)
 	for i in 2:
 		p.hands[i] = _hands[i].step(hands[i], 3.2, 0.6, delta)
+
+
+## 0 = the ball comes to the foot, 1 = the foot has to go and get it: down on the standing leg, long leg, arms out.
+func _reach_for(cur: Trick, t: float, inv: Transform3D) -> float:
+	if cur == null or cur.ball != Trick.Ball.AIR or cur.part != &"foot" or cur.clip or cur.stall:
+		return 0.0
+	if t <= 0.02:
+		_lunge = (inv * play.contact - cur.meet * Vector3(BodyRig.SIDE[play.side], 1, 1)).limit_length(0.6)
+	var far := _lunge.slide(Vector3.UP).length() + maxf(-_lunge.y - 0.05, 0.0) * 1.6
+	return maxf(smoothstep(0.10, 0.42, far), 1.0 if play.saving else 0.0) * smoothstep(-0.15, -0.03, t) * smoothstep(0.45, 0.14, t)

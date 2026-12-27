@@ -1,8 +1,9 @@
 class_name BallTrail
 extends MeshInstance3D
-## A short ribbon behind hard shots, and in gold behind difficult tricks that were hit well.
+## A short ribbon behind hard shots, and in gold behind difficult tricks that were hit well and while everything goes right.
 
 const LENGTH := 12
+const FLOW := 8  ## clean touches in a row from which it stays on
 const GOLD := Color(1.0, 0.76, 0.36)
 
 var _points: PackedVector3Array = []
@@ -16,6 +17,9 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	global_transform = Transform3D.IDENTITY
 	mesh = ImmediateMesh.new()
+	Events.combo_changed.connect(func(c: Combo) -> void:
+		if c.rhythm >= FLOW:
+			_shine = maxf(_shine, 0.45))
 	Events.trick_done.connect(func(t: Trick, quality: int) -> void:
 		if quality >= 2 and t.difficulty >= 3:
 			_shine = 0.4 + 0.2 * (quality - 1))

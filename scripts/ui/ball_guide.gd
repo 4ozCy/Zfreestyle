@@ -3,6 +3,8 @@ extends Control
 ## Drawn next to the ball: a ring that closes when it is time to touch, the balance of a stall, the power and path of a strike.
 
 const FOOT_HEIGHT := 0.33
+const FONT := preload("res://assets/fonts/barlow-condensed-bold.ttf")
+const COUNT_FROM := 3  ## touches, below that a number is only noise
 
 var play: Freestyle
 var ball: Football
@@ -12,6 +14,8 @@ var _path: PackedVector3Array = []
 var _hit := 0.0  ## a ring that opens where the ball was met, coloured by how well
 var _hit_at := Vector3.ZERO
 var _hit_quality := 0
+var _count := 0  ## touches so far, written where the last one was
+var _count_left := 0.0
 var _legs := Vector3.INF  ## between the other one's feet, when a tap would go through
 var _busy := false  ## there was something to draw
 
@@ -20,7 +24,9 @@ func _ready() -> void:
 	Events.touched.connect(func(_part: StringName, _side: int, quality: int) -> void:
 		_hit = 1.0
 		_hit_at = ball.global_position
-		_hit_quality = quality)
+		_hit_quality = quality
+		_count = Progress.juggle
+		_count_left = 1.0 if _count >= COUNT_FROM else 0.0)
 
 
 func _physics_process(_delta: float) -> void:
@@ -40,7 +46,8 @@ func _physics_process(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_hit = maxf(_hit - delta / 0.32, 0.0)
-	var busy := play and (_legs != Vector3.INF or _hit > 0.0 or _wait < 0.5 or play.charge > 0.12 or play.mode == Freestyle.Mode.STALL)
+	_count_left = maxf(_count_left - delta / 0.65, 0.0)
+	var busy := play and (_count_left > 0.0 or _legs != Vector3.INF or _hit > 0.0 or _wait < 0.5 or play.charge > 0.12 or play.mode == Freestyle.Mode.STALL)
 	if busy or _busy:
 		queue_redraw()
 	_busy = busy
@@ -67,6 +74,13 @@ func _draw() -> void:
 		for i in 8 if _hit_quality == 3 else 0:
 			var ray := Vector2.from_angle(TAU * (i + 0.5) / 8.0)
 			draw_line(spot + ray * (r + 14.0 + spread * 34.0), spot + ray * (r + 24.0 + spread * 50.0), color, 4.0 * _hit, true)
+	if _count_left > 0.0 and not camera.is_position_behind(_hit_at):
+		var up := 1.0 - _count_left
+		var high := int(size.y * 0.075 * (1.0 + 0.45 * maxf(1.0 - up * 6.0, 0.0)))
+		var where := camera.unproject_position(_hit_at) + Vector2(r + 30.0, high * 0.36 - up * 26.0)
+		var fade := smoothstep(0.0, 0.35, _count_left)
+		draw_string_outline(FONT, where, str(_count), HORIZONTAL_ALIGNMENT_LEFT, -1, high, 10, Color(Ui.INK, 0.7 * fade))
+		draw_string(FONT, where, str(_count), HORIZONTAL_ALIGNMENT_LEFT, -1, high, Color(Ui.QUALITY[_hit_quality], fade))
 	if play.mode == Freestyle.Mode.STALL and play.stall_part != &"sole":
 		_balance(camera, c + Vector2(r + 58, -14))
 	elif _wait < 0.5 and _wait > -0.12 and Settings.values.hints and play.assist < 2:

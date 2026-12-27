@@ -169,6 +169,7 @@ def main(root):
     save(fx / "back.wav", mix((ring(0.14, (A / 2, 1.0, 0.035), (A * 1.35, 0.45, 0.012), (A * 2.7, 0.2, 0.005)), 0, 1.0), (burst(0.02, 1000, 5000, 0.003), 0, 0.25)), 0.6)
     save(fx / "open.wav", mix((swish(0.32, 500, 4200, 0.35), 0, 0.5), (bell(D, 0.12, 0.5), 0.05, 0.28), (bell(A, 0.14, 0.5), 0.1, 0.24)), 0.5)
     save(fx / "notice.wav", mix((bell(A, 0.14, 0.4), 0, 0.8), (bell(E, 0.18, 0.4), 0.09, 0.8)), 0.55)
+    save(fx / "note.wav", ring(0.6, (D / 2, 1.0, 0.13), (D, 0.55, 0.07), (D * 2, 0.10, 0.03), (D * 5.4 / 2, 0.05, 0.012)), 0.6)  # a wooden bar, tuned: one for every clean touch
     save(fx / "tick.wav", ring(0.1, (1175, 1.0, 0.02), (1960, 0.4, 0.011), (3300, 0.15, 0.005)), 0.7)
     save(fx / "trick_good.wav", bell(D, 0.16, 0.7), 0.6)
     save(fx / "trick_great.wav", run([D, A], 0.055, 0.2, 0.1, 0.8), 0.65)

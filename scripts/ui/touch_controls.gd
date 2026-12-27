@@ -294,6 +294,8 @@ func caption(name: String) -> String:
 		return "Tackle" if name in ["touch", "shoot"] else ""
 	if name == "jump" and (play.mode == Freestyle.Mode.FREE or play.mode == Freestyle.Mode.GROUND and world.player.velocity.length() > 3.8):
 		return "Jump"
+	if name == "touch" and play.fresh_drop():
+		return "Again"
 	if play.mode == Freestyle.Mode.FREE:
 		return ""
 	if name == "shoot" and (play.mode == Freestyle.Mode.GROUND or play.mode == Freestyle.Mode.STALL and play.stall_part == &"sole") and not _on.has("control"):

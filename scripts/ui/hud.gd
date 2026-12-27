@@ -3,6 +3,8 @@ extends Control
 ## Shown while playing: combo, tricks, what the ball is doing and which buttons matter right now.
 
 const MILESTONES: Array[int] = [1000, 2500, 5000, 10000, 20000, 40000]
+const ROUND: Array[int] = [25, 50, 100, 200, 300, 500, 1000]  ## touches worth a word
+const WORTH := 10  ## a best below this is not worth one
 const COMBO_WIDTH := 380.0
 
 var world: World:
@@ -40,6 +42,8 @@ var _pop_fade: Tween
 var _shown_score := 0.0
 var _next := 0.0  ## seconds until the hints are checked again
 var _room := COMBO_WIDTH  ## for the names in the combo
+var _kept := 0  ## touches of this run
+var _to_beat := 0  ## the best before it
 var _watched := 0  ## people of a street show, to notice a change
 
 @onready var _combo: Control = $Bottom/Combo
@@ -62,6 +66,8 @@ func _ready() -> void:
 	Events.trick_done.connect(func(t: Trick, q: int) -> void:
 		_show_pop(t.title, Combo.QUALITY_NAMES[q], Ui.QUALITY[q])
 		Ui.pop(_pop, 1.05 + 0.1 * q))
+	Events.touched.connect(_on_touched)
+	Events.saved.connect(func() -> void: _show_pop("Saved", "", Ui.GOOD))
 	Events.trick_failed.connect(func(t: Trick, why: String) -> void: _show_pop(t.title, why, Ui.BAD))
 	Events.challenge_started.connect(func(c: Challenge) -> void: _show_pop(c.title, "Get ready", Ui.ACCENT, 1.2))
 	Events.challenge_finished.connect(func(c: Challenge, passed: bool, r: Dictionary) -> void:
@@ -123,7 +129,21 @@ func _on_combo_changed(combo: Combo) -> void:
 		Ui.pop(_score, 1.06)
 
 
+func _on_touched(_part: StringName, _side: int, _quality: int) -> void:
+	if _kept == 0 or Progress.juggle < _kept:
+		_to_beat = Progress.data.stats.best_juggle if Progress.data.stats.best_juggle > Progress.juggle else 0
+	_kept = Progress.juggle
+	var best := _to_beat >= WORTH and _kept == _to_beat + 1
+	if best or _kept in ROUND:
+		Sound.play(&"milestone" if best else &"stage")
+		_show_pop("New best" if best else "%d in the air" % _kept, "%d touches" % _kept if best else "", Ui.GOLD, 1.2)
+
+
 func _on_combo_banked(combo: Combo, points: int, clean: bool) -> void:
+	if not clean and _kept >= 5 and not world.runner.active():
+		var short: int = Progress.data.stats.best_juggle - _kept
+		_show_pop("%d touches" % _kept, "%d more for your best" % (short + 1) if short > 0 else "Your best" if _kept >= WORTH else "", Ui.GOLD, 1.6)
+	_kept = 0
 	if points < 40 or world.player.play.foe:
 		_combo.hide()
 		return
@@ -217,7 +237,8 @@ func _state(play: Freestyle) -> String:
 		return "%d passes" % world.partner.rally if world.partner.rally > 1 else ""
 	match play.mode:
 		Freestyle.Mode.AIR:
-			return "%d in the air" % Progress.juggle if Progress.juggle > 1 else ""
+			var best: int = Progress.data.stats.best_juggle
+			return "" if Progress.juggle < 2 else "%d in the air, best %d" % [Progress.juggle, best] if best > Progress.juggle and best >= WORTH else "%d in the air" % Progress.juggle
 		Freestyle.Mode.STALL:
 			return "" if play.stall_part == &"sole" else "Stall %.1f s" % play.stall_time
 	var far := play.ball_distance()
@@ -235,6 +256,8 @@ func _update_hints(play: Freestyle) -> void:
 			lines = [[["shoot"], "Tackle"]] if play.hands_off else [[["shoot"], "Shoot, hold for power, tap for the legs"], [["trick"], trick]]
 		else:
 			match play.mode:
+				_ when play.fresh_drop():
+					lines = [[["touch"], "Again"]]
 				Freestyle.Mode.FREE:
 					if play.ball_distance() > 4.0:
 						lines.append([["recall_ball"], "Bring the ball back"])

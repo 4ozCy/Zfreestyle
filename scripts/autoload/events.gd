@@ -9,6 +9,7 @@ signal touched(part: StringName, side: int, quality: int)
 signal stall_held(part: StringName, seconds: float)
 signal ball_grounded  ## an airborne ball hit the floor
 signal ball_lost
+signal saved  ## a ball that was as good as lost is up again
 signal combo_changed(combo: Combo)
 signal combo_banked(combo: Combo, points: int, clean: bool)
 signal combo_milestone(points: int)

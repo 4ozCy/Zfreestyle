@@ -196,3 +196,102 @@ func test_a_quick_tap_still_reaches_the_mate() -> void:
 	p.play.mate = new_player(Vector3(0, 0, Freestyle.APART), 2).play
 	var tap := await _press(p, 0.05)
 	between(tap.x, 1.2, 1.6, "metres up on the way over")
+
+
+## Whatever the moment, a press by the ball does something, and the ball is up again soon.
+func test_no_press_is_lost() -> void:
+	floor_box()
+	var results := {}
+	var lates: Array[float] = [-0.3, -0.1, 0.0, 0.1, 0.14, 0.16, 0.18, 0.22, 0.3, 0.36, 0.42, 0.5, 0.6, 0.7, 0.9, 1.3, 2.0]
+	for i in lates.size():
+		var p := new_player(Vector3((i % 6 - 3) * 12, 0, (i / 6) * 12 - 12), i + 1)
+		_press_late(p, lates[i], results)
+	await until(func() -> bool: return results.size() == lates.size(), 9.0)
+	for late in lates:
+		check(results.get(late, INF) < 1.3, "%.2f s late: the ball is off the foot %.2f s after the press" % [late, results.get(late, INF)])
+
+
+func _press_late(p: Freestyler, late: float, results: Dictionary) -> void:
+	p.play.perform(&"toe_flick")
+	var met := [false]
+	await until(func() -> bool: return p.play.mode == Freestyle.Mode.AIR and p.ball.fall(Tricks.FOOT.y).w < 0.45, 2.0)
+	await seconds(maxf(p.ball.fall(Tricks.FOOT.y).w - Freestyle.LEAD + late, 0.0))
+	p.play.touched.connect(func(_part: StringName, _side: int, _quality: int) -> void: met[0] = true)
+	p.play.trick_done.connect(func(_t: Trick, _q: int) -> void: met[0] = true)
+	var from := Engine.get_physics_frames()
+	p.play.press("touch")
+	_let_go(p, 0.1)
+	if await until(func() -> bool: return met[0], 2.0):
+		results[late] = float(Engine.get_physics_frames() - from) / Engine.physics_ticks_per_second
+
+
+func _let_go(p: Freestyler, after: float) -> void:
+	await seconds(after)
+	p.play.release("touch")
+
+
+func test_a_save_keeps_the_combo_and_brings_time() -> void:
+	floor_box()
+	var p := await _juggling()
+	var saves := [0]
+	p.play.saved.connect(func() -> void: saves[0] += 1)
+	await until(func() -> bool: return p.play._bounces == 1, 2.0)
+	var points := p.play.combo.base
+	p.play.press("touch")
+	_let_go(p, 0.05)
+	check(await until(func() -> bool: return saves[0] == 1, 0.3), "the foot gets to it at once")
+	check(points > 0.0 and p.play.combo.base >= points, "the combo goes on")
+	var top := 0.0
+	for i in 50:
+		top = maxf(top, p.ball.height())
+		await get_tree().physics_frame
+	between(top, 1.1, 1.35, "metres high, even after a quick tap")
+	check(p.play._bounces == 0 and p.play.mode == Freestyle.Mode.AIR, "and it is in the air again")
+
+
+func test_a_ball_out_of_reach_is_lost() -> void:
+	floor_box()
+	var p := await _juggling()
+	p.ball.place(p.global_position + Vector3(2.0, 0.3, 0.0))
+	p.play.press("touch")
+	await seconds(0.3)
+	check(not p.play.saving, "nobody is that long")
+
+
+## The body lives between two touches, and is still while the ball rests on it.
+func test_the_body_is_no_statue() -> void:
+	floor_box()
+	var p := await _juggling()
+	var way := {"free": 0.0, "touches": 0, "slid": 0.0, "stood": 0.0}
+	var last := {}
+	var spots: Array[Array] = [[], []]
+	var skeleton := p.avatar.rig.get_skeleton()
+	var rig := p.avatar.rig
+	rig.modification_processed.connect(func() -> void:
+		var hips := (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(&"Hips"))).origin
+		if last.has("hips") and (p.play.cur == null or p.play.t > 0.3):
+			way.free += hips.distance_to(last.hips)
+		last.hips = hips
+		for i in 2:
+			var sole := (skeleton.global_transform * (rig.foot_out[i] * BodyRig.PATCH[&"sole"])).slide(Vector3.UP)
+			if rig._step_t[i] >= 1.0 and rig.pose.foot_weight[i] == 0.0:
+				if spots[i].is_empty() or spots[i][-1].distance_to(rig._plant[i]) > 0.02:
+					spots[i].append(rig._plant[i])
+				elif last.has(i):
+					way.slid += sole.distance_to(last[i])
+					way.stood += get_process_delta_time()
+				last[i] = sole
+			else:
+				last.erase(i))
+	for i in 600:
+		if not p.play.busy() and p.ball.fall(Tricks.FOOT.y).w <= Freestyle.LEAD:
+			p.play.perform(&"instep_juggle")
+			way.touches += 1
+		await get_tree().physics_frame
+	check(way.free / way.touches > 0.03, "the hips travel %.1f cm after the foot is down again" % (way.free / way.touches * 100.0))
+	check(mini(spots[0].size(), spots[1].size()) >= 3, "both feet find new places: %d and %d in ten seconds" % [spots[0].size(), spots[1].size()])
+	check(way.slid / way.stood < 0.05, "a standing foot stands: %.3f m/s" % (way.slid / way.stood))
+	p.play.perform(&"foot_stall")
+	await until(func() -> bool: return p.play.mode == Freestyle.Mode.STALL, 1.5)
+	await seconds(0.6)
+	check(p.play.mode == Freestyle.Mode.STALL and p.avatar.get_node("../TrickPose")._alive == 0.0, "calm in a stall")

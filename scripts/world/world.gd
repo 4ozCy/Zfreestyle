@@ -81,6 +81,7 @@ func _relay() -> void:
 	play.touched.connect(func(part: StringName, side: int, q: int) -> void: live.call(Events.touched, [part, side, q]))
 	play.stall_held.connect(func(part: StringName, seconds: float) -> void: live.call(Events.stall_held, [part, seconds]))
 	play.ball_grounded.connect(func() -> void: live.call(Events.ball_grounded, []))
+	play.saved.connect(func() -> void: live.call(Events.saved, []))
 	play.combo_changed.connect(func(c: Combo) -> void: live.call(Events.combo_changed, [c]))
 	play.combo_banked.connect(func(c: Combo, points: int, clean: bool) -> void: live.call(Events.combo_banked, [c, points, clean]))
 	play.locked_trick.connect(func(t: Trick) -> void:

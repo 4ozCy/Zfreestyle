@@ -15,6 +15,7 @@ signal combo_changed(combo: Combo)
 signal combo_banked(combo: Combo, points: int, clean: bool)
 signal locked_trick(trick: Trick)
 signal passed  ## a touch has sent the ball over to the mate
+signal saved  ## a ball that was as good as lost is up again
 signal poked  ## a tackle reaches where the ball should be
 
 enum Mode { FREE, GROUND, AIR, STALL }
@@ -36,6 +37,9 @@ const HELD_BONUS := 0.74  ## extra apex while the touch button is held
 const TAPPED := 0.68  ## share of the apex for a quick tap
 const QUICK := Vector2(0.05, 0.13)  ## seconds on the button: a quick tap, a normal press
 const LIFT := 0.12  ## seconds after the contact in which a button that stays down takes the ball higher
+const RESCUE := Vector2(0.10, 0.18)  ## seconds the foot needs to a ball that is nearly on the floor: at the feet, a long step away
+const RESCUED := 1.2  ## metres above the floor that ball goes, for time to get back over the feet
+const AGAIN := 2.5  ## seconds after a drop in which a touch flicks the ball straight back up
 const APART := 2.7  ## metres between two who keep it up together
 const PACE := 2.0  ## metres per second a held direction carries the ball along between two touches
 const RUN := 3.1  ## the same with Run
@@ -79,6 +83,7 @@ var tempo := 1.0  ## a touch in 1.1 times the written time sends the ball 1.1 sq
 var side := 1
 var feet := {}  ## the keys of the feet in this trick, begun earlier when the foot had further to go
 var quality := 0
+var saving := false  ## this touch gets a ball that is nearly lost
 var contact := Vector3.ZERO  ## predicted, then actual, first contact
 var stall_part := &""
 var stall_time := 0.0
@@ -131,6 +136,7 @@ var _down_at := 0  ## physics frame in which the touch button went down
 var _down_for := 0.0  ## seconds it stayed there
 var _held_on := -1.0  ## seconds since the contact while the button takes the ball higher, else -1
 var _drift := 0.0  ## -1 to 1, where the rhythm has wandered to
+var _since_drop := AGAIN
 var _miss := Vector3.ZERO  ## from the comfortable spot to where this touch sends the ball
 var _bend := Vector2.ZERO  ## where the next touch goes: x to the body's left, y up
 var _clip := &""  ## captured movement that is on
@@ -159,6 +165,9 @@ func press(button: String, control := false, direction := "N") -> void:
 				charge = 0.0
 				return
 		elif button == "touch" and mode != Mode.STALL and not control:
+			if fresh_drop():
+				perform(&"toe_flick")
+				return
 			if body.wish.length() > 0.1:
 				dribble.knock()
 				return
@@ -300,6 +309,11 @@ func allowed(trick: Trick) -> bool:
 	return trick.tier <= tier
 
 
+## The ball has only just been lost: a touch flicks it up again.
+func fresh_drop() -> bool:
+	return _since_drop < AGAIN and mode in [Mode.FREE, Mode.GROUND] and foe == null
+
+
 func waiting() -> bool:
 	return _request != null
 
@@ -322,6 +336,7 @@ func step(delta: float) -> void:
 	root_motion = Vector3.INF
 	exit = Vector3.ZERO
 	since_previous += delta
+	_since_drop += delta
 	_lifted += delta if _lifted < 99.0 else 0.0
 	if mode != Mode.STALL and (cur == null or cur.clip != _clip):
 		_let_go()
@@ -420,6 +435,7 @@ func _drop() -> void:
 	cur = null
 	_request = null
 	_then = null
+	_since_drop = 0.0
 	_bank(false)
 
 
@@ -446,7 +462,7 @@ func _resolve(r: Request) -> void:
 		_from_stall(r)
 	elif not body.is_on_floor():
 		return
-	elif ball_in_air():
+	elif ball_in_air() or mode == Mode.AIR and not _lowering and r.button == "touch":  # also a ball that only hops
 		_request = null
 		_choose_air(r)
 	elif ball_distance() < 2.0:
@@ -504,12 +520,19 @@ func _choose_air(r: Request) -> void:
 		_goal = _goal_for(_then)
 		_request = null
 		return
-	if best == null or when.w > EARLIEST:
+	if best == null:
+		if r.trick == null:
+			_save()
+		return
+	if when.w > EARLIEST:
 		return
 	var error := when.w + r.age - best.lead
 	if when.w == 0.0:
 		error -= maxf(best.meet.y - ball.height(), 0.0) / maxf(absf(ball.linear_velocity.y), 1.0)
 	quality = rate(error)
+	if quality == 0 and _bounces > 0:  # do not wait for a second bounce
+		_save()
+		return
 	if quality < best.min_quality:
 		if error > 0.0 and r == _tap and r.age < HOLD:
 			_request = r
@@ -524,6 +547,22 @@ func _choose_air(r: Request) -> void:
 	_by_hand = false
 	_begin(best, -when.w, _pick_side(best, r))
 	_pressed = r.trick == null
+	saving = best.id == &"instep_juggle" and when.w == 0.0 and ball.height() < 0.26
+
+
+## Gets a foot under a ball that is on or just above the floor. Whatever is within a long step comes up again.
+func _save() -> void:
+	var ball := body.ball
+	var gap := (ball.global_position - body.global_position).slide(Vector3.UP).length() - Tricks.FOOT.z
+	if ball.height() > 0.6 or absf(gap) > 1.1:
+		return
+	var trick := Tricks.get_trick(&"instep_juggle")
+	var need := lerpf(RESCUE.x, RESCUE.y, clampf(absf(gap) / 0.6, 0.0, 1.0))
+	contact = ball.global_position
+	quality = 0
+	_by_hand = false
+	_begin(trick, -need, _pick_side(trick, Request.new()))
+	saving = true
 
 
 ## Seconds before the contact at which the body has to begin.
@@ -887,6 +926,8 @@ func _begin(trick: Trick, start: float, foot: int) -> void:
 	body.avatar.rig.carry_side = foot
 	tempo = 1.0
 	_pressed = false
+	saving = false
+	_since_drop = AGAIN
 	_held_on = -1.0
 	_done = false
 	_pushed = false
@@ -921,6 +962,9 @@ func _run(delta: float) -> void:
 	if t < 0.0 and trick.ball == Trick.Ball.GROUND and not trick.is_kick():
 		_stand()
 	t += delta / tempo
+	if saving and t < 0.0:  # it hops
+		contact = body.ball.predict(ceili(-t * Engine.physics_ticks_per_second))[-1]
+		contact.y = maxf(contact.y, body.ball.floor_y + Football.RADIUS)
 	if _held_on >= 0.0:
 		_raise(delta)
 	if trick.is_kick() and trick.ball == Trick.Ball.GROUND:
@@ -1073,7 +1117,7 @@ func _fire(e: Dictionary, i: int) -> void:
 func _reachable() -> bool:
 	var gap := body.ball.global_position - _meet_point(cur, side)
 	gap.y = 0.0 if cur.ball == Trick.Ball.GROUND else gap.y * 0.8
-	return gap.length() < cur.reach
+	return gap.length() < cur.reach + (0.4 if saving else 0.0)
 
 
 ## A ground trick lets the ball go where the stick points, as far as the foot can still turn it.
@@ -1100,6 +1144,8 @@ func _launch(apex: float, to: Vector3, again := false) -> void:
 		if basic and (_by_hand or _bend != Vector2.ZERO):
 			apex += HELD_BONUS if _held.get("touch", false) or _bend.y > 0.0 else 0.0
 			_held_on = -1.0
+		elif saving:
+			apex = body.floor_y + RESCUED - ball.global_position.y
 		elif _pressed and basic and not again:
 			if _held.get("touch", false):
 				_held_on = 0.0
@@ -1156,6 +1202,8 @@ func _pace() -> float:
 
 func _register_touch() -> void:
 	touched.emit(cur.part, side, quality)
+	if saving:
+		saved.emit()
 	contact = body.ball.global_position
 	_land_pending()
 	if cur.is_basic():
