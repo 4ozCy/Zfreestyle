@@ -1,0 +1,17 @@
+# Godot editor data
+.godot/
+# Export artifacts
+*.apk
+*.aab
+*.idsig
+*.exe
+*.x86_64
+*.pck
+*.zip
+build/
+# Python tools
+__pycache__/
+tools/clips.npz
+# OS files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,30 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1"]
+
+[sub_resource type="Gradient" id="g"]
+offsets = PackedFloat32Array(0, 0.45, 1)
+colors = PackedColorArray(0.047, 0.059, 0.078, 0.88, 0.047, 0.059, 0.078, 0.5, 0.047, 0.059, 0.078, 0)
+
+[sub_resource type="GradientTexture2D" id="shade"]
+gradient = SubResource("g")
+width = 256
+height = 4
+
+[node name="MainMenu" type="Control"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1")
+pauses = false
+
+[node name="Shade" type="TextureRect" parent="."]
+anchor_right = 0.55
+anchor_bottom = 1.0
+offset_left = -70.0
+mouse_filter = 2
+texture = SubResource("shade")
+expand_mode = 1
