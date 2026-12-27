@@ -71,7 +71,7 @@ func _process(delta: float) -> void:
 	var ball := inv * ball_world
 	rig.ball = ball
 	var cur := play.cur
-	var t := play.t - (1.0 - Engine.get_physics_interpolation_fraction()) / Engine.physics_ticks_per_second
+	var t := play.t - (1.0 - Engine.get_physics_interpolation_fraction()) / (Engine.physics_ticks_per_second * play.tempo)
 	var speed := body.velocity.slide(Vector3.UP).length()
 	var captured := cur != null and cur.is_captured(t)
 	var active := (play.mode in [Freestyle.Mode.AIR, Freestyle.Mode.STALL] and speed < 3.6 or cur != null) and not captured

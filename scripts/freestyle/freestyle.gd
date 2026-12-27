@@ -26,12 +26,16 @@ const FULL := 0.8  ## seconds to full power
 const LEAD := 0.10  ## ideal time between the press and the contact
 const EARLIEST := 0.55
 const WINDOWS: Array[float] = [0.045, 0.09, 0.16]  ## perfect, great, good
-const SPREAD: Array[float] = [0.26, 0.13, 0.06, 0.02]  ## landing scatter by quality, metres
+const SPREAD: Array[float] = [0.32, 0.22, 0.11, 0.02]  ## metres the ball comes down off the comfortable spot at most, by quality
+const WANDER: Array[float] = [0.09, 0.07, 0.055, 0.045]  ## how much the rhythm of a touch differs from the written one, by quality
 const WINDOW_SCALE: Array[float] = [1.6, 1.2, 1.0]  ## by assist level: relaxed, standard, pro
 const STEP_SPEED: Array[float] = [3.0, 2.5, 1.9]
 const BALANCE_SCALE: Array[float] = [0.6, 1.0, 1.4]
 const SIDE: Array[float] = [1.0, -1.0]
 const HELD_BONUS := 0.74  ## extra apex while the touch button is held
+const TAPPED := 0.68  ## share of the apex for a quick tap
+const QUICK := Vector2(0.05, 0.13)  ## seconds on the button: a quick tap, a normal press
+const LIFT := 0.12  ## seconds after the contact in which a button that stays down takes the ball higher
 const APART := 2.7  ## metres between two who keep it up together
 const PACE := 2.0  ## metres per second a held direction carries the ball along between two touches
 const RUN := 3.1  ## the same with Run
@@ -71,6 +75,7 @@ var mode := Mode.FREE
 var combo := Combo.new()
 var cur: Trick
 var t := 0.0  ## trick clock; 0 is the first contact of aerial tricks
+var tempo := 1.0  ## a touch in 1.1 times the written time sends the ball 1.1 squared times as high
 var side := 1
 var feet := {}  ## the keys of the feet in this trick, begun earlier when the foot had further to go
 var quality := 0
@@ -121,6 +126,12 @@ var _starts := {}  ## when letters begin that were added during the flight
 var _loose := false  ## the line began without a kick
 var _by_hand := false  ## the trick was drawn: letting go in time makes it good
 var _lifted := 99.0  ## seconds since the thumb was lifted, 99 while it draws
+var _pressed := false  ## a plain press, neither drawn nor asked for by name
+var _down_at := 0  ## physics frame in which the touch button went down
+var _down_for := 0.0  ## seconds it stayed there
+var _held_on := -1.0  ## seconds since the contact while the button takes the ball higher, else -1
+var _drift := 0.0  ## -1 to 1, where the rhythm has wandered to
+var _miss := Vector3.ZERO  ## from the comfortable spot to where this touch sends the ball
 var _bend := Vector2.ZERO  ## where the next touch goes: x to the body's left, y up
 var _clip := &""  ## captured movement that is on
 var _then: Trick  ## the shot the ball in the air is waiting for
@@ -133,6 +144,8 @@ var _goal := Vector3.INF  ## where that shot goes, INF for just away
 # --- requests --------------------------------------------------------------------------
 func press(button: String, control := false, direction := "N") -> void:
 	_held[button] = true
+	if button == "touch":
+		_down_at = Engine.get_physics_frames()
 	if foe and hands_off:
 		if button in ["touch", "shoot"]:
 			poke()
@@ -163,6 +176,8 @@ func press(button: String, control := false, direction := "N") -> void:
 
 func release(button: String) -> void:
 	_held[button] = false
+	if button == "touch":
+		_down_for = float(Engine.get_physics_frames() - _down_at) / Engine.physics_ticks_per_second
 	if button == "shoot" and charge >= 0.0:
 		var held := charge
 		charge = -1.0
@@ -508,6 +523,7 @@ func _choose_air(r: Request) -> void:
 	contact = Vector3(when.x, when.y, when.z)
 	_by_hand = false
 	_begin(best, -when.w, _pick_side(best, r))
+	_pressed = r.trick == null
 
 
 ## Seconds before the contact at which the body has to begin.
@@ -596,6 +612,7 @@ func _add(r: Request) -> bool:
 			cur = Tricks.line(code, _starts, _loose)
 			if not on:
 				t = 0.0
+				tempo = 1.0
 				side = foot
 				_by_hand = true
 				_facing = body.global_basis
@@ -785,7 +802,7 @@ func _swing_through(trick: Trick, foot: int) -> float:
 func _pick_side(trick: Trick, r: Request) -> int:
 	if r.side >= 0:
 		return r.side
-	if trick.ball == Trick.Ball.AIR and trick.is_basic() and body.velocity.length() > 1.2:  # on the run the leg that swings anyway
+	if trick.ball == Trick.Ball.AIR and trick.is_basic() and body.wish != Vector3.ZERO and body.velocity.length() > 1.2:  # on the run the leg that swings anyway
 		var m := body.avatar.motion
 		return 0 if cos(TAU * (m.phase + m.cadence * maxf(body.ball.fall(trick.meet.y).w, 0.0))) > 0.0 else 1
 	var local := Vector3(r.lean, 0, 0) if r.lean != 0.0 else body.global_basis.inverse() * body.wish
@@ -868,6 +885,9 @@ func _begin(trick: Trick, start: float, foot: int) -> void:
 	t = start
 	side = foot
 	body.avatar.rig.carry_side = foot
+	tempo = 1.0
+	_pressed = false
+	_held_on = -1.0
 	_done = false
 	_pushed = false
 	_starts = {}
@@ -900,7 +920,9 @@ func _run(delta: float) -> void:
 	var trick := cur
 	if t < 0.0 and trick.ball == Trick.Ball.GROUND and not trick.is_kick():
 		_stand()
-	t += delta
+	t += delta / tempo
+	if _held_on >= 0.0:
+		_raise(delta)
 	if trick.is_kick() and trick.ball == Trick.Ball.GROUND:
 		if charge >= 0.0 and t <= delta and trick.id == &"strike":  # once it swings, it swings
 			t = minf(t, float(trick.keys.foot[0][0]) * (1.0 - clampf((charge - TAP) / (FULL - TAP), 0.0, 1.0)) ** 2)  # the harder, the further back
@@ -1003,7 +1025,7 @@ func _fire(e: Dictionary, i: int) -> void:
 	var ball := body.ball
 	match e.do:
 		"launch":
-			if cur.ball == Trick.Ball.AIR and not _reachable():
+			if cur.ball == Trick.Ball.AIR and t < 0.05 and not _reachable():  # a second touch is somewhere else than the first one
 				trick_failed.emit(cur, "Out of reach")
 				cur = null
 				return
@@ -1075,8 +1097,20 @@ func _launch(apex: float, to: Vector3, again := false) -> void:
 		goal.y = mate.body.floor_y + Tricks.FOOT.y
 		apex = maxf(1.75 - ball.height(), 0.25)
 	else:
-		if basic and (_held.get("touch", false) or _bend.y > 0.0):
-			apex += HELD_BONUS
+		if basic and (_by_hand or _bend != Vector2.ZERO):
+			apex += HELD_BONUS if _held.get("touch", false) or _bend.y > 0.0 else 0.0
+			_held_on = -1.0
+		elif _pressed and basic and not again:
+			if _held.get("touch", false):
+				_held_on = 0.0
+				if cur.id == &"instep_juggle":
+					feet = {"foot": Tricks._strike() + Tricks.SCOOP}
+			else:
+				apex *= lerpf(TAPPED, 1.0, smoothstep(QUICK.x, QUICK.y, _down_for))
+		if cur and cur.is_basic() and not again:
+			_drift = lerpf(_drift, rng.randf_range(-1.0, 1.0), 0.6)
+			tempo = 1.0 + _drift * WANDER[quality]
+			apex *= tempo * tempo
 		if body.wish.length() > 0.1 and (cur == null or not cur.clip):
 			var up := sqrt(2.0 * apex / 9.81) + sqrt(2.0 * maxf(apex + ball.global_position.y - goal.y, 0.0) / 9.81)
 			var turn := 0.0 if body.close_control else clampf(angle_difference(body.heading, atan2(body.wish.x, body.wish.z)), -1.0, 1.0)
@@ -1085,15 +1119,34 @@ func _launch(apex: float, to: Vector3, again := false) -> void:
 		if basic:
 			goal += body.global_basis.x * _bend.x * ASIDE
 	_bend = Vector2.ZERO
-	goal += Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * SPREAD[quality] * sqrt(rng.randf())
+	var spin := Vector3(-7.0 * (1.0 + quality * 0.3), 0, 0)
+	if not again:
+		var struck := cur != null and cur.ball == Trick.Ball.AIR and not cur.events.any(func(e: Dictionary) -> bool: return e.do == "launch" and e.t > t + 0.02)  # from the floor, out of a stall or between two touches of a trick it is easier to place
+		_miss = Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * SPREAD[quality] * rng.randf_range(0.6, 1.0) * (1.0 if struck else 0.5)
+		if struck:
+			var askew := 6.0 - 1.5 * quality
+			spin = Vector3(spin.x * rng.randf_range(0.7, 1.15), rng.randf_range(-askew, askew), rng.randf_range(-askew, askew))
+			ball.angular_velocity = body.global_basis * spin  # before the flight is worked out, because it bends it
+	goal += _miss
 	var v := ball.launch_velocity(ball.global_position, goal, apex)
 	if again:
 		ball.linear_velocity = Vector3(v.x, v.y, v.z)
 		return
-	ball.kick(Vector3(v.x, v.y, v.z), cur.part if cur else stall_part, body.global_basis.x * -7.0 * (1.0 + quality * 0.3))
+	ball.kick(Vector3(v.x, v.y, v.z), cur.part if cur else stall_part, body.global_basis * spin)
 	mode = Mode.AIR
 	_bounces = 0
 	_lowering = false
+
+
+## The longer the button stays down after the contact, the higher the ball goes. The foot goes up with it, see SCOOP.
+func _raise(delta: float) -> void:
+	_held_on += delta
+	if not _held.get("touch", false) or _held_on > LIFT + delta * 0.5:
+		_held_on = -1.0
+		return
+	var apex: float = cur.events[0].apex
+	apex = (apex + HELD_BONUS * minf(_held_on / LIFT, 1.0) ** 1.4) * tempo * tempo
+	_launch(apex + contact.y - body.ball.global_position.y, cur.events[0].to, true)
 
 
 ## How fast the ball travels along while it is kept up; the legs need time for a line.
@@ -1161,6 +1214,7 @@ func _volley() -> void:
 	var ball := body.ball
 	var way := body.global_basis.z * (-1.0 if cur.backwards else 1.0)
 	var pace := 13.0 + 2.0 * quality
+	ball.angular_velocity = Vector3.ZERO  # it is struck without spin, so it must be aimed without
 	var v := (way + Vector3.UP * 0.3) * pace
 	if shot.is_valid():
 		v = shot.call(0.7, false)
@@ -1194,13 +1248,13 @@ func _chase() -> void:
 		body.heading = rotate_toward(body.heading, atan2(body.wish.x, body.wish.z), TURN * get_physics_process_delta_time())
 	var off_chest := cur.part == &"chest" if cur else since_previous < 0.3 and (stall_part == &"chest" or previous == &"chest_control")
 	var turning := cur != null and cur.events.any(func(e: Dictionary) -> bool: return e.do == "turn" and t < e.until)
-	if (off_chest or turning) and not before:  # let the ball fall clear of the chest, or fly over the head, first
-		root_motion = Vector3.ZERO
+	if (off_chest or turning) and not before:  # let the ball fall clear of the chest, or fly over the head, first; on the run keep up with it
+		root_motion = body.wish * _pace()
 		return
 	var meet := cur.meet if before else Tricks.FOOT
 	var foot := side if before else 1 - side
-	if not before:  # a high ball is met closer to the body: chest, head
-		meet.z = lerpf(meet.z, 0.22, smoothstep(0.95, 1.5, ball.height()))
+	if not before:  # a high ball may be met closer to the body, with the chest or the head: wait where one step does for either
+		meet.z = lerpf(meet.z, 0.38, smoothstep(0.95, 1.5, ball.height()))
 	var at := Vector4(contact.x, contact.y, contact.z, -t) if before else ball.fall(meet.y)
 	if at.w == INF:
 		at = Vector4(ball.global_position.x, 0, ball.global_position.z, 0.12)

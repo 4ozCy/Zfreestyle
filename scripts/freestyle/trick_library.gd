@@ -180,6 +180,8 @@ static func _strike(patch := &"instep", rot := Vector3(0.32, 0.05, 0.0), off := 
 
 
 const FOLLOW := [[0.06, "c", Vector3(0, -0.03, 0.02), Vector3(0.38, 0, 0)], [0.17, "r", Vector3(0.0, 0.10, 0.22), Vector3(0.1, 0, 0)], [0.32, "h"]]
+## The same for a high touch: the boot stays under the ball for longer.
+const SCOOP := [[0.05, "b", Vector3(0, -0.125, -0.02), Vector3(0.40, 0, 0), &"instep"], [0.11, "b", Vector3(0, -0.21, -0.03), Vector3(0.45, 0, 0), &"instep"], [0.21, "r", Vector3(0.0, 0.18, 0.32), Vector3(0.15, 0, 0)], [0.32, "h"]]
 
 
 # --- category B: basic juggling -----------------------------------------------------------
@@ -188,7 +190,7 @@ func _juggling() -> Array:
 		{"id": &"instep_juggle", "title": "Keep-Up", "category": Trick.Category.JUGGLING, "points": 10, "button": "touch", "direction": "N",
 			"ball": Trick.Ball.AIR, "meet": FOOT, "events": [FOOT_UP], "duration": 0.32, "recover": 0.2,
 			"keys": {"foot": _strike() + FOLLOW},
-			"tip": "Tap as the ball drops past your knee. Feet alternate on their own; hold the button for a higher touch."},
+			"tip": "Press as the ball drops past your knee, feet alternate on their own. A quick tap keeps it low and fast; the longer you stay on the button, the higher it goes."},
 		{"id": &"inside_juggle", "title": "Inside Touch", "category": Trick.Category.JUGGLING, "difficulty": 2, "points": 18, "button": "touch", "direction": "S",
 			"ball": Trick.Ball.AIR, "meet": Vector3(0.0, 0.40, 0.30), "events": [{"t": 0.0, "do": "launch", "apex": 0.58, "to": Vector3(-0.08, 0.36, 0.34)}],
 			"duration": 0.34, "recover": 0.22,
@@ -291,7 +293,7 @@ func _show() -> Array:
 		var to := Vector3(way.x, 0, way.y) + Basis(Vector3.UP, way.z) * Vector3(0.0, FOOT.y, FOOT.z)
 		out.append({"id": t[0], "clip": t[0], "clip_at": Trick.CLIP_START, "title": t[1], "category": Trick.Category.SHOW, "difficulty": t[2], "points": t[3], "tier": t[4], "direction": t[5], "control": t[6], "draw": "Draw %s" % t[7], "tip": t[8],
 			"button": "jump", "drawn": true, "ball": Trick.Ball.AIR, "meet": FOOT, "duration": lasts, "recover": lasts - 0.10,
-			"events": [{"t": 0.0, "do": "launch", "apex": 9.81 * (lasts + 0.16) ** 2 / 8.0, "to": to}],
+			"events": [{"t": 0.0, "do": "launch", "apex": 9.81 * (lasts + 0.20) ** 2 / 8.0, "to": to}],
 			"keys": {"foot": _strike() + [[0.10, "c", Vector3(0, 0.10, 0.03), Vector3(0.40, 0, 0)], [0.22, "r", Vector3(0.0, 0.12, 0.30), Vector3(0.1, 0, 0)]], "chest": [[-0.2, O], [0.0, Vector3(0.10, 0, 0)], [0.12, O]]}})
 	return out
 

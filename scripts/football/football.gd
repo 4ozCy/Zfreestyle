@@ -187,7 +187,7 @@ func launch_velocity(from: Vector3, to: Vector3, apex: float) -> Vector4:
 	var up := sqrt(2.0 * _g * maxf(apex * launch_strength, 0.05))
 	var t := up / _g + sqrt(2.0 * maxf(apex * launch_strength - (to.y - from.y), 0.01) / _g)
 	var v := Vector3((to.x - from.x) / t, up, (to.z - from.z) / t)
-	var steps := int(round(t / dt))
+	var steps := int(round(t / dt))  # whole ones, or the ball would be up to 9 cm off the foot in the step of the next touch
 	for i in 2:  # correct for drag
 		var miss := to - predict(steps, from, v)[steps]
 		v += miss / t
