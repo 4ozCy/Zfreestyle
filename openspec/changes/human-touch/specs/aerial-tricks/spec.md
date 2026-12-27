@@ -7,7 +7,7 @@ Leg tricks around a ball in the air, such as Around the World and drawn lines: h
 ## ADDED Requirements
 
 ### Requirement: Tricks fit the height of the ball
-An aerial leg trick SHALL be quicker and lower when the ball comes from a low touch, and slower and higher when it comes from a high one.
+An aerial leg trick SHALL be quicker and lower when the ball comes from a low touch, and slower and higher when it comes from a high one. Tricks with a hop or a second touch in the same flight SHALL keep their written time.
 
 #### Scenario: Same trick from a low and a high ball
 - **WHEN** Around the World is played once after a quick tap and once after a held press
@@ -17,13 +17,14 @@ An aerial leg trick SHALL be quicker and lower when the ball comes from a low to
 #### Scenario: Limits
 - **WHEN** the ball comes from any height
 - **THEN** a trick takes no less than 0.9 and no more than 1.15 times its written time
+- **AND** a trick with several circles is not slowed down beyond the height the foot can get over
 
 ### Requirement: The leg still goes round the ball
-Whatever its tempo and variation, an aerial trick MUST keep the foot at the ball at its contacts and outside the ball everywhere else.
+Whatever its tempo and variation, an aerial trick MUST keep the foot at the ball at its contacts, and a single circle MUST stay outside the ball everywhere else. Several circles in one flight brush the ball; tempo MUST NOT make that noticeably worse.
 
 #### Scenario: Every line of up to three strokes
-- **WHEN** each line is played at the lowest, normal and highest tempo with either foot
-- **THEN** the foot does not pass through the ball
+- **WHEN** a line is played off a low and off a high ball with either foot
+- **THEN** the middle of the boot stays more than 11.5 cm from the middle of the ball for one circle, 9.5 cm for two and 7 cm for three
 - **AND** the leg is back in time for the next touch
 
 ### Requirement: A trick is never performed exactly the same way twice

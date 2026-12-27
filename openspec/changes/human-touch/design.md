@@ -11,6 +11,8 @@ See proposal.md for why. What matters for the approach:
 - `Freestyle.rng` is seeded per figure, so tests can repeat a run exactly.
 - There is no free motion capture of ball juggling. The torso and arms under keep-ups already come from other captures; the legs are keyed by hand. This change cannot be solved by swapping in recordings.
 
+- What ends a run (task 6.1, simulated thumbs with a timing error of 35, 65 and 110 ms): not the difficulty, but presses that did nothing at all. One 0.16 s late, or during the bounce 0.30 to 0.50 s late, was swallowed without any reaction.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -54,6 +56,16 @@ Sway, knees and arms are targets for springs that exist. Steps use the step logi
 
 ### 6. Differences within a trick go only where the ball is not
 Pose offsets apply fully to trunk, arms and the free leg and fade out near keys tied to the ball or a contact. That is what keeps the foot out of the ball.
+
+Hops and a second launch are left out: how long a jump takes is up to gravity, and stretching the clock would pull the feet off it. Such tricks keep tempo 1. Lines with several circles only get faster, not slower, because the foot does not get over a ball that rises more than about 0.78 m above the contact.
+
+### 7. A late press is a save, not a miss
+A press that no longer fits a normal touch is answered with the same foot touch at the point the ball will be at 0.10 to 0.18 s later, predicted anew every step, with the whole body behind it. The ball always goes to 1.2 m, so a save also buys time. Only a ball that nobody could reach (more than about 1.1 m away) is lost. For 2.5 s after a drop the touch button flicks the ball up again.
+
+- *Alternative, wider timing windows:* makes good timing worth less and would not have helped after the bounce.
+
+### 8. Feedback on a streak uses what is there
+The notes are one short sound at different pitches from a pentatonic scale, so they fit every song. The ribbon is the one behind hard shots. The count is drawn where the timing ring already is. The replay takes its pictures more densely in slow motion, because saves made that more frequent and it skipped frames there.
 
 ## Risks / Trade-offs
 

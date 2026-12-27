@@ -11,7 +11,7 @@ While the ball is kept up, the body SHALL keep moving between two touches: weigh
 
 #### Scenario: Standing keep-ups
 - **WHEN** the ball is kept up on the spot with perfect timing
-- **THEN** the hips travel at least 3 cm while the ball is in the air and no foot is working
+- **THEN** the hips travel at least 3 cm per touch after the foot is down again
 - **AND** at the same moment of 30 touches with one foot the hips are on average at least 1 cm and the hands at least 4 cm from their mean position
 
 ### Requirement: Feet adjust with steps
@@ -27,10 +27,10 @@ When the ball comes down away from the comfortable spot, the figure SHALL go and
 
 #### Scenario: A little off
 - **WHEN** the ball will come down 8 to 20 cm off
-- **THEN** the figure takes a step towards it before the contact
+- **THEN** the figure steps towards it before the contact
 
-#### Scenario: Far off but reachable
-- **WHEN** the ball will come down more than 20 cm off and can still be reached
+#### Scenario: As good as lost
+- **WHEN** the ball is far off and there is no time left to walk to it
 - **THEN** the figure lowers itself, stretches the leg towards the ball and swings the opposite arm out
 - **AND** it is back in its normal stance within one touch once the ball is under control
 

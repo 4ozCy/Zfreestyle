@@ -66,3 +66,42 @@ Keep-ups that no finger has pressed, and passes in a keepy uppy with somebody el
 #### Scenario: Keepy uppy together
 - **WHEN** the player taps quickly while keeping the ball up with a partner
 - **THEN** the ball still reaches the partner at a height they can play
+
+### Requirement: No press is lost
+A press near a ball that is up SHALL always do something. When it comes too late for a normal touch, the figure SHALL save the ball.
+
+#### Scenario: Any moment
+- **WHEN** the touch button is pressed anywhere between 0.3 s before and 2 s after the ideal moment, with the ball within reach
+- **THEN** the ball is up again within 1.3 s
+
+#### Scenario: Save after the bounce
+- **WHEN** the ball has bounced once and the touch button is pressed
+- **THEN** the foot gets to it within 0.3 s and the combo goes on
+- **AND** the ball rises to about 1.2 m, whether the press was short or long
+
+#### Scenario: Out of reach
+- **WHEN** the ball is 2 m away
+- **THEN** there is no save
+
+### Requirement: A drop costs no time
+After a drop the touch button SHALL bring the ball straight back up.
+
+#### Scenario: One touch
+- **WHEN** the ball was dropped less than 2.5 s ago and the touch button is pressed
+- **THEN** the ball is flicked up and the next run has begun
+
+### Requirement: A streak can be felt
+Touches in a row SHALL be audible and visible, and the longest run so far SHALL be there to beat.
+
+#### Scenario: Clean touches
+- **WHEN** great or perfect touches follow each other
+- **THEN** each sounds one note higher than the last, up to the top of the scale
+- **AND** from eight on the ball draws a gold ribbon
+
+#### Scenario: A sloppy one
+- **WHEN** a touch is rated good or worse, or the ball touches the floor
+- **THEN** the scale begins anew
+
+#### Scenario: The record
+- **WHEN** a run of at least five touches ends below the record
+- **THEN** the screen says how many more it would have taken
